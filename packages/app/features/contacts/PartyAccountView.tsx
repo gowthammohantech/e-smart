@@ -18,6 +18,8 @@ import { formatMoney } from '@esmart/core/lib/format';
 import type { Money } from '@esmart/core/lib/money';
 import type { DocumentKind, Party, PaymentMethod } from '@esmart/core/types';
 import { usePartyStatement } from '../../remote/parties';
+import { useDocuments } from '../../store/selectors';
+import { detailRouteFor } from '../documents/DocumentEditor';
 import { describeError } from '../../remote/errors';
 import { ReportSkeleton } from '../../components/ScreenSkeleton';
 
@@ -81,6 +83,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   const groupOf = (e: Entry): Group => GROUP_OF[e.kind ?? ''] ?? 'other';
   // What a line does to the balance: up for what they owe us more (a customer's debit, a supplier's credit).
   const effect = (e: Entry) => (supplier ? (e.credit?.minor ?? 0) - (e.debit?.minor ?? 0) : (e.debit?.minor ?? 0) - (e.credit?.minor ?? 0));
+  const allDocs = useDocuments();
   const rowsOf = (g: Group) => lines.filter((e) => groupOf(e) === g);
   const totalOf = (g: Group) => rowsOf(g).reduce((a, e) => a + effect(e), 0);
   const amountOf = (e: Entry) => (e.debit?.minor ? e.debit : e.credit) ?? { minor: 0, currency };
@@ -99,7 +102,11 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
         : '';
   const open = (e: Entry) => {
     if (!e.entityId) return;
-    if (e.entityType === 'document') router.push(`/(app)/documents/${e.entityId}` as never);
+    // Its own page (an invoice's, a note's, a return's), not the print preview; a TDS line opens its document.
+    if (e.entityType === 'document') {
+      const kind = (e.kind && !OWN_KINDS.includes(e.kind) ? e.kind : allDocs.find((d) => d.id === e.entityId)?.kind) as DocumentKind | undefined;
+      router.push((kind ? detailRouteFor(kind, e.entityId) : `/(app)/documents/${e.entityId}`) as never);
+    }
     else if (e.entityType === 'payment') router.push(`/(app)/payments/${e.entityId}` as never);
     else if (e.entityType === 'voucher') router.push(`/(app)/books/vouchers/${e.entityId}` as never);
   };
