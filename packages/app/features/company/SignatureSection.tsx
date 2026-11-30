@@ -17,6 +17,7 @@ import { removeSignature, uploadSignature } from '../../remote/signature';
 import { useSignatureSrc } from '../../remote/logoSrc';
 import { describeError } from '../../remote/errors';
 import { useActiveCompany, useCurrentUser } from '../../store/selectors';
+import { useAppStore } from '../../store/appStore';
 import { pickLogo } from './pickLogo';
 
 /** Black on white whatever the theme: the page it prints on. */
@@ -45,7 +46,13 @@ export function SignatureSection() {
   // Removing takes the signature off every document at once: asked first.
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Shown through the API: the storage link can expire, or a phone may not load it.
-  const signatureSrc = useSignatureSrc(company);
+  const fetchedSrc = useSignatureSrc(company);
+  // The image just uploaded from this device, kept on screen while the company still has that signature
+  // (rather than swapping to the server's copy and flickering while it loads). Matched by the link's path:
+  // its signature changes on every refresh.
+  const [uploaded, setUploaded] = useState<{ link: string | undefined; uri: string } | null>(null);
+  const path = (link?: string) => link?.split('?')[0];
+  const signatureSrc = uploaded && company?.signatureUri && path(uploaded.link) === path(company.signatureUri) ? uploaded.uri : fetchedSrc;
   if (!company || !(user?.role === 'owner' || user?.role === 'admin')) return null;
 
   // What went wrong, said as it is: only the server's own refusal speaks of the image's type.
@@ -74,6 +81,7 @@ export function SignatureSection() {
         error: errorText,
         icon: 'signature',
       })
+      .then(() => setUploaded({ link: useAppStore.getState().companies.find((c) => c.id === company.id)?.signatureUri, uri }))
       .catch(() => {})
       .finally(() => setBusy(false));
   };

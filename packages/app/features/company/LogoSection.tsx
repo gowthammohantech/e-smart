@@ -12,6 +12,7 @@ import { isNetworkError } from '../../remote/api';
 import { describeError } from '../../remote/errors';
 import { LogoError, removeLogo, setLocalLogo, uploadLogo } from '../../remote/logo';
 import { useActiveCompany, useCurrentUser } from '../../store/selectors';
+import { useAppStore } from '../../store/appStore';
 import { pickLogo } from './pickLogo';
 import { useLogoSrc } from '../../remote/logoSrc';
 
@@ -31,6 +32,8 @@ export function LogoSection() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Shown through the API (as documents show it): the storage link can expire, or a phone may not load it.
   const logoSrc = useLogoSrc(company);
+  // The image just uploaded from this device, kept on screen while the company still has that logo.
+  const [uploaded, setUploaded] = useState<{ logo: string | undefined; uri: string } | null>(null);
 
   // The server only lets owners and admins change it.
   if (!company || !(user?.role === 'owner' || user?.role === 'admin')) return null;
@@ -55,6 +58,9 @@ export function LogoSection() {
         error: (err) => (isNetworkError(err) ? tr('settings:company.logoOffline') : err instanceof LogoError ? err.message : describeError(err, tr)),
         icon: 'image-check-outline',
       });
+      // The picked image is what the server now holds: shown on, rather than swapping to the server's copy
+      // and flickering while that loads.
+      setUploaded({ logo: useAppStore.getState().companies.find((c) => c.id === company.id)?.logoUri, uri: picked.uri });
     } catch {
       setLocalLogo(company.id, before);
     } finally {
@@ -84,7 +90,8 @@ export function LogoSection() {
   return (
     <Card variant="flat" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
       <View>
-        <CompanyLogo uri={logoSrc} name={company.name} size={72} />
+        {/* Keyed by the logo's path (not the link's signature, which changes on every refresh): another logo, or none, drops it. */}
+        <CompanyLogo uri={uploaded && company.logoUri && uploaded.logo?.split('?')[0] === company.logoUri.split('?')[0] ? uploaded.uri : logoSrc} name={company.name} size={72} />
         {busy === 'upload' ? (
           <View
             style={{ position: 'absolute', inset: 0, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}
