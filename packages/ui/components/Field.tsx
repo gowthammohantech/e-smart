@@ -873,8 +873,6 @@ export function QuantityStepper({
         keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={tr('common:component.quantity')}
         ref={inputRef}
-        placeholder="0"
-        placeholderTextColor={t.c.muted}
         // A box like any other field, so it reads as something to type into, not a label between two buttons.
         style={{
           ...(compact ? { width: 56 } : { minWidth: 52 }),
