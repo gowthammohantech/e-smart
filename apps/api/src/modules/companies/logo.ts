@@ -209,6 +209,14 @@ export const companyImageHandlers = defineHandlers({
   },
   uploadCompanyLogo: (ctx) => uploadImage('logo')(ctx),
   removeCompanyLogo: (ctx) => removeImage('logo')(ctx),
+  // The same for the signature, so the business profile shows it on a phone too.
+  async getCompanySignature(ctx) {
+    const signature = await imageAttachmentOf(ctx.db, ctx.company.id, ctx.company.signatureAttachmentId);
+    const bytes = signature ? await ctx.deps.providers.storage.get(signature.key).catch(() => null) : null;
+    if (!signature || !bytes) throw notFound('Signature');
+    ctx.reply.header('cache-control', 'private, max-age=3600');
+    return new RawBody(bytes, signature.mime);
+  },
   uploadCompanySignature: (ctx) => uploadImage('signature')(ctx),
   removeCompanySignature: (ctx) => removeImage('signature')(ctx),
 });
