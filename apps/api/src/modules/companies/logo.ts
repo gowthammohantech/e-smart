@@ -203,8 +203,9 @@ export const companyImageHandlers = defineHandlers({
     const logo = await logoAttachmentOf(ctx.db, ctx.company);
     const bytes = logo ? await ctx.deps.providers.storage.get(logo.key).catch(() => null) : null;
     if (!logo || !bytes) throw notFound('Logo');
-    // A new logo is a new attachment (and a new link to it), so the bytes behind this one never change.
-    ctx.reply.header('cache-control', 'private, max-age=3600');
+    // The address is the same for every logo the business has: kept by a browser, a new logo (uploaded on a
+    // phone, say) came back as the old one. Never cached; each device keeps what it fetched itself.
+    ctx.reply.header('cache-control', 'no-store');
     return new RawBody(bytes, logo.mime);
   },
   uploadCompanyLogo: (ctx) => uploadImage('logo')(ctx),
@@ -214,7 +215,7 @@ export const companyImageHandlers = defineHandlers({
     const signature = await imageAttachmentOf(ctx.db, ctx.company.id, ctx.company.signatureAttachmentId);
     const bytes = signature ? await ctx.deps.providers.storage.get(signature.key).catch(() => null) : null;
     if (!signature || !bytes) throw notFound('Signature');
-    ctx.reply.header('cache-control', 'private, max-age=3600');
+    ctx.reply.header('cache-control', 'no-store');
     return new RawBody(bytes, signature.mime);
   },
   uploadCompanySignature: (ctx) => uploadImage('signature')(ctx),
