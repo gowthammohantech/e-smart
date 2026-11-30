@@ -201,8 +201,9 @@ export function LineGrid({
         const maxRate = maxRateMinor?.(line);
         // Within what the note allows: no more than its invoice carried (a credit note), no less (a debit note).
         const bounded = (q: number) => Math.max(min ?? 0, max !== undefined ? Math.min(q, max) : q);
-        // A debit note's new-supply row goes when its quantity is taken to 0.
-        const dropsAtZero = !!billedRate && !!fullRate?.(line);
+        // A debit note's new-supply row of an invoice item goes when its quantity is taken to 0; an item the
+        // invoice didn't carry stops at 1, and is removed from its menu.
+        const dropsAtZero = !!billedRate?.(line) && !!fullRate?.(line);
         const n = row + 1;
         const label = (column: string) => tr('sales:grid.cellLabel', { column, n });
         return (
