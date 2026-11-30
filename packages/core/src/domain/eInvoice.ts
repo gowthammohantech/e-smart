@@ -577,6 +577,8 @@ export type IrpInvoicePayload = {
     OthChrg: number;
     RndOffAmt: number;
     TotInvVal: number;
+    /** The total in the invoice's own currency, when it isn't rupees. */
+    TotInvValFc?: number;
   };
 };
 
@@ -684,7 +686,7 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
   // buyer goes as NIC asks, PIN 999999 in state 96; the customer's own postal code stays on their record as typed.
   const exportBuyer = isExport(doc, buyer);
 
-  return {
+  const payload: IrpInvoicePayload = {
     Version: '1.1',
     TranDtls: { TaxSch: 'GST', SupTyp: supplyType, RegRev: reverseCharge ? 'Y' : 'N', IgstOnIntra: 'N' },
     DocDtls: { Typ: docType, No: doc.number, Dt: portalDate(doc.date) },
@@ -732,6 +734,47 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       // (unconfirmed in the sandbox; see providers/gsp/README.md).
       TotInvVal: round2(toMajor(doc.totals.grandTotal) + (reverseCharge ? toMajor(doc.totals.reverseChargeTax ?? { minor: 0, currency }) : 0)),
     },
+  };
+  // The portal takes every amount in rupees; an invoice in another currency goes at its own exchange rate,
+  // with its total in that currency as TotInvValFc.
+  const fx = currency === 'INR' || !(doc.exchangeRate > 0) ? 1 : doc.exchangeRate;
+  return fx === 1 ? payload : inRupees(payload, fx);
+}
+
+/**
+ * A payload worked in another currency, restated in rupees at `fx` (rupees for one unit of it). Each item is
+ * worked again from its rupee rate, so it adds up as the portal checks it (TotAmt = UnitPrice × Qty,
+ * AssAmt = TotAmt − Discount, TotItemVal = AssAmt + tax); the invoice's values are its items' sums, and the
+ * rupee total is the invoice's total at the rate, what rounding leaves over going to the round-off.
+ */
+function inRupees(p: IrpInvoicePayload, fx: number): IrpInvoicePayload {
+  const r = (n: number) => round2(n * fx);
+  const ItemList = p.ItemList.map((it) => {
+    const UnitPrice = r(it.UnitPrice);
+    const TotAmt = round2(UnitPrice * it.Qty);
+    const Discount = r(it.Discount);
+    const AssAmt = round2(TotAmt - Discount);
+    const IgstAmt = r(it.IgstAmt);
+    const CgstAmt = r(it.CgstAmt);
+    const SgstAmt = r(it.SgstAmt);
+    const CesAmt = r(it.CesAmt);
+    return { ...it, UnitPrice, TotAmt, Discount, AssAmt, IgstAmt, CgstAmt, SgstAmt, CesAmt, TotItemVal: round2(AssAmt + IgstAmt + CgstAmt + SgstAmt + CesAmt) };
+  });
+  const sum = (of: (it: IrpItem) => number) => round2(ItemList.reduce((a, it) => a + of(it), 0));
+  const AssVal = sum((it) => it.AssAmt);
+  const IgstVal = sum((it) => it.IgstAmt);
+  const CgstVal = sum((it) => it.CgstAmt);
+  const SgstVal = sum((it) => it.SgstAmt);
+  const CesVal = sum((it) => it.CesAmt);
+  const Discount = r(p.ValDtls.Discount);
+  const OthChrg = r(p.ValDtls.OthChrg);
+  const TotInvVal = r(p.ValDtls.TotInvVal);
+  // TotInvVal = AssVal + tax + OthChrg − Discount + RndOffAmt, as the portal adds it up.
+  const RndOffAmt = round2(TotInvVal - (AssVal + IgstVal + CgstVal + SgstVal + CesVal + OthChrg - Discount));
+  return {
+    ...p,
+    ItemList,
+    ValDtls: { ...p.ValDtls, AssVal, IgstVal, CgstVal, SgstVal, CesVal, Discount, OthChrg, RndOffAmt, TotInvVal, TotInvValFc: p.ValDtls.TotInvVal },
   };
 }
 
@@ -817,7 +860,8 @@ export function claimsFor(
     DocNo: doc.number,
     DocTyp: eInvoiceDocTypeFor(doc.kind) ?? 'INV',
     DocDt: portalDate(doc.date),
-    TotInvVal: round2(toMajor(doc.totals.grandTotal)),
+    // In rupees, as the e-invoice itself (an invoice in another currency at its exchange rate).
+    TotInvVal: round2(toMajor(doc.totals.grandTotal) * (doc.totals.grandTotal.currency === 'INR' || !(doc.exchangeRate > 0) ? 1 : doc.exchangeRate)),
     ItemCnt: irpItemCount(doc),
     MainHsnCode: mainHsnCodeOf(doc),
     Irn: irn,
