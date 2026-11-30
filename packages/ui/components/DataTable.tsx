@@ -117,6 +117,7 @@ export function DataTable<T>({
   rowActions,
   inlineActions,
   maxWidth,
+  scrollbarId,
   subRows,
 }: {
   columns: Column<T>[];
@@ -179,6 +180,8 @@ export function DataTable<T>({
    * spread across the page. Left-aligned; columns still share whatever width it gets.
    */
   maxWidth?: number;
+  /** Names the sideways scroller so the web app draws its scrollbar (apps/web/src/hideScrollbars.ts hides the rest). */
+  scrollbarId?: string;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -697,6 +700,7 @@ export function DataTable<T>({
       {desktop ? (
         <ScrollView
           horizontal
+          nativeID={scrollbarId}
           style={{ flex: scroll ? 1 : undefined }}
           contentContainerStyle={{ flexGrow: 1, minWidth }}
           showsHorizontalScrollIndicator={SHOW_SCROLLBAR}
