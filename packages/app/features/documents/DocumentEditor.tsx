@@ -1136,7 +1136,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   /* ---------------------------------------------------------------- */
 
   // An export's (or SEZ, or import) tax treatment: with or without tax, or the LUT that settles it. Shown
-  // below the notes, with an export invoice's shipping bill.
+  // above the items, as it decides the tax every line charges.
   const crossBorderBlock = crossBorder ? (
     <View style={{ gap: t.spacing.sm }}>
       <Text variant="small" tone="muted" weight="500">
@@ -1538,6 +1538,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
+      {crossBorderBlock}
       {/* With no lines yet, the empty state's own button is the one way to add; two would repeat.
           A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
       {draft.lines.length > 0 && !noAddItems ? (
@@ -1987,7 +1988,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
         </View>
       ) : null}
-      {crossBorderBlock}
 
       {/* A desktop keeps the totals in the summary beside the form; shown here too, they'd be there twice. */}
       {desktop || stockOnly ? null : (
