@@ -287,6 +287,20 @@ export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
     out.push(issue('2236', 'lines', 'Add at least one item to this document'));
   }
 
+  // Issued before the business registered for GST: its lines carry a rate, but it charged no tax. The portal
+  // would refuse every line (tax not matching rate × value), and it isn't a GST invoice to report: a new one is.
+  // Not an export or SEZ supply without tax, nor reverse charge, which charge none on purpose.
+  const rated = doc.lines.some((l) => !l.gst?.reimbursement && (l.gst?.supplyType ?? 'taxable') === 'taxable' && l.taxRate > 0);
+  if (rated && doc.totals.totalTax.minor === 0 && doc.crossBorderTax !== 'withoutTax' && !doc.reverseCharge) {
+    out.push(
+      issue(
+        'GST_NOT_CHARGED',
+        'totals.totalTax',
+        'This invoice was issued before the business registered for GST, so it charged no GST and can\'t be e-invoiced. Cancel it and raise a new invoice: it charges GST and can be e-invoiced.',
+      ),
+    );
+  }
+
   doc.lines.forEach((line, i) => {
     // A pure-agent reimbursement is not sent as an item (see buildIrpPayload), so it needs no HSN or unit.
     if (line.gst?.reimbursement) return;
