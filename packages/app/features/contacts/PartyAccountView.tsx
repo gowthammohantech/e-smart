@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ import { formatMoney } from '@esmart/core/lib/format';
 import type { Money } from '@esmart/core/lib/money';
 import type { DocumentKind, Party, PaymentMethod } from '@esmart/core/types';
 import { usePartyStatement } from '../../remote/parties';
+import { useDocumentPages } from '../../remote/queries';
 import { useDocuments } from '../../store/selectors';
 import { detailRouteFor } from '../documents/DocumentEditor';
 import { describeError } from '../../remote/errors';
@@ -87,12 +88,23 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   // leaves them out: their tab lists the returns themselves, with no amount, and the summary doesn't count them.
   const allDocs = useDocuments();
   const salesReturnDocs = allDocs.filter((d) => d.kind === 'salesReturn');
-  const salesReturns: Entry[] = supplier
-    ? []
-    : salesReturnDocs
-        .filter((d) => d.partyId === party.id && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map((d) => ({ date: d.date, entityType: 'document', entityId: d.id, number: d.number, kind: 'salesReturn', returnReason: d.returnReason }) as unknown as Entry);
+  // Read from the server (this device may not hold them all), with any this device has and any the statement lists.
+  const returnPages = useDocumentPages({ kinds: ['salesReturn'], partyId: party.id, sort: 'date' }, !supplier);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = returnPages;
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const live = (status: string) => !['draft', 'requested', 'cancelled', 'rejected'].includes(status);
+  const salesReturns: Entry[] = (() => {
+    if (supplier) return [];
+    const byId = new Map<string, Entry>();
+    const add = (id: string, date: string, number: string) =>
+      byId.set(id, { date, entityType: 'document', entityId: id, number, kind: 'salesReturn', returnReason: salesReturnDocs.find((d) => d.id === id)?.returnReason } as unknown as Entry);
+    for (const d of returnPages.rows) if (live(d.status ?? '')) add(d.id, d.date, d.number);
+    for (const d of salesReturnDocs) if (d.partyId === party.id && live(d.status)) add(d.id, d.date, d.number);
+    for (const e of lines) if (e.kind === 'salesReturn' && e.entityId && !byId.has(e.entityId)) byId.set(e.entityId, e);
+    return [...byId.values()].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  })();
   const amountless = (g: Group) => g === 'returns' && !supplier;
   const rowsOf = (g: Group) => (amountless(g) ? salesReturns : lines.filter((e) => groupOf(e) === g));
   const totalOf = (g: Group) => (amountless(g) ? 0 : rowsOf(g).reduce((a, e) => a + effect(e), 0));
@@ -327,12 +339,13 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   // All: the statement as it runs, the opening first, each line with its type (in its colour), debit,
   // credit and the balance after it; the last row the totals and the net balance.
   // A customer's sales returns sit among the lines on their dates, amount and balance blank: they move nothing.
+  const extraReturns = salesReturns.filter((r) => !lines.some((e) => e.entityId === r.entityId));
   const entries = (data?.entries ?? []).reduce<Entry[]>((out, e) => {
-    if (e.entityType !== 'opening') out.push(...salesReturns.filter((r) => r.date < e.date && !out.includes(r)));
+    if (e.entityType !== 'opening') out.push(...extraReturns.filter((r) => r.date < e.date && !out.includes(r)));
     out.push(e);
     return out;
   }, []);
-  entries.push(...salesReturns.filter((r) => !entries.includes(r)));
+  entries.push(...extraReturns.filter((r) => !entries.includes(r)));
   const totalDebit = lines.reduce((a, e) => a + (e.debit?.minor ?? 0), 0);
   const totalCredit = lines.reduce((a, e) => a + (e.credit?.minor ?? 0), 0);
   const colorOf = (e: Entry) => (e.entityType === 'opening' ? t.c.muted : groupInfo[groupOf(e)].color);
@@ -420,7 +433,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   }
   // All first, then a tab for each kind that has lines, with how many; All until one is picked.
   const kinds = GROUPS.filter((g) => rowsOf(g).length);
-  const tab: TabKey | undefined = lines.length || salesReturns.length ? (picked && (picked === 'all' || kinds.includes(picked)) ? picked : 'all') : undefined;
+  const tab: TabKey | undefined = lines.length || extraReturns.length ? (picked && (picked === 'all' || kinds.includes(picked)) ? picked : 'all') : undefined;
   return (
     <View style={{ gap: t.spacing.xl }}>
       {summary}
@@ -430,7 +443,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
             <Segmented
               size="sm"
               options={[
-                { value: 'all' as TabKey, label: `${tr('contacts:account.all')} (${lines.length + salesReturns.length})` },
+                { value: 'all' as TabKey, label: `${tr('contacts:account.all')} (${lines.length + extraReturns.length})` },
                 ...kinds.map((g) => ({ value: g as TabKey, label: `${groupInfo[g].title} (${rowsOf(g).length})`, color: groupInfo[g].color })),
               ]}
               value={tab}
