@@ -21,6 +21,7 @@ import { isValidGstin } from './gstin';
 import { financialYearOf, parseDate } from '../lib/date';
 import { base64UrlDecode, base64UrlEncode, sha256Hex } from '../lib/hash';
 import { isValidStateCode, stateNameOf } from './stateCodes';
+import { WORLD_COUNTRIES } from '../data/masters';
 
 /**
  * GST e-invoicing (FRD 16).
@@ -126,6 +127,34 @@ export function eInvoiceDocTypeFor(kind: DocumentKind): EInvoiceDocType | null {
   if (kind === 'salesReturn' || kind === 'creditNote') return 'CRN';
   if (kind === 'debitNote') return 'DBN';
   return null;
+}
+
+/**
+ * An export's ExpDtls, to NIC's schema: the buyer's country always (the portal refuses an export without
+ * it); the shipping bill's number, date and port, and the foreign currency, when there are; a refund claimed
+ * on the IGST paid when the export pays it (EXPWP). Fields with nothing to say are left out, not sent null.
+ */
+function exportDetails(doc: BusinessDocument, buyer: Party | undefined, supplyType: EInvoiceSupplyType): NonNullable<IrpInvoicePayload['ExpDtls']> {
+  const bill = doc.shippingBill;
+  const number = bill?.number?.replace(/["\\]/g, '').trim().slice(0, 20);
+  const port = bill?.portCode?.trim().toUpperCase();
+  const currency = doc.currency?.trim().toUpperCase();
+  return {
+    ...(number ? { ShipBNo: number } : {}),
+    ...(bill?.date ? { ShipBDt: portalDate(bill.date) } : {}),
+    ...(port && /^[0-9A-Z]{2,10}$/.test(port) ? { Port: port } : {}),
+    RefClm: supplyType === 'EXPWP' ? 'Y' : 'N',
+    ...(currency && currency !== 'INR' && /^[A-Z]{3,16}$/.test(currency) ? { ForCur: currency } : {}),
+    ...(exportCountryCode(buyer) ? { CntCode: exportCountryCode(buyer) } : {}),
+  };
+}
+
+/** The buyer's country as the portal's two-letter code (ISO), from a code or a country's name; undefined when unknown. */
+export function exportCountryCode(buyer: Party | undefined): string | undefined {
+  const raw = (buyer?.billingAddress?.country ?? '').trim();
+  if (!raw) return undefined;
+  if (/^[A-Za-z]{2}$/.test(raw)) return raw.toUpperCase();
+  return WORLD_COUNTRIES.find((c) => c.name.toLowerCase() === raw.toLowerCase())?.code;
 }
 
 function isExport(doc: BusinessDocument, buyer: Party | undefined): boolean {
@@ -273,6 +302,10 @@ export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
   };
   checkAddress('seller', 'company.address', company.address);
   if (needsBuyerGstin) checkAddress('buyer', 'party.billingAddress', buyer?.billingAddress);
+  // An export goes with the buyer's country (ExpDtls.CntCode): the portal refuses one without it.
+  if ((supplyType === 'EXPWP' || supplyType === 'EXPWOP') && !exportCountryCode(buyer)) {
+    out.push(issue('EXPORT_COUNTRY', 'party.billingAddress.country', "Add the customer's country: an export e-invoice needs it"));
+  }
 
   /* --- place of supply --- */
   const pos = doc.placeOfSupplyStateCode;
@@ -527,6 +560,13 @@ export type IrpInvoicePayload = {
     Em?: string;
   };
   ItemList: IrpItem[];
+  /**
+   * An export's details (NIC schema 1.1). The portal wants the buyer's country on every export; the rest is
+   * sent when known and left out otherwise (a null fails the field's type). ShipBNo 1-20 characters without
+   * `"` or `\`, ShipBDt dd/mm/yyyy, Port 2-10 letters or digits, RefClm Y/N, ForCur 3-16 letters, CntCode
+   * two capital letters (ISO), ExpDuty 0 or more.
+   */
+  ExpDtls?: { ShipBNo?: string; ShipBDt?: string; Port?: string; RefClm?: 'Y' | 'N'; ForCur?: string; CntCode?: string; ExpDuty?: number };
   ValDtls: {
     AssVal: number;
     CgstVal: number;
@@ -660,9 +700,11 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       Em: company.email,
     },
     BuyerDtls: {
-      Gstin: buyer?.taxId ?? 'URP',
+      // An export's buyer goes as URP (NIC); so does one with no GSTIN, an empty one included.
+      Gstin: exportBuyer ? 'URP' : buyer?.taxId?.trim() || 'URP',
       LglNm: buyer?.name ?? 'Unregistered person',
-      Pos: doc.placeOfSupplyStateCode ?? '',
+      // An export's place of supply is "other country", 96 (NIC).
+      Pos: exportBuyer ? EXPORT_STATE_CODE : (doc.placeOfSupplyStateCode ?? ''),
       Addr1: buyerAddr?.line1 ?? '',
       Addr2: buyerAddr?.line2,
       Loc: buyerAddr?.city ?? '',
@@ -672,6 +714,7 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       Em: buyer?.email,
     },
     ItemList: itemList,
+    ...(exportBuyer ? { ExpDtls: exportDetails(doc, buyer, supplyType) } : {}),
     ValDtls: {
       AssVal: round2(toMajor(doc.totals.taxableAmount)),
       CgstVal: round2(toMajor({ minor: componentTotal(doc, 'CGST'), currency })),
