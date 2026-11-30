@@ -690,6 +690,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const quantityLocked = (line: DocumentLine | null) =>
     !!line && debitSplits && !!invoiceLineOf(line) && !fullRate(line) && draft.lines.some((l) => l.id !== line.id && sameItem(l, line));
   const minNoteQty = (line: DocumentLine | null) => (kind === 'debitNote' && !fullRate(line) ? invoiceLineOf(line)?.quantity : undefined);
+  // A debit note's invoice item is charged tax as the invoice charged it (the server holds it to that); a new item picks its own.
+  const taxLocked = (line: DocumentLine | null) => debitSplits && !!invoiceLineOf(line);
   const maxNoteRate = (line: DocumentLine | null) => (kind === 'creditNote' ? invoiceLineOf(line)?.unitPrice.minor : undefined);
   const sameCharge = (a: DocumentLine, b: DocumentLine) =>
     a.unitPrice.minor === b.unitPrice.minor && a.discountMode === b.discountMode && a.discountValue === b.discountValue && a.taxCategoryId === b.taxCategoryId;
@@ -1609,6 +1611,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           fullRate={fullRate}
           billedRate={debitSplits ? (line) => invoiceLineOf(line)?.unitPrice : undefined}
           quantityLocked={quantityLocked}
+          taxLocked={taxLocked}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -2535,6 +2538,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           purchase={isPurchase}
           note={isNote && !fullRate(editingLine)}
           rates={debitSplits && editingLine ? { billed: invoiceLineOf(editingLine)?.unitPrice, full: fullRate(editingLine) } : undefined}
+          taxLocked={taxLocked(editingLine)}
         />
 
         <ConfirmDialog

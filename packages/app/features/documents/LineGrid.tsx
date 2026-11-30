@@ -61,6 +61,7 @@ export function LineGrid({
   fullRate,
   billedRate,
   quantityLocked,
+  taxLocked,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -94,6 +95,8 @@ export function LineGrid({
   billedRate?: (line: DocumentLine) => Money | undefined;
   /** Lines whose quantity is fixed (a debit note item's raise row once it has a new-supply row): shown, not edited. */
   quantityLocked?: (line: DocumentLine) => boolean;
+  /** Lines whose tax is fixed (a debit note's invoice item, charged as the invoice charged it). */
+  taxLocked?: (line: DocumentLine) => boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
@@ -428,7 +431,7 @@ export function LineGrid({
                 onPress={() => setTaxFor(line)}
                 // Without tax on an export, there is no rate to pick. A service following the highest rate
                 // has it set for it, and can still be given another by hand.
-                disabled={!!line.gst?.reimbursement || zeroRated}
+                disabled={!!line.gst?.reimbursement || zeroRated || !!taxLocked?.(line)}
                 accessibilityRole="button"
                 accessibilityLabel={`${label(tr('sales:line.tax'))}: ${zeroRated ? `${formatPercent(0)}, ${tr('sales:line.zeroRatedShort')}` : lineRateLabel(line)}`}
                 style={(state) => [
@@ -466,7 +469,7 @@ export function LineGrid({
                     {tr('sales:editor.inclusive')}
                   </Text>
                 ) : null}
-                <Icon name={zeroRated ? 'lock-outline' : 'chevron-down'} size={12} color={t.c.muted} />
+                <Icon name={zeroRated || taxLocked?.(line) ? 'lock-outline' : 'chevron-down'} size={12} color={t.c.muted} />
               </Pressable>
             </View>
             <View role="cell" style={{ width: W.amount, paddingHorizontal: 8, alignItems: 'flex-end' }}>

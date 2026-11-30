@@ -51,6 +51,8 @@ type EditorProps = {
    * types the difference beside the invoice's rate (`billed`), fixed; new supply (`full`) types its rate.
    */
   rates?: { billed?: Money; full: boolean };
+  /** The tax is fixed: a debit note's invoice item is charged as the invoice charged it. */
+  taxLocked?: boolean;
 };
 
 /**
@@ -81,6 +83,7 @@ function LineEditorForm({
   purchase = false,
   note = false,
   rates,
+  taxLocked = false,
 }: EditorProps & { line: DocumentLine }) {
   const t = useTheme();
   const desktop = useIsDesktop();
@@ -327,6 +330,7 @@ function LineEditorForm({
           value={category ? `${category.name} (${formatPercent(category.rate)})` : keptRate !== undefined ? formatPercent(keptRate) : tr('common:totals.noTax')}
           onPress={() => setTaxOpen(true)}
           icon="percent-outline"
+          disabled={taxLocked}
         />
 
         {reimbursement ? null : (
