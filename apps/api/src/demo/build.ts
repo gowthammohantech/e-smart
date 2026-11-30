@@ -373,7 +373,7 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
     const issue = (kind: string, party: Party, date: string, lines: Lines | LineIn[], extra: Record<string, unknown> = {}, as?: DemoApi) => create(kind, party, date, lines, { status: FINAL[kind], ...extra }, as);
     const status = (d: Doc, s: string, reason?: string) => api.post<Doc>(`${c}/documents/${d.id}/status`, { status: s, ...(reason && { reason }) });
     /** Converts, then dates the new draft on the day it happened (a conversion is otherwise dated today). */
-    const convert = async (d: Doc, targetKind: string, date: string) => {
+    const convert = async (d: Doc, targetKind: string, date: string, extra: Record<string, unknown> = {}) => {
       const draft = await api.post<Record<string, any>>(`${c}/documents/${d.id}/convert`, { targetKind });
       const pick = <T extends Record<string, any>>(o: T, keys: string[]) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
       const terms = (draft.dueDate && draft.date ? (Date.parse(draft.dueDate) - Date.parse(draft.date)) / 86_400_000 : 0) | 0;
@@ -382,6 +382,7 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
         date,
         ...(draft.dueDate && { dueDate: addDaysISO(date, terms) }),
         ...(draft.validUntil && { validUntil: addDaysISO(date, 15) }),
+        ...extra,
         lines: (draft.lines as Record<string, any>[]).map((l) => pick(l, ['id', 'itemId', 'name', 'description', 'hsnCode', 'quantity', 'unit', 'unitPrice', 'discountMode', 'discountValue', 'taxCategoryId', 'taxInclusive', 'gst', 'costCentreId'])),
       };
       const out = await api.call<Doc>('PATCH', `${c}/documents/${draft.id}`, body, { 'if-match': `"v${draft.version}"` });
@@ -569,8 +570,8 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
         const party = customers.find((x) => x.id === back.doc.partyId)!;
         const ret = await issue('salesReturn', party, day(42), [line(back.item, Math.min(2, back.qty))], { branchId: back.doc.branchId, sourceDocumentId: back.doc.id, originalNumber: back.doc.number, originalDate: back.doc.date, noteReason: 'deficiency', returnReason: 'damaged' });
         // A return brings the goods back only; the credit note made from it gives the money back.
-        const credit = await api.post<Doc>(`${c}/documents/${ret.id}/convert`, { targetKind: 'creditNote' });
-        docs.push(credit);
+        // A credit note says why it is raised before it is issued: the goods came back short of what was billed.
+        const credit = await convert(ret, 'creditNote', day(42), { noteReason: 'deficiency' });
         await finalize(credit);
       });
     }

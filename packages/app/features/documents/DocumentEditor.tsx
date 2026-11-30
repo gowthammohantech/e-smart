@@ -907,6 +907,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     if (linesIssue) return linesIssue;
     if (!stockOnly && totals.grandTotal.minor <= 0) return tr('sales:editor.zeroTotal');
     if (stockOnly && !draft.returnReason) return tr('sales:return.reasonRequired');
+    if (isNote && !draft.noteReason) {
+      setShowFieldErrors(true);
+      return tr('sales:editor.noteReasonRequired');
+    }
     const short = shortfalls();
     if (short.length) {
       return tr('sales:editor.insufficientStock', {
@@ -1384,6 +1388,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         value={draft.noteReason ? tr(`domain:noteReason.${draft.noteReason}`) : undefined}
         onPress={() => setReasonOpen(true)}
         icon="text-box-outline"
+        required
+        error={showFieldErrors && !draft.noteReason ? tr('sales:editor.noteReasonRequired') : undefined}
         hint={tr('sales:editor.noteReasonHint')}
       />
     ) : null;

@@ -418,6 +418,10 @@ export async function finalizeInTx(
   if (row.stockOnly && !row.returnReason) {
     throw unprocessable([{ field: 'returnReason', message: 'Say why the goods came back', severity: 'blocking' }], 'RETURN_REASON_REQUIRED');
   }
+  // Every credit and debit note says why it was raised: printed on it and reported with it.
+  if (NOTE_KINDS.includes(row.kind) && !row.noteReason) {
+    throw unprocessable([{ field: 'noteReason', message: `Say why the ${kindName(row.kind)} is raised`, severity: 'blocking' }], 'NOTE_REASON_REQUIRED');
+  }
   if (row.returnDocumentId) await checkCreditFromReturn(tx, row);
   // A draft made before the customer went on hold isn't issued while they are on it.
   await checkCreditHold(tx, row, now);
