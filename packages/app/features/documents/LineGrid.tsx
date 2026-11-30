@@ -58,6 +58,7 @@ export function LineGrid({
   readOnly = false,
   fullRate,
   billedRate,
+  quantityLocked,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -89,6 +90,8 @@ export function LineGrid({
   fullRate?: (line: DocumentLine) => boolean;
   /** A debit note from an invoice: the rate the invoice charged for the line's item, shown beside the difference. */
   billedRate?: (line: DocumentLine) => Money | undefined;
+  /** Lines whose quantity is fixed (a debit note item's raise row once it has a new-supply row): shown, not edited. */
+  quantityLocked?: (line: DocumentLine) => boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
@@ -259,7 +262,7 @@ export function LineGrid({
               ) : null}
             </View>
             <View role="cell" style={{ width: W.qty, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-              {readOnly ? (
+              {readOnly || quantityLocked?.(line) ? (
                 <ReadCell text={`${line.quantity} ${unitShortName(line.unit)}`} label={label(tr('sales:line.quantity'))} />
               ) : (
               <>

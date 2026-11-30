@@ -663,6 +663,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     return tr('sales:editor.itemOutOfStockBlocked', { name: item.name });
   };
   const maxReturnQty = (line: DocumentLine | null) => {
+    if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
     const src = sourceDoc.lines.find((l) => (line.itemId ? l.itemId === line.itemId : l.name === line.name));
     return src?.quantity;
@@ -685,6 +686,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const raise = draft.lines.find((l) => sameItem(l, line));
     return !!raise && raise.id !== line.id;
   };
+  // Once an item has a new-supply row, its raise row keeps what was billed: more is added on the new row.
+  const quantityLocked = (line: DocumentLine | null) =>
+    !!line && debitSplits && !!invoiceLineOf(line) && !fullRate(line) && draft.lines.some((l) => l.id !== line.id && sameItem(l, line));
   const minNoteQty = (line: DocumentLine | null) => (kind === 'debitNote' && !fullRate(line) ? invoiceLineOf(line)?.quantity : undefined);
   const maxNoteRate = (line: DocumentLine | null) => (kind === 'creditNote' ? invoiceLineOf(line)?.unitPrice.minor : undefined);
   const sameCharge = (a: DocumentLine, b: DocumentLine) =>
@@ -697,14 +701,11 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const billed = invoiceLineOf(line ?? null);
     if (!before || !line || !billed) return next;
     const raise = next.find((l) => sameItem(l, line))!;
-    // More than was billed on the raise row, while it held just what was billed: the extra moves to a row at
-    // the invoice's rate, to be changed (or onto that row, if there is one).
+    // More than was billed on the raise row, while it held just what was billed: the raise keeps what was billed,
+    // and a new row of one at the invoice's rate takes the new supply, its quantity and rate to be changed there.
     if (raise.id === id && p.quantity !== undefined && line.quantity > billed.quantity && before.quantity <= billed.quantity) {
-      const extra = Number((line.quantity - billed.quantity).toFixed(6));
-      const supply: DocumentLine = { ...billed, id: uid('ln'), quantity: extra };
-      const atRate = next.find((l) => l.id !== id && sameItem(l, line) && sameCharge(l, supply));
-      next = next.map((l) => (l.id === id ? { ...l, quantity: billed.quantity } : l.id === atRate?.id ? { ...l, quantity: Number((l.quantity + extra).toFixed(6)) } : l));
-      if (!atRate) next.splice(next.findIndex((l) => l.id === id) + 1, 0, supply);
+      next = next.map((l) => (l.id === id ? { ...l, quantity: billed.quantity } : l));
+      next.splice(next.findIndex((l) => l.id === id) + 1, 0, { ...billed, id: uid('ln'), quantity: 1 });
       return next;
     }
     // New supply at the raise's own rate is the same charge: one row carries both.
@@ -1607,6 +1608,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           readOnly={fromReturn}
           fullRate={fullRate}
           billedRate={debitSplits ? (line) => invoiceLineOf(line)?.unitPrice : undefined}
+          quantityLocked={quantityLocked}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -1677,14 +1679,21 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                     paddingBottom: t.spacing.lg,
                   }}
                 >
-                  <QuantityStepper
-                    compact
-                    positive
-                    value={line.quantity}
-                    onChange={(q) => updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })}
-                    min={minQty ?? 0}
-                    decimals={unitDecimals(line.unit)}
-                  />
+                  {quantityLocked(line) ? (
+                    // What the invoice billed, fixed: more of it is added on its new-supply row.
+                    <Text variant="small" weight="600" style={{ fontVariant: ['tabular-nums'] }}>
+                      {line.quantity}
+                    </Text>
+                  ) : (
+                    <QuantityStepper
+                      compact
+                      positive
+                      value={line.quantity}
+                      onChange={(q) => updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })}
+                      min={minQty ?? 0}
+                      decimals={unitDecimals(line.unit)}
+                    />
+                  )}
                   <Text variant="caption" tone="muted">
                     {unitShortName(line.unit)} × {formatMoney(line.unitPrice)}
                     {/* On a note the rate is a difference in rate, but for new supply on a debit note. */}
