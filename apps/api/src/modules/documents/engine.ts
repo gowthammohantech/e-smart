@@ -730,6 +730,20 @@ export async function prepareDocument(
   }
 
   // A note line that isn't one of the source's items still adjusts tax only at a rate the source charged.
+  // A return takes back no more of an item than its invoice or bill carried, on every save (finalising also
+  // counts the returns before it).
+  if ((f.kind === 'salesReturn' || f.kind === 'purchaseReturn') && f.sourceDocumentId && sourceQty.size) {
+    const key = (l: DocumentLine) => l.itemId ?? l.name;
+    const onReturn = new Map<string, number>();
+    for (const l of coreLines) onReturn.set(key(l), (onReturn.get(key(l)) ?? 0) + l.quantity);
+    coreLines.forEach((l, i) => {
+      const carried = sourceQty.get(key(l));
+      if (carried !== undefined && onReturn.get(key(l))! > carried + 1e-9) {
+        blocking(`lines[${i}].quantity`, `${l.name}: the ${f.kind === 'salesReturn' ? 'invoice' : 'bill'} carried ${carried}; a return can't take back more than that`);
+      }
+    });
+  }
+
   // A debit note's item the invoice didn't carry is new supply, charged at its own rate.
   if (sourceRates?.size && f.kind !== 'debitNote') {
     coreLines.forEach((l, i) => {
