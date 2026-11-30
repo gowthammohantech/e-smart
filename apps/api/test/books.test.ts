@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@esmart/db';
-import { setupApi } from './helpers';
+import { BANK, setupApi } from './helpers';
 import { issueInvoice, line, moneySetup, type Money } from './money-fixtures';
 import { joinTeam } from './team-helpers';
 
@@ -12,7 +12,7 @@ const inr = (minor: number) => ({ minor, currency: 'INR' });
 const nil = inr(0);
 
 async function bank(m: Money) {
-  const res = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', currency: 'INR', openingBalance: inr(0) }, { token: m.token });
+  const res = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', openingBalance: inr(0) }, { token: m.token });
   expect(res.status).toBe(201);
   return res.body.id as string;
 }
@@ -100,7 +100,7 @@ describe('books: vouchers', () => {
   it('splits one contra across more than two cash and bank accounts', async () => {
     const m = await moneySetup(t);
     const hdfc = await bank(m);
-    const sbi = (await t.post(`${m.c}/payment-accounts`, { name: 'SBI current', type: 'bank', currency: 'INR', openingBalance: inr(0) }, { token: m.token })).body.id as string;
+    const sbi = (await t.post(`${m.c}/payment-accounts`, { name: 'SBI current', type: 'bank', ...BANK, currency: 'INR', openingBalance: inr(0) }, { token: m.token })).body.id as string;
     await t.deps.db.update(schema.paymentAccounts).set({ openingBalanceMinor: 10_000_000 }).where(eq(schema.paymentAccounts.id, m.cash.id));
     const contra = await t.post(
       `${m.c}/vouchers`,

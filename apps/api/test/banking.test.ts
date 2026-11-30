@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readStatement } from '@esmart/core/domain/bankStatement';
 import { schema } from '@esmart/db';
-import { setupApi } from './helpers';
+import { BANK, setupApi } from './helpers';
 import { issueInvoice, moneySetup, type Money } from './money-fixtures';
 import { joinTeam } from './team-helpers';
 
@@ -14,7 +14,7 @@ const inr = (minor: number) => ({ minor, currency: 'INR' });
 const ln = (date: string, description: string, minor: number, over: Record<string, unknown> = {}) => ({ date, description, amount: inr(minor), ...over });
 
 async function bank(m: Money, opening = 1_000_000, name = 'HDFC current') {
-  const res = await t.post(`${m.c}/payment-accounts`, { name, type: 'bank', currency: 'INR', openingBalance: inr(opening) }, { token: m.token });
+  const res = await t.post(`${m.c}/payment-accounts`, { name, type: 'bank', ...BANK, currency: 'INR', openingBalance: inr(opening) }, { token: m.token });
   expect(res.status).toBe(201);
   return res.body.id as string;
 }

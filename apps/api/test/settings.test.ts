@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { schema } from '@esmart/db';
-import { ownerWithCompany, setupApi } from './helpers';
+import { BANK, ownerWithCompany, setupApi } from './helpers';
 
 const t = setupApi();
 
@@ -101,7 +101,7 @@ describe('expense categories', () => {
 describe('payment accounts', () => {
   it('keeps one default and derives the current balance from payments and expenses', async () => {
     const { token, c, company, user } = await ownerWithCompany(t);
-    const bank = await t.post(`${c}/payment-accounts`, { name: 'HDFC Current', type: 'bank', currency: 'INR', accountNumber: 'XXXX8842', openingBalance: { minor: 100000, currency: 'INR' }, isDefault: true }, { token });
+    const bank = await t.post(`${c}/payment-accounts`, { name: 'HDFC Current', type: 'bank', ...BANK, currency: 'INR', accountNumber: 'XXXX8842', openingBalance: { minor: 100000, currency: 'INR' }, isDefault: true }, { token });
     expect(bank.status).toBe(201);
     expect(bank.body.currentBalance).toEqual({ minor: 100000, currency: 'INR' });
 
@@ -145,7 +145,7 @@ describe('payment accounts', () => {
   it('keeps the day the opening balance was counted, never after today', async () => {
     const { token, c } = await ownerWithCompany(t);
     t.setNow('2026-09-29T10:00:00Z');
-    const body = { name: 'SBI Savings', type: 'bank', currency: 'INR', openingBalance: { minor: 50000, currency: 'INR' } };
+    const body = { name: 'SBI Savings', type: 'bank', ...BANK, currency: 'INR', openingBalance: { minor: 50000, currency: 'INR' } };
     const future = await t.post(`${c}/payment-accounts`, { ...body, openingBalanceDate: '2026-09-30' }, { token });
     expect(future.status).toBe(422);
     expect(future.body.issues[0].field).toBe('openingBalanceDate');
@@ -163,7 +163,7 @@ describe('payment accounts', () => {
     // The app sends an edit only for an account it has a version for; without one it creates another.
     expect(upi.body.version).toBe(1);
     // Nothing has gone through it yet, so its type can still change.
-    const retyped = await t.put(`${c}/payment-accounts/${upi.body.id}`, { ...upi.body, type: 'bank' }, { token });
+    const retyped = await t.put(`${c}/payment-accounts/${upi.body.id}`, { ...upi.body, ...BANK, type: 'bank' }, { token });
     expect(retyped.body).toMatchObject({ id: upi.body.id, type: 'bank', version: 2 });
     // The default can't be deleted while it is the default.
     const refused = await t.del(`${c}/payment-accounts/${cash.id}`, { token });
@@ -176,7 +176,7 @@ describe('payment accounts', () => {
     const list = await t.get(`${c}/payment-accounts`, { token });
     expect(list.body.data).toEqual([expect.objectContaining({ id: upi.body.id, isDefault: true })]);
 
-    const wrong = await t.post(`${c}/payment-accounts`, { name: 'USD', type: 'bank', currency: 'USD', openingBalance: { minor: 5, currency: 'INR' } }, { token });
+    const wrong = await t.post(`${c}/payment-accounts`, { name: 'USD', type: 'bank', ...BANK, currency: 'USD', openingBalance: { minor: 5, currency: 'INR' } }, { token });
     expect(wrong.status).toBe(422);
     expect(wrong.body.issues[0].field).toBe('openingBalance.currency');
   });
@@ -219,8 +219,8 @@ describe('payment accounts', () => {
     const { token, c } = await ownerWithCompany(t, { plan: 'pro' });
     t.setNow('2026-09-29T10:00:00Z');
     const open = { currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } };
-    const hdfc = await t.post(`${c}/payment-accounts`, { ...open, name: 'HDFC', type: 'bank' }, { token });
-    const sbi = await t.post(`${c}/payment-accounts`, { ...open, name: 'SBI', type: 'bank', openingBalance: { minor: 50_000, currency: 'INR' } }, { token });
+    const hdfc = await t.post(`${c}/payment-accounts`, { ...open, name: 'HDFC', type: 'bank', ...BANK }, { token });
+    const sbi = await t.post(`${c}/payment-accounts`, { ...open, name: 'SBI', type: 'bank', ...BANK, openingBalance: { minor: 50_000, currency: 'INR' } }, { token });
     const inr = (minor: number) => ({ minor, currency: 'INR' });
     const contra = await t.post(
       `${c}/vouchers`,
@@ -242,7 +242,7 @@ describe('a foreign-currency account', () => {
   it('counts its opening balance in base at the rate on its opening day', async () => {
     t.setNow('2026-10-01T10:00:00Z');
     const { token, c } = await ownerWithCompany(t, { plan: 'pro' });
-    const usd = { name: 'EEFC USD', type: 'bank', currency: 'USD', openingBalance: { minor: 100_000, currency: 'USD' }, openingBalanceDate: '2026-09-15' };
+    const usd = { name: 'EEFC USD', type: 'bank', ...BANK, currency: 'USD', openingBalance: { minor: 100_000, currency: 'USD' }, openingBalanceDate: '2026-09-15' };
     const none = await t.post(`${c}/payment-accounts`, usd, { token });
     expect(none.status).toBe(422);
     expect(none.body.issues[0].field).toBe('openingBalance');

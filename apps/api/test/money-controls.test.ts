@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@esmart/db';
-import { setupApi } from './helpers';
+import { BANK, setupApi } from './helpers';
 import { issueInvoice, moneySetup, type Money } from './money-fixtures';
 import { joinTeam } from './team-helpers';
 
@@ -183,10 +183,10 @@ describe('who may undo a sale or redirect money', () => {
 
   it('lets only an owner or admin change the bank details invoices print, and tells the owners', async () => {
     const m = await moneySetup(t);
-    const bank = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', currency: 'INR', openingBalance: nil, accountNumber: '50100012345678', ifsc: 'HDFC0001234', bankName: 'HDFC Bank' }, { token: m.token });
+    const bank = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', openingBalance: nil, accountNumber: '50100012345678', ifsc: 'HDFC0001234', bankName: 'HDFC Bank' }, { token: m.token });
     await t.deps.db.update(schema.companies).set({ bankPaymentAccountId: bank.body.id }).where(eq(schema.companies.id, m.companyId));
     const accountant = await joinTeam(t, m.token, { role: 'accountant', companyIds: [m.companyId] });
-    const body = { name: 'HDFC current', type: 'bank', currency: 'INR', openingBalance: nil, accountNumber: '99999999999999', ifsc: 'ICIC0009999', bankName: 'Elsewhere Bank' };
+    const body = { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', openingBalance: nil, accountNumber: '99999999999999', ifsc: 'ICIC0009999', bankName: 'Elsewhere Bank' };
     const sneaky = await t.put(`${m.c}/payment-accounts/${bank.body.id}`, body, { token: accountant.token, headers: { 'if-match': `"v${bank.body.version}"` } });
     expect(sneaky.status).toBe(403);
     // Renaming it is fine.
@@ -246,7 +246,7 @@ describe('the books’ own figures (phase 4)', () => {
 
   it('keeps vouchers off accounts kept in another currency', async () => {
     const m = await moneySetup(t);
-    const usd = await t.post(`${m.c}/payment-accounts`, { name: 'USD account', type: 'bank', currency: 'USD', openingBalance: { minor: 0, currency: 'USD' } }, { token: m.token });
+    const usd = await t.post(`${m.c}/payment-accounts`, { name: 'USD account', type: 'bank', ...BANK, currency: 'USD', openingBalance: { minor: 0, currency: 'USD' } }, { token: m.token });
     await fund(m);
     const contra = await t.post(`${m.c}/vouchers`, voucher('contra', [[`pay:${usd.body.id}`, 8_300_000, 0], [`pay:${m.cash.id}`, 0, 8_300_000]]), { token: m.token });
     expect(contra.status).toBe(422);
@@ -261,7 +261,7 @@ describe('cash limits in the Income-tax Act (phase 8)', () => {
     expect(second.status).toBe(422);
     expect(second.body.issues[0].field).toBe('method');
     // By bank it is fine.
-    const hdfc = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC', type: 'bank', currency: 'INR', openingBalance: nil }, { token: m.token });
+    const hdfc = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC', type: 'bank', ...BANK, currency: 'INR', openingBalance: nil }, { token: m.token });
     expect((await t.post(`${m.c}/payments`, receipt(m, { amount: inr(5_000_000), method: 'bank', accountId: hdfc.body.id }), { token: m.token })).status).toBe(201);
     // ₹15,000 in cash to a supplier: recorded, and the owners told.
     expect((await t.post(`${m.c}/payments`, payment(m, { amount: inr(1_500_000) }), { token: m.token })).status).toBe(201);

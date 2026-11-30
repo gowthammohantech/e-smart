@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { schema } from '@esmart/db';
 import { materializeRecurringExpenses } from '../src/modules/expenses/handlers';
-import { ownerWithCompany, setupApi } from './helpers';
+import { BANK, ownerWithCompany, setupApi } from './helpers';
 import { line, moneySetup, type Money } from './money-fixtures';
 import { joinTeam } from './team-helpers';
 
@@ -31,7 +31,7 @@ async function funded() {
 }
 
 async function bankAccount(m: Money) {
-  const res = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', currency: 'INR', openingBalance: { minor: 1000000, currency: 'INR' } }, { token: m.token });
+  const res = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', openingBalance: { minor: 1000000, currency: 'INR' } }, { token: m.token });
   expect(res.status).toBe(201);
   return res.body.id as string;
 }
@@ -291,7 +291,7 @@ describe('expenses', () => {
     expect(over.body.code).toBe('INSUFFICIENT_BALANCE');
 
     // A bank account is held to the same rule.
-    const bank = await t.post(`${m.c}/payment-accounts`, { name: 'Small bank', type: 'bank', currency: 'INR', openingBalance: { minor: 500, currency: 'INR' } }, { token: m.token });
+    const bank = await t.post(`${m.c}/payment-accounts`, { name: 'Small bank', type: 'bank', ...BANK, currency: 'INR', openingBalance: { minor: 500, currency: 'INR' } }, { token: m.token });
     const fromBank = await t.post(`${m.c}/expenses`, expense(m, cat.id, { accountId: bank.body.id, method: 'bank', amount: { minor: 501, currency: 'INR' } }), { token: m.token });
     expect(fromBank.status).toBe(422);
     expect(fromBank.body.code).toBe('INSUFFICIENT_BALANCE');
