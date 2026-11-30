@@ -237,8 +237,9 @@ export default function UserSettings() {
                     {u.status === 'invited' ? <Badge label={tr('settings:users.invited')} tone="warning" size="sm" /> : null}
                   </View>
                 }
-                onPress={() => open(u)}
-                chevron
+                // On Free the owner is the only user, with nothing to change: the row doesn't open.
+                onPress={company.plan === 'free' && u.role === 'owner' ? undefined : () => open(u)}
+                chevron={!(company.plan === 'free' && u.role === 'owner')}
               />
             ))}
           </Card>
