@@ -12,8 +12,8 @@ import { Button } from '@esmart/ui/components/Button';
 import { AmountField, PickerField, Segmented, SwitchField, TextField , QuantityStepper } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { DocumentLine, GstFlags, TaxCategory } from '@esmart/core/types';
-import { formatMoney, formatPercent } from '@esmart/core/lib/format';
-import { fromMajor, subtract, toMajor } from '@esmart/core/lib/money';
+import { formatMoney, formatPercent, toAmountInput } from '@esmart/core/lib/format';
+import { fromMajor, subtract, toMajor, type Money } from '@esmart/core/lib/money';
 import { calculateLine } from '@esmart/core/domain/lineCalc';
 import { shownError, validHsn } from '@esmart/core/lib/validators';
 import { TaxContext } from '@esmart/core/domain/taxEngine';
@@ -46,6 +46,11 @@ type EditorProps = {
   purchase?: boolean;
   /** A credit or debit note: the rate is the difference in rate. */
   note?: boolean;
+  /**
+   * A debit note from an invoice: the rate and the difference in it, side by side. An invoice item's row
+   * types the difference beside the invoice's rate (`billed`), fixed; new supply (`full`) types its rate.
+   */
+  rates?: { billed?: Money; full: boolean };
 };
 
 /**
@@ -75,6 +80,7 @@ function LineEditorForm({
   maxRateMinor,
   purchase = false,
   note = false,
+  rates,
 }: EditorProps & { line: DocumentLine }) {
   const t = useTheme();
   const desktop = useIsDesktop();
@@ -270,7 +276,21 @@ function LineEditorForm({
           required={hsnRequired}
         />
 
-        <AmountField label={tr(note ? 'sales:line.rateDiff' : 'sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+        {rates ? (
+          rates.full ? (
+            <>
+              <AmountField label={tr('sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+              <TextField label={tr('sales:line.rateDiff')} value="—" onChangeText={() => undefined} editable={false} />
+            </>
+          ) : (
+            <>
+              <TextField label={tr('sales:line.rate')} value={rates.billed ? toAmountInput(rates.billed) : '—'} onChangeText={() => undefined} editable={false} />
+              <AmountField label={tr('sales:line.rateDiff')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+            </>
+          )
+        ) : (
+          <AmountField label={tr(note ? 'sales:line.rateDiff' : 'sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+        )}
         </FieldRow>
 
         <View style={{ gap: 6 }}>

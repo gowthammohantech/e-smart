@@ -31,7 +31,7 @@ import { CREDIT_HOLD_KINDS, onCreditHold } from '@esmart/core/domain/receivables
 import { buildTaxContext, defaultCrossBorderTax, lutActive, taxAvailableOn, taxCategoriesOn, type CrossBorderTax } from '@esmart/core/domain/taxEngine';
 import { OTHER_COUNTRY_CODE } from '@esmart/core/domain/stateCodes';
 import { CURRENCIES } from '@esmart/core/lib/currencies';
-import { formatMoney, formatPercent, formatQty } from '@esmart/core/lib/format';
+import { formatMoney, formatPercent, formatQty, toAmountInput } from '@esmart/core/lib/format';
 import { addDaysISO, daysBetween, formatDate, parseDate, today } from '@esmart/core/lib/date';
 import { GSTR1_KINDS } from '@esmart/core/domain/gstr1';
 import { uid } from '@esmart/core/lib/id';
@@ -1703,6 +1703,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                     {unitShortName(line.unit)} × {formatMoney(line.unitPrice)}
                     {/* On a note the rate is a difference in rate, but for new supply on a debit note. */}
                     {isNote && !fullRate(line) ? ` ${tr('sales:line.rateDiff').toLowerCase()}` : ''}
+                    {/* A debit note from an invoice: the invoice's rate beside the difference, as the grid shows it. */}
+                    {debitSplits && !fullRate(line) && invoiceLineOf(line) ? ` · ${tr('sales:line.rate')} ${toAmountInput(invoiceLineOf(line)!.unitPrice)}` : ''}
                     {/* A fixed discount is in major units, whatever the currency's decimals. */}
                     {line.discountValue > 0
                       ? ` · −${line.discountMode === 'percent' ? formatPercent(line.discountValue) : formatMoney(fromMajor(String(line.discountValue), draft.currency))}`
@@ -2532,6 +2534,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           maxRateMinor={maxNoteRate(editingLine)}
           purchase={isPurchase}
           note={isNote && !fullRate(editingLine)}
+          rates={debitSplits && editingLine ? { billed: invoiceLineOf(editingLine)?.unitPrice, full: fullRate(editingLine) } : undefined}
         />
 
         <ConfirmDialog
