@@ -777,10 +777,13 @@ export function QuantityStepper({
   decimals = 0,
   compact = false,
   positive = false,
+  max,
 }: {
   value: number;
   onChange: (v: number) => void;
   min?: number;
+  /** The most it can be (a return's invoice quantity): + stops there, and a larger number typed goes back to it. */
+  max?: number;
   step?: number;
   decimals?: number;
   /** Smaller buttons and a fixed-width number, to sit inside a list row. */
@@ -790,13 +793,16 @@ export function QuantityStepper({
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
+  const atMax = max !== undefined && value >= max;
   const btn = (icon: 'minus' | 'plus', delta: number, label: string) => (
     <Pressable
       onPress={() => {
         const next = Math.max(min, Number((value + delta).toFixed(decimals)));
-        if (!positive || next > 0) onChange(next);
+        if (!positive || next > 0) onChange(max !== undefined ? Math.min(next, max) : next);
       }}
+      disabled={delta > 0 && atMax}
       accessibilityRole="button"
+      accessibilityState={{ disabled: delta > 0 && atMax }}
       accessibilityLabel={label}
       hitSlop={6}
       style={({ pressed }) => ({
@@ -808,7 +814,7 @@ export function QuantityStepper({
         borderColor: t.c.line,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.6 : 1,
+        opacity: delta > 0 && atMax ? 0.35 : pressed ? 0.6 : 1,
       })}
     >
       <Icon name={icon} size={17} color={t.c.text} />
@@ -838,8 +844,14 @@ export function QuantityStepper({
               ? clean.slice(0, dot + 1) + clean.slice(dot + 1).replace(/\./g, '').slice(0, decimals)
               : clean.slice(0, dot);
           }
-          setText(clean);
           const n = Number(clean);
+          // More than it can be shows as the most it can be, not as typed.
+          if (max !== undefined && Number.isFinite(n) && n > max) {
+            setText(String(max));
+            onChange(max);
+            return;
+          }
+          setText(clean);
           onChange(Number.isFinite(n) ? n : min);
         }}
         onBlur={() => {

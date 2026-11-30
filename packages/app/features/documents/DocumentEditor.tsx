@@ -1700,6 +1700,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                           : updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })
                       }
                       min={minQty ?? 0}
+                      max={maxQty}
                       decimals={unitDecimals(line.unit)}
                     />
                   )}
