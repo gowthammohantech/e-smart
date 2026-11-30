@@ -8,6 +8,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
 import { Illustration } from '@esmart/ui/components/Illustration';
 import { PageBackdrop } from '@esmart/ui/components/PageBackdrop';
+import { KeyboardInset } from '@esmart/ui/components/KeyboardInset';
 import { AppThemeProvider } from '../providers/AppThemeProvider';
 import { ToastProvider } from '@esmart/ui/components/Toast';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -101,6 +102,8 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
+      {/* On Android every screen ends at the keyboard's top while it is open, so nothing stays hidden under it. */}
+      <KeyboardInset>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -114,6 +117,7 @@ function RootNavigator() {
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="(app)" />
       </Stack>
+      </KeyboardInset>
       <MfaGate />
       <UpdateGate />
     </>
