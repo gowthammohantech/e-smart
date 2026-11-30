@@ -3,6 +3,7 @@
     "required": "{{field}} is required",
     "invalidEmail": "Enter a valid email address, like name@example.com",
     "invalidPhone": "Enter a valid phone number, digits only, like 98765 43210",
+    "intlPhone": "Enter the number with its country code: a +, then 7 to 15 digits, like +919999999999",
     "invalidDialCode": "Enter a country code, e.g. +91",
     "phoneDigits": "Enter a {{count}}-digit number",
     "gstinShape": "Enter the 15-character GSTIN, like 27AABCV1234F1ZO",
