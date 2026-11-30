@@ -89,7 +89,8 @@ export function RefundAdvanceSheet({ receipt, visible, onClose, onSaved }: { rec
       subtitle={tr('sales:refund.subtitle', { number: receipt.number, amount: formatMoney(left) })}
       footer={<Button title={tr('sales:refund.save')} icon="cash-refund" onPress={() => void save()} loading={saving} disabled={!canSave} fullWidth />}
     >
-      <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.md }}>
+      {/* Inset as the sheet's title and footer are: the sheet leaves its body's sides to what it holds. */}
+      <View style={{ gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.md }}>
         <AmountField
           label={tr('sales:refund.amount')}
           value={amountText}
