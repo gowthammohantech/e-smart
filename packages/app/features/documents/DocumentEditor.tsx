@@ -2406,7 +2406,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               if (!made) return;
               // A debit note's item that the invoice carried starts at what was billed, and only goes up.
               const line = { ...made, quantity: Math.max(made.quantity, minNoteQty(made) ?? 0) };
-              const added = newLineInclusive(noteStart({ ...line, unitPrice: reprice(line.unitPrice, draft.currency, 1, draft.exchangeRate) }), draft);
+              const priced = { ...line, unitPrice: reprice(line.unitPrice, draft.currency, 1, draft.exchangeRate) };
+              // A debit note's item the invoice didn't carry is new supply at a full rate: its price, converted
+              // to the note's currency as on an invoice. Any other note line starts at 0, a difference to type.
+              const added = newLineInclusive(debitSplits && !invoiceLineOf(made) ? priced : noteStart(priced), draft);
               addLine(added);
               first = first ?? added.id;
             });

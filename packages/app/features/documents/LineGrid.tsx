@@ -14,7 +14,7 @@ import type { Money } from '@esmart/core/lib/money';
 import { STOCK_CONDITIONS } from '@esmart/core/types';
 import { calculateLine, shownCessRate } from '@esmart/core/domain/lineCalc';
 import type { TaxContext } from '@esmart/core/domain/taxEngine';
-import { formatMoney, formatPercent, sanitizeAmountInput } from '@esmart/core/lib/format';
+import { formatMoney, formatPercent, sanitizeAmountInput, toAmountInput } from '@esmart/core/lib/format';
 import { lineRateLabel } from './lineRate';
 import { fromMajor, subtract, toMajor } from '@esmart/core/lib/money';
 import { unitDecimals, unitShortName } from '@esmart/core/data/masters';
@@ -389,7 +389,7 @@ export function LineGrid({
               return (
                 <>
                   <View role="cell" style={{ width: RATE_PAIR, paddingHorizontal: 4 }}>
-                    {full ? input : <ReadCell text={billed ? formatMoney(billed) : '—'} label={label(tr('sales:line.rate'))} align="right" />}
+                    {full ? input : <ReadCell text={billed ? toAmountInput(billed) : '—'} label={label(tr('sales:line.rate'))} align="right" />}
                   </View>
                   <View role="cell" style={{ width: RATE_PAIR, paddingHorizontal: 4 }}>
                     {full ? <ReadCell text="—" label={label(tr('sales:line.rateDiff'))} align="right" /> : input}
