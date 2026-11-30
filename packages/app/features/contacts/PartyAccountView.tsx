@@ -322,6 +322,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
           pageSizeOptions={TABLE_PAGE_SIZES}
           alwaysPaged
           tableKey="party-account-all"
+          // Wider than the page beside the side panel: its bar shows it scrolls to the running balance.
+          scrollbarId="party-account-all"
           rows={entries}
           rowKey={(e) => `${e.entityType}-${e.entityId}-${e.number}-${entries.indexOf(e)}`}
           rowLabel={(e) => e.number ?? tr('contacts:account.opening')}
