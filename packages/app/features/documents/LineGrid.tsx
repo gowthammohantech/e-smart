@@ -274,7 +274,8 @@ export function LineGrid({
               <View style={{ flex: 1 }}>
               <GridInput
                 id={cellId(row, 'qty')}
-                value={String(line.quantity)}
+                // A line just put on has no quantity yet: an empty box, not a 0.
+                value={line.quantity ? String(line.quantity) : ''}
                 label={label(tr('sales:line.quantity'))}
                 numeric
                 sanitize={(v) => decimalInput(v, unitDecimals(line.unit))}

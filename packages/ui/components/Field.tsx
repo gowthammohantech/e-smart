@@ -816,12 +816,13 @@ export function QuantityStepper({
   );
 
   // Hold the raw text so an in-progress "1." survives re-render; resync when
-  // the value changes from outside (the +/- buttons).
-  const [text, setText] = useState(String(value));
+  // the value changes from outside (the +/- buttons). Nothing yet (0) shows as an empty box, not a 0.
+  const shown = (v: number) => (v === 0 ? '' : String(v));
+  const [text, setText] = useState(shown(value));
   const [lastValue, setLastValue] = useState(value);
   if (value !== lastValue) {
     setLastValue(value);
-    if (Number(text) !== value) setText(String(value));
+    if (Number(text) !== value) setText(shown(value));
   }
 
   return (
@@ -845,7 +846,7 @@ export function QuantityStepper({
           if (positive && !(value > 0)) {
             onChange(1);
             setText('1');
-          } else setText(String(value));
+          } else setText(shown(value));
         }}
         keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={tr('common:component.quantity')}
