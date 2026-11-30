@@ -1,12 +1,9 @@
-import { Platform } from 'react-native';
 import type { Company } from '@esmart/core/types';
 import { api } from './api';
 import { applyEntity } from './apply';
 import { API_BASE_URL } from './config';
 import { getTokens } from './tokens';
-import { fileBlob } from './keptFiles';
-import i18n from '@esmart/i18n';
-import { LogoError, uploadMessage } from './logo';
+import { imageForm, LogoError, uploadMessage } from './logo';
 
 /**
  * The authorised signatory's signature, uploaded straight away. Unlike the logo
@@ -15,20 +12,8 @@ import { LogoError, uploadMessage } from './logo';
  * unreadable) or network errors, as for the logo.
  */
 async function send(companyId: string, uri: string): Promise<Response> {
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    let blob: Blob;
-    try {
-      blob = await fileBlob(uri);
-    } catch {
-      throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
-    }
-    form.append('file', blob, 'signature');
-  } else {
-    // Named and typed as what was picked: a JPEG as a JPEG, a PNG as a PNG (the server reads the real type from the bytes).
-    const png = !/\.jpe?g(\?|$)/i.test(uri);
-    form.append('file', { uri, name: png ? 'signature.png' : 'signature.jpg', type: png ? 'image/png' : 'image/jpeg' } as unknown as Blob);
-  }
+  // Read into a Blob on a phone as in a browser (see imageForm): Expo's fetch doesn't take a file descriptor.
+  const form = await imageForm(uri, 'signature');
   const tokens = await getTokens();
   return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/signature`, {
     method: 'PUT',

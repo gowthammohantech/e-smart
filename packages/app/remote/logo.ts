@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import i18n from '@esmart/i18n';
 import type { Company } from '@esmart/core/types';
 import { useAppStore } from '../store/appStore';
@@ -34,23 +33,26 @@ export function uploadMessage(status: number, problem: { detail?: string; title?
 
 /** After this many failed attempts with the server reachable, the picked file is given up on. */
 
-async function formFor(uri: string): Promise<FormData> {
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    let blob: Blob;
-    try {
-      blob = await fileBlob(uri);
-    } catch {
-      throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
-    }
-    form.append('file', blob, 'logo');
-  } else {
-    // React Native reads the file itself from this descriptor; the server reads the real type from the bytes.
-    // Named and typed as what was picked, a PNG as a PNG.
-    const png = /\.png(\?|$)/i.test(uri);
-    form.append('file', { uri, name: png ? 'logo.png' : 'logo.jpg', type: png ? 'image/png' : 'image/jpeg' } as unknown as Blob);
+/**
+ * The picked image as an upload. Read into a Blob on a phone as in a browser: Expo's fetch (on phones
+ * since Expo 57) takes a Blob, not React Native's `{ uri, name, type }` file descriptor, which made
+ * every upload from a phone fail before it was sent. The server reads the real type from the bytes.
+ */
+export async function imageForm(uri: string, name: string): Promise<FormData> {
+  let blob: Blob;
+  try {
+    blob = await fileBlob(uri);
+  } catch {
+    throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
   }
+  const png = blob.type === 'image/png' || /\.png(\?|$)/i.test(uri);
+  const form = new FormData();
+  form.append('file', blob, `${name}.${png ? 'png' : 'jpg'}`);
   return form;
+}
+
+async function formFor(uri: string): Promise<FormData> {
+  return imageForm(uri, 'logo');
 }
 
 async function send(companyId: string, uri: string): Promise<Response> {
