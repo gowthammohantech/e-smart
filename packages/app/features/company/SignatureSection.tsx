@@ -70,7 +70,10 @@ export function SignatureSection() {
   const confirm = async () => {
     if (!pending) return;
     const uri = pending;
+    const shownBefore = uploaded;
     setPending(null);
+    // Shown from now on, through the upload and after it, whatever the store holds meanwhile.
+    setUploaded({ uri });
     setBusy('upload');
     await toast
       .promise(uploadSignature(company.id, uri), {
@@ -79,8 +82,8 @@ export function SignatureSection() {
         error: errorText,
         icon: 'signature',
       })
-      .then(() => setUploaded({ uri }))
-      .catch(() => {})
+      // Not uploaded: back to what showed before.
+      .catch(() => setUploaded(shownBefore))
       .finally(() => setBusy(false));
   };
 

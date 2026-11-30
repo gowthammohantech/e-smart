@@ -47,8 +47,10 @@ export function LogoSection() {
       return;
     }
     const before = company.logoUri;
-    // The new pick shows at once, not the one uploaded before it.
-    setUploaded(null);
+    const shownBefore = uploaded;
+    // The pick shows from now on, through the upload and after it: what the store holds meanwhile (the old link
+    // a sync brings back, the server's copy while it loads) doesn't change the preview, which flickered.
+    setUploaded({ uri: picked.uri });
     setLocalLogo(company.id, picked.uri);
     setBusy('upload');
     try {
@@ -59,10 +61,9 @@ export function LogoSection() {
         error: (err) => (isNetworkError(err) ? tr('settings:company.logoOffline') : err instanceof LogoError ? err.message : describeError(err, tr)),
         icon: 'image-check-outline',
       });
-      // The picked image is what the server now holds: shown on, rather than swapping to the server's copy
-      // and flickering while that loads.
-      setUploaded({ uri: picked.uri });
     } catch {
+      // Not uploaded: back to what showed before.
+      setUploaded(shownBefore);
       setLocalLogo(company.id, before);
     } finally {
       setBusy(null);
