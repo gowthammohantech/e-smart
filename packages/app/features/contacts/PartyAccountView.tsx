@@ -295,7 +295,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
               { key: 'number', header: tr('common:table.number'), width: 170, render: (e) => <Cell weight="600">{e.number ?? ''}</Cell> },
               { key: 'type', header: tr('common:table.type'), width: 150, render: (e) => <Cell tone="muted">{typeOf(e)}</Cell> },
               { key: 'particulars', header: tr('contacts:account.particulars'), flex: 1, render: (e) => <Cell tone="muted">{particulars(e)}</Cell> },
-              { key: 'amount', header: tr('common:table.amount'), width: 150, align: 'right', render: (e) => <Cell weight="700" mono>{amountless(g) ? '' : formatMoney(amountOf(e))}</Cell> },
+              // No amount column for sales returns: they carry none here.
+              ...(amountless(g) ? [] : [{ key: 'amount', header: tr('common:table.amount'), width: 150, align: 'right' as const, render: (e: Entry) => <Cell weight="700" mono>{formatMoney(amountOf(e))}</Cell> }]),
             ]}
           />
         ) : (
@@ -306,9 +307,11 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
                 title={e.number ?? ''}
                 subtitle={[e.date ? formatDate(e.date) : '', typeOf(e), particulars(e)].filter(Boolean).join(' · ')}
                 right={
-                  <Text variant="small" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
-                    {amountless(g) ? '' : formatMoney(amountOf(e))}
-                  </Text>
+                  amountless(g) ? undefined : (
+                    <Text variant="small" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
+                      {formatMoney(amountOf(e))}
+                    </Text>
+                  )
                 }
                 chevron
                 divider={i < rows.length - 1}
