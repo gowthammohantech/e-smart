@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Dimensions, Keyboard, Platform, View, type KeyboardEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Keeps the app above the Android keyboard. An Android app drawn edge to edge (every app on recent
@@ -10,21 +11,24 @@ import { Dimensions, Keyboard, Platform, View, type KeyboardEvent } from 'react-
  * (they are windows of their own); iOS and the web are left as they are.
  */
 export function KeyboardInset({ children }: { children: React.ReactNode }) {
-  const [inset, setInset] = useState(0);
+  const [keyboard, setKeyboard] = useState<{ height: number; fromTop: number } | null>(null);
+  // The keyboard's height as React Native reports it leaves out the navigation bar beneath it, which the
+  // keyboard covers too in an edge-to-edge app: without it, the bottom of the screen (Lixi's message box,
+  // a form's last field) stayed that much under the keyboard.
+  const bar = useSafeAreaInsets().bottom;
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    // How much of the window the keyboard covers, its height or, edge to edge, from its top to the bottom.
-    const onShow = (e: KeyboardEvent) => {
-      const fromTop = Dimensions.get('window').height - e.endCoordinates.screenY;
-      setInset(Math.max(0, Math.round(Math.max(e.endCoordinates.height, fromTop))));
-    };
+    const onShow = (e: KeyboardEvent) =>
+      setKeyboard({ height: e.endCoordinates.height, fromTop: Dimensions.get('window').height - e.endCoordinates.screenY });
     const show = Keyboard.addListener('keyboardDidShow', onShow);
-    const hide = Keyboard.addListener('keyboardDidHide', () => setInset(0));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(null));
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
   if (Platform.OS !== 'android') return <>{children}</>;
+  // How much of the window the keyboard covers: its height with the bar under it, or from its top edge down.
+  const inset = keyboard ? Math.max(0, Math.round(Math.max(keyboard.height + bar, keyboard.fromTop))) : 0;
   return <View style={{ flex: 1, paddingBottom: inset }}>{children}</View>;
 }
