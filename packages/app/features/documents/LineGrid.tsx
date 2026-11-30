@@ -48,7 +48,6 @@ export function LineGrid({
   onUpdate,
   onRemove,
   onEdit,
-  onAddRequest,
   maxQuantity,
   minQuantity,
   maxRateMinor,
@@ -70,8 +69,6 @@ export function LineGrid({
   onRemove: (id: string) => void;
   /** Opens the full editor for a line. */
   onEdit: (line: DocumentLine) => void;
-  /** Enter on the last line (outside its quantity): add another (the item picker). */
-  onAddRequest: () => void;
   /** A return or credit note can't take back more than its source line carried. */
   maxQuantity?: (line: DocumentLine) => number | undefined;
   /** A debit note's invoice item never goes below what the invoice carried. */
@@ -147,9 +144,8 @@ export function LineGrid({
   }, [focusLine, lines, gridId]);
 
   const onEnter = (row: number, col: Col) => {
+    // Enter moves down the column; on the last line it stays put (Add item opens the picker, not Enter).
     if (row < lines.length - 1) focusCell(row + 1, col);
-    // The last line's quantity is the end of typing quantities in: Enter there stays put, no item picker.
-    else if (col !== 'qty') onAddRequest();
   };
 
   const headerCell = (label: string, width?: number, align: 'left' | 'right' = 'left') => (

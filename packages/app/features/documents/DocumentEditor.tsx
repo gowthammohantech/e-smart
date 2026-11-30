@@ -1597,7 +1597,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onUpdate={updateDocLine}
           onRemove={removeLine}
           onEdit={setEditingLine}
-          onAddRequest={() => !noAddItems && setItemOpen(true)}
           maxQuantity={(line) => maxReturnQty(line)}
           minQuantity={(line) => minNoteQty(line)}
           maxRateMinor={(line) => maxNoteRate(line)}
