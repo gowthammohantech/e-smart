@@ -85,6 +85,8 @@ export default function UserSettings() {
 
   // A pending invitation holds its seat, as it does on the server.
   const limit = userLimit(company.plan);
+  // On Free the owner is the only user, with nothing to change: their row doesn't open.
+  const opens = (u: { role: string }) => !(company.plan === 'free' && u.role === 'owner');
   const seatsUsed = users.filter((u) => u.status !== 'disabled').length;
   const atLimit = limit !== null && seatsUsed >= limit;
 
@@ -193,6 +195,7 @@ export default function UserSettings() {
             rowKey={(u) => u.id}
             rowLabel={(u) => u.name}
             onRowPress={open}
+            canPress={opens}
             columns={[
               {
                 key: 'name',
@@ -237,9 +240,8 @@ export default function UserSettings() {
                     {u.status === 'invited' ? <Badge label={tr('settings:users.invited')} tone="warning" size="sm" /> : null}
                   </View>
                 }
-                // On Free the owner is the only user, with nothing to change: the row doesn't open.
-                onPress={company.plan === 'free' && u.role === 'owner' ? undefined : () => open(u)}
-                chevron={!(company.plan === 'free' && u.role === 'owner')}
+                onPress={opens(u) ? () => open(u) : undefined}
+                chevron={opens(u)}
               />
             ))}
           </Card>
