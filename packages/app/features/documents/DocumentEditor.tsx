@@ -798,7 +798,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         ? 'CGST + SGST'
         : tr('common:totals.noTax');
 
-  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 : true;
+  // Every line needs a quantity above 0 before going on (a return's lines start empty, for what came back).
+  const noQuantity = isReturn ? [] : draft.lines.filter((l) => !(l.quantity > 0));
+  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && noQuantity.length === 0 : true;
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -873,6 +875,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     }
     const unnamed = draft.lines.find((l) => !l.name.trim());
     if (unnamed) return tr('sales:line.nameRequired');
+    if (noQuantity.length) return tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') });
     // Every line, and the document, must be worth something: rate, gross and
     // net (after discount) above 0. Catches a ₹0 item added straight from the list.
     // A stock-only return records goods, not value: its lines carry no price.
@@ -1693,6 +1696,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                       compact
                       // A debit note's new-supply row of an invoice item goes at 0; a new item stops at 1 (its menu removes it).
                       positive={!(debitSplits && fullRate(line) && !!invoiceLineOf(line))}
+                      // A line just added takes the cursor on its quantity, with the keyboard open.
+                      focusKey={focusLine?.id === line.id ? focusLine.at : undefined}
                       value={line.quantity}
                       onChange={(q) =>
                         q <= 0 && debitSplits && fullRate(line) && !!invoiceLineOf(line)
@@ -1721,6 +1726,12 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           })}
         </Card>
       )}
+      {/* Said under the lines, so it's clear why Continue (or finalising) waits. */}
+      {noQuantity.length ? (
+        <Text variant="caption" tone="bad">
+          {tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') })}
+        </Text>
+      ) : null}
 
       {/* A desktop has the full totals beside the lines, kept in view; a phone shows them here.
           A stock-only return has no money to total: its credit note carries it. */}

@@ -778,10 +778,13 @@ export function QuantityStepper({
   compact = false,
   positive = false,
   max,
+  focusKey,
 }: {
   value: number;
   onChange: (v: number) => void;
   min?: number;
+  /** Changed to a new number, the box takes the cursor and opens the keyboard (a line just added). */
+  focusKey?: number;
   /** The most it can be (a return's invoice quantity): + stops there, and a larger number typed goes back to it. */
   max?: number;
   step?: number;
@@ -830,6 +833,13 @@ export function QuantityStepper({
     setLastValue(value);
     if (Number(text) !== value) setText(shown(value));
   }
+  // Asked to take the cursor (a line just added): the keyboard opens on its quantity.
+  const inputRef = useRef<TextInput | null>(null);
+  useEffect(() => {
+    if (focusKey === undefined) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
+  }, [focusKey]);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
@@ -862,14 +872,24 @@ export function QuantityStepper({
         }}
         keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={tr('common:component.quantity')}
+        ref={inputRef}
+        placeholder="0"
+        placeholderTextColor={t.c.muted}
+        // A box like any other field, so it reads as something to type into, not a label between two buttons.
         style={{
           ...(compact ? { width: 56 } : { minWidth: 52 }),
+          height: compact ? 30 : 34,
           textAlign: 'center',
           color: t.c.text,
           fontSize: t.fontSize.body,
           fontWeight: '600',
           fontVariant: ['tabular-nums'],
-          paddingVertical: 4,
+          paddingVertical: 0,
+          paddingHorizontal: 4,
+          borderWidth: 1,
+          borderColor: t.c.inputBorder,
+          borderRadius: t.radius.sm,
+          backgroundColor: t.c.paper,
         }}
       />
       {btn('plus', step, tr('common:component.increaseQuantity'))}
