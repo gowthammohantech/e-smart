@@ -36,7 +36,9 @@ function base64(bytes: Uint8Array): string {
 }
 
 async function fetchImage(companyId: string, slot: Slot): Promise<string | undefined> {
-  const opts = { params: { path: { companyId } }, parseAs: 'arrayBuffer' as const };
+  // Not from the browser's cache: the address is the same for every logo, so a kept copy is an old logo
+  // (one changed on a phone came back as the first one on the web).
+  const opts = { params: { path: { companyId } }, parseAs: 'arrayBuffer' as const, cache: 'no-store' as const };
   const { data, response } = slot === 'logo' ? await api.GET('/companies/{companyId}/logo', opts) : await api.GET('/companies/{companyId}/signature', opts);
   if (!data) return undefined;
   const mime = response.headers.get('content-type')?.split(';')[0].trim() || 'image/png';
