@@ -56,6 +56,7 @@ export function LineGrid({
   focusLine,
   stockOnly = false,
   readOnly = false,
+  fullRate,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -85,6 +86,8 @@ export function LineGrid({
   stockOnly?: boolean;
   /** Lines that can't change (a credit note made from a return): shown, not edited. */
   readOnly?: boolean;
+  /** On a note, lines charged at a full rate rather than a difference in it (a debit note's new supply). */
+  fullRate?: (line: DocumentLine) => boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
@@ -231,6 +234,11 @@ export function LineGrid({
                   {`HSN ${line.hsnCode}`}
                 </Text>
               ) : null}
+              {note && fullRate?.(line) ? (
+                <Text variant="micro" tone="primary" style={{ paddingHorizontal: 6 }} numberOfLines={1}>
+                  {tr('sales:line.atFullRate')}
+                </Text>
+              ) : null}
               {purchase && flagsOf(line) ? (
                 <Text variant="micro" tone="primary" style={{ paddingHorizontal: 6 }} numberOfLines={1}>
                   {flagsOf(line)}
@@ -338,7 +346,7 @@ export function LineGrid({
               <GridInput
                 id={cellId(row, 'rate')}
                 value={line.unitPrice.minor ? String(toMajor(line.unitPrice)) : ''}
-                label={label(tr(note ? 'sales:line.rateDiff' : 'sales:line.rate'))}
+                label={label(tr(note && !fullRate?.(line) ? 'sales:line.rateDiff' : 'sales:line.rate'))}
                 numeric
                 sanitize={(v) => sanitizeAmountInput(v, currency)}
                 invalid={line.unitPrice.minor <= 0}

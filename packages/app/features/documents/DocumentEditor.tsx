@@ -673,8 +673,49 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const noteInvoice = isNote && draft.sourceDocumentId && !fromReturn ? documents.find((d) => d.id === draft.sourceDocumentId) : undefined;
   const invoiceLineOf = (line: DocumentLine | null) =>
     line && noteInvoice ? noteInvoice.lines.find((l) => (line.itemId ? l.itemId === line.itemId : l.name === line.name)) : undefined;
-  const minNoteQty = (line: DocumentLine | null) => (kind === 'debitNote' ? invoiceLineOf(line)?.quantity : undefined);
+  // A debit note from an invoice: an item the invoice carried has one row raising the rate on what was billed
+  // (its first row, the rate a difference). More of it than was billed is new supply at a full rate, on a row of
+  // its own, unless that rate is the raise itself, when the one row carries both. An item the invoice didn't
+  // carry is new supply too.
+  const debitSplits = kind === 'debitNote' && !!noteInvoice;
+  const sameItem = (a: DocumentLine, b: DocumentLine) => (a.itemId ? a.itemId === b.itemId : !b.itemId && a.name === b.name);
+  const fullRate = (line: DocumentLine | null) => {
+    if (!line || !debitSplits) return false;
+    if (!invoiceLineOf(line)) return true;
+    const raise = draft.lines.find((l) => sameItem(l, line));
+    return !!raise && raise.id !== line.id;
+  };
+  const minNoteQty = (line: DocumentLine | null) => (kind === 'debitNote' && !fullRate(line) ? invoiceLineOf(line)?.quantity : undefined);
   const maxNoteRate = (line: DocumentLine | null) => (kind === 'creditNote' ? invoiceLineOf(line)?.unitPrice.minor : undefined);
+  const sameCharge = (a: DocumentLine, b: DocumentLine) =>
+    a.unitPrice.minor === b.unitPrice.minor && a.discountMode === b.discountMode && a.discountValue === b.discountValue && a.taxCategoryId === b.taxCategoryId;
+  /** A line changed on a debit note from an invoice, with its item's rows split or joined as above. */
+  const settleDebitLines = (lines: DocumentLine[], id: string, p: Partial<DocumentLine>): DocumentLine[] => {
+    const before = lines.find((l) => l.id === id);
+    let next = lines.map((l) => (l.id === id ? { ...l, ...p } : l));
+    const line = next.find((l) => l.id === id);
+    const billed = invoiceLineOf(line ?? null);
+    if (!before || !line || !billed) return next;
+    const raise = next.find((l) => sameItem(l, line))!;
+    // More than was billed on the raise row, while it held just what was billed: the extra moves to a row at
+    // the invoice's rate, to be changed (or onto that row, if there is one).
+    if (raise.id === id && p.quantity !== undefined && line.quantity > billed.quantity && before.quantity <= billed.quantity) {
+      const extra = Number((line.quantity - billed.quantity).toFixed(6));
+      const supply: DocumentLine = { ...billed, id: uid('ln'), quantity: extra };
+      const atRate = next.find((l) => l.id !== id && sameItem(l, line) && sameCharge(l, supply));
+      next = next.map((l) => (l.id === id ? { ...l, quantity: billed.quantity } : l.id === atRate?.id ? { ...l, quantity: Number((l.quantity + extra).toFixed(6)) } : l));
+      if (!atRate) next.splice(next.findIndex((l) => l.id === id) + 1, 0, supply);
+      return next;
+    }
+    // New supply at the raise's own rate is the same charge: one row carries both.
+    const twin = next.find((l) => l.id !== raise.id && sameItem(l, raise) && sameCharge(l, raise));
+    if (twin) next = next.filter((l) => l.id !== twin.id).map((l) => (l.id === raise.id ? { ...l, quantity: Number((l.quantity + twin.quantity).toFixed(6)) } : l));
+    return next;
+  };
+  const updateDocLine = (id: string, p: Partial<DocumentLine>) => {
+    if (!debitSplits) return updateLine(id, p);
+    setDraft((d) => ({ ...d, lines: settleDebitLines(d.lines, id, p) }));
+  };
 
   const docTaxContext = draftTaxContext(draft);
   // An export, a document with an SEZ unit or developer, or an import bill charges IGST or goes without,
@@ -1553,7 +1594,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           taxContext={docTaxContext}
           taxCategories={taxChoices}
           taxBlock={taxBlock}
-          onUpdate={updateLine}
+          onUpdate={updateDocLine}
           onRemove={removeLine}
           onEdit={setEditingLine}
           onAddRequest={() => !noAddItems && setItemOpen(true)}
@@ -1565,6 +1606,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           focusLine={focusLine}
           stockOnly={stockOnly}
           readOnly={fromReturn}
+          fullRate={fullRate}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -1614,6 +1656,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                       <Badge label={docTaxContext.zeroRated ? formatPercent(0) : lineRateLabel(line)} tone="neutral" size="sm" />
                       {line.taxInclusive ? <Badge label={tr('sales:editor.inclusive')} tone="info" size="sm" /> : null}
                       {line.hsnCode ? <Badge label={`HSN ${line.hsnCode}`} tone="neutral" size="sm" /> : null}
+                      {fullRate(line) ? <Badge label={tr('sales:line.fullRate')} tone="info" size="sm" /> : null}
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -1638,12 +1681,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                     compact
                     positive
                     value={line.quantity}
-                    onChange={(q) => updateLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })}
+                    onChange={(q) => updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })}
                     min={minQty ?? 0}
                     decimals={unitDecimals(line.unit)}
                   />
                   <Text variant="caption" tone="muted">
                     {unitShortName(line.unit)} × {formatMoney(line.unitPrice)}
+                    {/* On a note the rate is a difference in rate, but for new supply on a debit note. */}
+                    {isNote && !fullRate(line) ? ` ${tr('sales:line.rateDiff').toLowerCase()}` : ''}
                     {/* A fixed discount is in major units, whatever the currency's decimals. */}
                     {line.discountValue > 0
                       ? ` · −${line.discountMode === 'percent' ? formatPercent(line.discountValue) : formatMoney(fromMajor(String(line.discountValue), draft.currency))}`
@@ -2447,7 +2492,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onSave={(p) => {
             if (!editingLine) return;
             if (editingIsNew) addLine({ ...editingLine, ...p });
-            else updateLine(editingLine.id, p);
+            else updateDocLine(editingLine.id, p);
           }}
           onRemove={editingIsNew ? undefined : () => editingLine && removeLine(editingLine.id)}
           hsnRequired={needsHsn}
@@ -2455,7 +2500,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           minQuantity={minNoteQty(editingLine)}
           maxRateMinor={maxNoteRate(editingLine)}
           purchase={isPurchase}
-          note={isNote}
+          note={isNote && !fullRate(editingLine)}
         />
 
         <ConfirmDialog
