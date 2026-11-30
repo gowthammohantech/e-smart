@@ -63,6 +63,7 @@
     "reverseChargeSaleHint": "The buyer pays this GST to the government. The invoice shows it but doesn’t charge it.",
     "noteReason": "Reason",
     "noteReasonHint": "Printed on the note and reported with it.",
+    "noteReasonRequired": "Choose why the note is raised",
     "notes": "Notes",
     "notesHint": "Visible to the customer on the document",
     "terms": "Terms and conditions",
