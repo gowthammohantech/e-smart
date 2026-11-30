@@ -61,7 +61,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   const t = useTheme();
   const desktop = useIsDesktop();
   const router = useRouter();
-  const { t: tr } = useTranslation(['contacts', 'common', 'books']);
+  const { t: tr } = useTranslation(['contacts', 'common', 'books', 'sales']);
   const statement = usePartyStatement(party.id, ALL_TIME);
   const [picked, setPicked] = useState<TabKey | undefined>();
   // Back on the page after adjusting an advance, recording a receipt or raising a note: read it again.
@@ -83,9 +83,19 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   const groupOf = (e: Entry): Group => GROUP_OF[e.kind ?? ''] ?? 'other';
   // What a line does to the balance: up for what they owe us more (a customer's debit, a supplier's credit).
   const effect = (e: Entry) => (supplier ? (e.credit?.minor ?? 0) - (e.debit?.minor ?? 0) : (e.debit?.minor ?? 0) - (e.credit?.minor ?? 0));
+  // A customer's sales returns bring goods back only (their credit notes carry the money), so the statement
+  // leaves them out: their tab lists the returns themselves, with no amount, and the summary doesn't count them.
   const allDocs = useDocuments();
-  const rowsOf = (g: Group) => lines.filter((e) => groupOf(e) === g);
-  const totalOf = (g: Group) => rowsOf(g).reduce((a, e) => a + effect(e), 0);
+  const salesReturnDocs = allDocs.filter((d) => d.kind === 'salesReturn');
+  const salesReturns: Entry[] = supplier
+    ? []
+    : salesReturnDocs
+        .filter((d) => d.partyId === party.id && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((d) => ({ date: d.date, entityType: 'document', entityId: d.id, number: d.number, kind: 'salesReturn', returnReason: d.returnReason }) as unknown as Entry);
+  const amountless = (g: Group) => g === 'returns' && !supplier;
+  const rowsOf = (g: Group) => (amountless(g) ? salesReturns : lines.filter((e) => groupOf(e) === g));
+  const totalOf = (g: Group) => (amountless(g) ? 0 : rowsOf(g).reduce((a, e) => a + effect(e), 0));
   const amountOf = (e: Entry) => (e.debit?.minor ? e.debit : e.credit) ?? { minor: 0, currency };
 
   const typeOf = (e: Entry) =>
@@ -94,12 +104,16 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
       : e.kind
         ? documentKindLabel(tr, e.kind as DocumentKind, 1)
         : tr(`contacts:statement.type.${e.entityType ?? 'document'}`);
-  const particulars = (e: Entry) =>
-    e.taxable
+  const particulars = (e: Entry) => {
+    // A sales return's line says why the goods came back.
+    const reason = (e as Entry & { returnReason?: string }).returnReason;
+    if (reason) return tr(`sales:return.reasonOption.${reason}` as never);
+    return e.taxable
       ? tr('contacts:account.taxableGst', { taxable: formatMoney(e.taxable), tax: formatMoney(e.tax ?? { ...e.taxable, minor: 0 }) })
       : e.method
         ? [paymentMethodLabel(tr, e.method as PaymentMethod), e.reference].filter(Boolean).join(' · ')
         : '';
+  };
   const open = (e: Entry) => {
     if (!e.entityId) return;
     // Its own page (an invoice's, a note's, a return's), not the print preview; a TDS line opens its document.
@@ -141,7 +155,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
         : tr(supplier ? 'contacts:account.standing.theyHold' : 'contacts:account.standing.youHold');
   const netTone = closing.minor > 0 ? (supplier ? 'bad' : 'warn') : 'good';
 
-  const breakdownRow = (key: string, color: string, label: string, sign: string, value: Money, count?: number) => (
+  const breakdownRow = (key: string, color: string, label: string, sign: string, value: Money | null, count?: number) => (
     <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: 6 }}>
       <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color }} />
       <Text variant="small" style={{ flex: 1 }} numberOfLines={1}>
@@ -153,8 +167,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
         </Text>
       ) : null}
       <Text variant="small" weight="600" style={{ minWidth: 130, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
-        {sign ? `${sign} ` : ''}
-        {formatMoney(value)}
+        {value ? `${sign ? `${sign} ` : ''}${formatMoney(value)}` : ''}
       </Text>
     </View>
   );
@@ -181,7 +194,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
           ) : null}
           {shownGroups.map((g) => {
             const total = totalOf(g);
-            return breakdownRow(g, groupInfo[g].color, groupInfo[g].label, total < 0 ? '−' : '+', { minor: Math.abs(total), currency }, rowsOf(g).length);
+            // A customer's sales returns carry no amount here: listed with their count, the amount left blank.
+            return breakdownRow(g, groupInfo[g].color, groupInfo[g].label, total < 0 ? '−' : '+', amountless(g) ? null : { minor: Math.abs(total), currency }, rowsOf(g).length);
           })}
           <View style={{ height: 1, backgroundColor: t.c.line, marginVertical: t.spacing.xs }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
@@ -253,7 +267,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     const total = totalOf(g);
     return (
       <View key={g} style={{ gap: t.spacing.sm }}>
-        {/* What the tab's lines come to, beside its colour in the summary. */}
+        {/* What the tab's lines come to, beside its colour in the summary. None for sales returns. */}
+        {amountless(g) ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: t.spacing.sm }}>
           <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: groupInfo[g].color }} />
           <Text variant="small" tone="muted">
@@ -263,6 +278,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
             {formatMoney({ minor: Math.abs(total), currency })}
           </Text>
         </View>
+        )}
         {desktop ? (
           <DataTable
             scroll={false}
@@ -279,7 +295,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
               { key: 'number', header: tr('common:table.number'), width: 170, render: (e) => <Cell weight="600">{e.number ?? ''}</Cell> },
               { key: 'type', header: tr('common:table.type'), width: 150, render: (e) => <Cell tone="muted">{typeOf(e)}</Cell> },
               { key: 'particulars', header: tr('contacts:account.particulars'), flex: 1, render: (e) => <Cell tone="muted">{particulars(e)}</Cell> },
-              { key: 'amount', header: tr('common:table.amount'), width: 150, align: 'right', render: (e) => <Cell weight="700" mono>{formatMoney(amountOf(e))}</Cell> },
+              { key: 'amount', header: tr('common:table.amount'), width: 150, align: 'right', render: (e) => <Cell weight="700" mono>{amountless(g) ? '' : formatMoney(amountOf(e))}</Cell> },
             ]}
           />
         ) : (
@@ -291,7 +307,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
                 subtitle={[e.date ? formatDate(e.date) : '', typeOf(e), particulars(e)].filter(Boolean).join(' · ')}
                 right={
                   <Text variant="small" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
-                    {formatMoney(amountOf(e))}
+                    {amountless(g) ? '' : formatMoney(amountOf(e))}
                   </Text>
                 }
                 chevron
