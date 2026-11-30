@@ -162,9 +162,9 @@ export function useGstr1Sections(summary: Gstr1Summary) {
         cess: sum(amendLines, (l) => l.cess.minor),
       },
     ];
-    // In the order the summary lists them.
-    return GSTR1_SECTIONS.map((s) => lines.find((l) => l.section === s.value)!);
-  }, [summary, b2cs, advances, amendRows, b2csa]);
+    // In the order the summary lists them. On Free the amendments row isn't shown (its working above is kept).
+    return GSTR1_SECTIONS.filter((s) => !(s.value === 'amend' && company.plan === 'free')).map((s) => lines.find((l) => l.section === s.value)!);
+  }, [summary, b2cs, advances, amendRows, b2csa, company.plan]);
 
   const detail = (view: Gstr1Section): SectionDetail => {
     const m = (minor: number) => formatMoney(money(minor, baseCurrency));
