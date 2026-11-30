@@ -6,7 +6,11 @@ import { joinTeam } from './team-helpers';
 const t = setupApi();
 beforeEach(() => t.setNow('2026-09-29T10:00:00Z'));
 
-/** A value-only note: one line for the amount it changes, at the invoice's rate. */
+/**
+ * A value-only note at the invoice's tax rate. A credit note credits the invoice's own item (one Steel rod at a
+ * lower price, as it can't credit more of an item, or more a unit, than the invoice charged); others carry one
+ * line for the amount they change.
+ */
 const note = (m: Money, kind: string, sourceDocumentId: string, minor: number, over: Record<string, unknown> = {}) => ({
   kind,
   partyId: m.mumbai.id,
@@ -14,7 +18,7 @@ const note = (m: Money, kind: string, sourceDocumentId: string, minor: number, o
   date: '2026-09-29',
   currency: 'INR',
   noteReason: 'discount',
-  lines: [line(m.gst(18), { name: 'Rate difference', quantity: 1, unitPrice: { minor, currency: 'INR' } })],
+  lines: [line(m.gst(18), kind === 'creditNote' ? { quantity: 1, unitPrice: { minor, currency: 'INR' } } : { name: 'Rate difference', quantity: 1, unitPrice: { minor, currency: 'INR' } })],
   status: 'issued',
   ...over,
 });
@@ -39,7 +43,7 @@ describe('credit and debit notes', () => {
     const inv = await issueInvoice(t, m, { lines: [line(m.gst(18), { itemId })] });
     const stockAfterSale = await onHand(t, itemId);
 
-    const cn = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 50000), { token: m.token });
+    const cn = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 50000, { lines: [line(m.gst(18), { itemId, quantity: 1, unitPrice: inr(50000) })] }), { token: m.token });
     expect(cn.status).toBe(201);
     expect(cn.body).toMatchObject({ kind: 'creditNote', status: 'issued', noteReason: 'discount', number: 'CN/26-27/0001' });
     expect(cn.body.totals.grandTotal.minor).toBe(59000);
@@ -54,19 +58,23 @@ describe('credit and debit notes', () => {
 
   it('refuses credit beyond what the invoice charged, counting its debit notes', async () => {
     const m = await moneySetup(t);
-    const inv = await issueInvoice(t, m); // 2,360
-    const tooMuch = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 210000), { token: m.token });
+    const inv = await issueInvoice(t, m); // 2 Steel rods at 1,000 + 18%: 2,360
+    // The whole invoice credited: nothing more fits on it.
+    const full = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 100000, { lines: [line(m.gst(18))] }), { token: m.token });
+    expect(full.status).toBe(201);
+    const tooMuch = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 10000), { token: m.token });
     expect(tooMuch.status).toBe(422);
     expect(tooMuch.body.code).toBe('NOTE_EXCEEDS_SOURCE');
 
-    const dn = await t.post(`${m.c}/documents`, note(m, 'debitNote', inv.id, 50000, { noteReason: 'priceChange' }), { token: m.token });
+    // The price raised on both rods: 2 × 250 + 18% = 590.
+    const dn = await t.post(`${m.c}/documents`, note(m, 'debitNote', inv.id, 25000, { noteReason: 'priceChange', lines: [line(m.gst(18), { unitPrice: inr(25000) })] }), { token: m.token });
     expect(dn.status).toBe(201);
     expect(dn.body).toMatchObject({ kind: 'debitNote', status: 'issued', number: 'DBN/26-27/0001' });
-    // The debit note is owed on its own, like an invoice.
+    // The debit note is owed on its own, like an invoice; the invoice itself is credited in full.
     const balance = await t.get(`${m.c}/parties/${m.mumbai.id}`, { token: m.token });
-    expect(balance.body.outstanding.minor).toBe(236000 + 59000);
+    expect(balance.body.outstanding.minor).toBe(59000);
 
-    const fits = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 210000), { token: m.token });
+    const fits = await t.post(`${m.c}/documents`, note(m, 'creditNote', inv.id, 10000), { token: m.token });
     expect(fits.status).toBe(201);
   });
 
