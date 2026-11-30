@@ -323,7 +323,13 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
 
   // All: the statement as it runs, the opening first, each line with its type (in its colour), debit,
   // credit and the balance after it; the last row the totals and the net balance.
-  const entries = data?.entries ?? [];
+  // A customer's sales returns sit among the lines on their dates, amount and balance blank: they move nothing.
+  const entries = (data?.entries ?? []).reduce<Entry[]>((out, e) => {
+    if (e.entityType !== 'opening') out.push(...salesReturns.filter((r) => r.date < e.date && !out.includes(r)));
+    out.push(e);
+    return out;
+  }, []);
+  entries.push(...salesReturns.filter((r) => !entries.includes(r)));
   const totalDebit = lines.reduce((a, e) => a + (e.debit?.minor ?? 0), 0);
   const totalCredit = lines.reduce((a, e) => a + (e.credit?.minor ?? 0), 0);
   const colorOf = (e: Entry) => (e.entityType === 'opening' ? t.c.muted : groupInfo[groupOf(e)].color);
@@ -411,7 +417,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   }
   // All first, then a tab for each kind that has lines, with how many; All until one is picked.
   const kinds = GROUPS.filter((g) => rowsOf(g).length);
-  const tab: TabKey | undefined = lines.length ? (picked && (picked === 'all' || kinds.includes(picked)) ? picked : 'all') : undefined;
+  const tab: TabKey | undefined = lines.length || salesReturns.length ? (picked && (picked === 'all' || kinds.includes(picked)) ? picked : 'all') : undefined;
   return (
     <View style={{ gap: t.spacing.xl }}>
       {summary}
@@ -421,7 +427,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
             <Segmented
               size="sm"
               options={[
-                { value: 'all' as TabKey, label: `${tr('contacts:account.all')} (${lines.length})` },
+                { value: 'all' as TabKey, label: `${tr('contacts:account.all')} (${lines.length + salesReturns.length})` },
                 ...kinds.map((g) => ({ value: g as TabKey, label: `${groupInfo[g].title} (${rowsOf(g).length})`, color: groupInfo[g].color })),
               ]}
               value={tab}
