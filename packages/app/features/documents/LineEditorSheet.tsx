@@ -241,7 +241,7 @@ function LineEditorForm({
         <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'flex-end' }}>
           <View style={{ flex: 1, gap: 6 }}>
             <Text variant="caption" tone="muted" weight="600">{tr('sales:line.quantity')}</Text>
-            <QuantityStepper key={unit} value={quantity} onChange={setQuantity} min={minQuantity ?? 0} decimals={decimals} />
+            <QuantityStepper key={unit} value={quantity} onChange={setQuantity} min={minQuantity ?? 0} max={maxQuantity} decimals={decimals} />
           </View>
           <PickerField
             label={tr('sales:line.unit')}

@@ -14,6 +14,8 @@ import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import { isNetworkError } from '../../remote/api';
 import { LogoError } from '../../remote/logo';
 import { removeSignature, uploadSignature } from '../../remote/signature';
+import { useSignatureSrc } from '../../remote/logoSrc';
+import { describeError } from '../../remote/errors';
 import { useActiveCompany, useCurrentUser } from '../../store/selectors';
 import { pickLogo } from './pickLogo';
 
@@ -42,10 +44,18 @@ export function SignatureSection() {
   const [viewing, setViewing] = useState(false);
   // Removing takes the signature off every document at once: asked first.
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Shown through the API: the storage link can expire, or a phone may not load it.
+  const fetchedSrc = useSignatureSrc(company);
+  // The image just uploaded from this device, kept on screen until it is removed or another is uploaded: a
+  // sync that started before the upload can bring the old link back for a moment, and following it (or the
+  // server's copy while it loads) flickered new, old, new.
+  const [uploaded, setUploaded] = useState<{ uri: string } | null>(null);
+  const signatureSrc = uploaded && company?.signatureUri ? uploaded.uri : fetchedSrc;
   if (!company || !(user?.role === 'owner' || user?.role === 'admin')) return null;
 
+  // What went wrong, said as it is: only the server's own refusal speaks of the image's type.
   const errorText = (err: unknown) =>
-    isNetworkError(err) ? tr('settings:company.signatureOffline') : err instanceof LogoError ? err.message : tr('settings:company.logoBadType');
+    isNetworkError(err) ? tr('settings:company.signatureOffline') : err instanceof LogoError ? err.message : describeError(err, tr);
 
   const choose = async () => {
     const picked = await pickLogo();
@@ -60,7 +70,10 @@ export function SignatureSection() {
   const confirm = async () => {
     if (!pending) return;
     const uri = pending;
+    const shownBefore = uploaded;
     setPending(null);
+    // Shown from now on, through the upload and after it, whatever the store holds meanwhile.
+    setUploaded({ uri });
     setBusy('upload');
     await toast
       .promise(uploadSignature(company.id, uri), {
@@ -69,12 +82,14 @@ export function SignatureSection() {
         error: errorText,
         icon: 'signature',
       })
-      .catch(() => {})
+      // Not uploaded: back to what showed before.
+      .catch(() => setUploaded(shownBefore))
       .finally(() => setBusy(false));
   };
 
   const remove = async () => {
     setBusy('remove');
+    setUploaded(null);
     await toast
       .promise(removeSignature(company.id), {
         loading: tr('settings:company.signatureRemoving'),
@@ -107,7 +122,7 @@ export function SignatureSection() {
         }}
       >
         {company.signatureUri ? (
-          <Image source={{ uri: company.signatureUri }} style={{ width: 112, height: 52 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
+          <Image source={{ uri: signatureSrc }} style={{ width: 112, height: 52 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
         ) : (
           <Icon name="signature" size={22} color="#98A2B3" />
         )}
@@ -149,7 +164,7 @@ export function SignatureSection() {
       <Sheet visible={viewing} onClose={() => setViewing(false)} title={tr('settings:company.signature')}>
         {company.signatureUri ? (
           <View style={{ backgroundColor: PAPER, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.c.line, padding: t.spacing.lg, marginBottom: t.spacing.lg }}>
-            <Image source={{ uri: company.signatureUri }} style={{ width: '100%', aspectRatio: 2 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
+            <Image source={{ uri: signatureSrc }} style={{ width: '100%', aspectRatio: 2 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
           </View>
         ) : null}
       </Sheet>

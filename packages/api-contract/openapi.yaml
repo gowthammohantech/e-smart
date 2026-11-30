@@ -678,6 +678,19 @@ paths:
         '204': { description: Removed }
   /companies/{companyId}/signature:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Companies]
+      operationId: getCompanySignature
+      summary: The signature itself, for a device to show (its `signatureUri` link expires within the hour, and a device may not load images from storage)
+      responses:
+        '200':
+          description: The image, as uploaded
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Companies]
       operationId: uploadCompanySignature

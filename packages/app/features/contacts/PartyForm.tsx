@@ -286,8 +286,8 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       pan: overseas ? undefined : validPan(pan),
       udyam: buysFrom(kind) && msmeType ? validUdyam(udyam) : undefined,
       country: overseas && !country ? tr('contacts:form.countryRequired') : undefined,
-      // An overseas party's billing address is asked for in full: no Indian state or PIN stands in for it.
-      line1: overseas ? required(line1, tr('contacts:form.address')) : undefined,
+      // Every customer's and supplier's address is asked for: it prints on their documents. An overseas party's is asked for in full.
+      line1: required(line1, tr('contacts:form.address')),
       region: overseas ? required(region, tr('contacts:form.region')) : undefined,
       // In India the state is the place of supply, and the PIN is checked against it: both are asked for.
       stateCode: overseas ? undefined : required(stateCode, tr('contacts:form.state')),
@@ -557,7 +557,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   );
   const emailField = <TextField label={tr('contacts:form.email')} value={email} onChangeText={setEmail} placeholder={tr('contacts:form.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" icon="email-outline" error={shownError(email, live.email, errors.email)} />;
 
-  const addressField = <TextField label={tr('contacts:form.address')} value={line1} onChangeText={setLine1} placeholder={tr('contacts:form.addressPlaceholder')} icon="map-marker-outline" required={overseas} error={errors.line1} />;
+  const addressField = <TextField label={tr('contacts:form.address')} value={line1} onChangeText={setLine1} placeholder={tr('contacts:form.addressPlaceholder')} icon="map-marker-outline" required error={errors.line1} />;
   const countryField = (
     <PickerField
       label={tr('contacts:form.country')}

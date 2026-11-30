@@ -42,7 +42,7 @@ export default function BusinessStep() {
 
   const [typeOpen, setTypeOpen] = useState(false);
   const [stateOpen, setStateOpen] = useState(false);
-  type Key = 'name' | 'city' | 'state' | 'email' | 'phone' | 'postalCode';
+  type Key = 'name' | 'line1' | 'city' | 'state' | 'email' | 'phone' | 'postalCode';
   const [errors, setErrors] = useState<Errors<Key>>({});
   // A field's error goes as soon as it is edited, so the form doesn't keep saying what's already fixed.
   const clear = (key: Key) => setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
@@ -68,8 +68,10 @@ export default function BusinessStep() {
   };
 
   const next = () => {
-    const nextErrors: Errors<'name' | 'city' | 'state' | 'email' | 'phone' | 'postalCode'> = {
+    const nextErrors: Errors<Key> = {
       name: required(draft.name, tr('errors:field.businessName')),
+      // The business's address prints on every invoice: it is asked for.
+      line1: required(draft.address.line1, tr('onboarding:business.address')),
       city: required(draft.address.city, tr('onboarding:business.city')),
       state: required(draft.address.state, tr('onboarding:business.state')),
       ...live,
@@ -189,9 +191,14 @@ export default function BusinessStep() {
       <TextField
         label={tr('onboarding:business.address')}
         value={draft.address.line1}
-        onChangeText={(v) => setAddress({ line1: v })}
+        onChangeText={(v) => {
+          setAddress({ line1: v });
+          clear('line1');
+        }}
         placeholder={tr('onboarding:business.addressPlaceholder')}
         icon="map-marker-outline"
+        error={errors.line1}
+        required
       />
 
       <FieldRow>

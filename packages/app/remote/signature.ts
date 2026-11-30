@@ -1,12 +1,7 @@
-import { Platform } from 'react-native';
 import type { Company } from '@esmart/core/types';
 import { api } from './api';
 import { applyEntity } from './apply';
-import { API_BASE_URL } from './config';
-import { getTokens } from './tokens';
-import { fileBlob } from './keptFiles';
-import i18n from '@esmart/i18n';
-import { LogoError, uploadMessage } from './logo';
+import { LogoError, putImage, uploadMessage, type ImageUploadResponse } from './logo';
 
 /**
  * The authorised signatory's signature, uploaded straight away. Unlike the logo
@@ -14,25 +9,9 @@ import { LogoError, uploadMessage } from './logo';
  * screen says so if there's no connection. Errors are LogoErrors (refused or
  * unreadable) or network errors, as for the logo.
  */
-async function send(companyId: string, uri: string): Promise<Response> {
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    let blob: Blob;
-    try {
-      blob = await fileBlob(uri);
-    } catch {
-      throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
-    }
-    form.append('file', blob, 'signature');
-  } else {
-    form.append('file', { uri, name: 'signature.png', type: 'image/png' } as unknown as Blob);
-  }
-  const tokens = await getTokens();
-  return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/signature`, {
-    method: 'PUT',
-    headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
-    body: form,
-  });
+// Sent as the logo is (see putImage): a phone's own networking reads the file, which Expo's fetch can't.
+function send(companyId: string, uri: string): Promise<ImageUploadResponse> {
+  return putImage(`/companies/${encodeURIComponent(companyId)}/signature`, uri, 'signature');
 }
 
 export async function uploadSignature(companyId: string, uri: string): Promise<void> {

@@ -21,6 +21,7 @@ import { isValidGstin } from './gstin';
 import { financialYearOf, parseDate } from '../lib/date';
 import { base64UrlDecode, base64UrlEncode, sha256Hex } from '../lib/hash';
 import { isValidStateCode, stateNameOf } from './stateCodes';
+import { WORLD_COUNTRIES } from '../data/masters';
 
 /**
  * GST e-invoicing (FRD 16).
@@ -126,6 +127,34 @@ export function eInvoiceDocTypeFor(kind: DocumentKind): EInvoiceDocType | null {
   if (kind === 'salesReturn' || kind === 'creditNote') return 'CRN';
   if (kind === 'debitNote') return 'DBN';
   return null;
+}
+
+/**
+ * An export's ExpDtls, to NIC's schema: the buyer's country always (the portal refuses an export without
+ * it); the shipping bill's number, date and port, and the foreign currency, when there are; a refund claimed
+ * on the IGST paid when the export pays it (EXPWP). Fields with nothing to say are left out, not sent null.
+ */
+function exportDetails(doc: BusinessDocument, buyer: Party | undefined, supplyType: EInvoiceSupplyType): NonNullable<IrpInvoicePayload['ExpDtls']> {
+  const bill = doc.shippingBill;
+  const number = bill?.number?.replace(/["\\]/g, '').trim().slice(0, 20);
+  const port = bill?.portCode?.trim().toUpperCase();
+  const currency = doc.currency?.trim().toUpperCase();
+  return {
+    ...(number ? { ShipBNo: number } : {}),
+    ...(bill?.date ? { ShipBDt: portalDate(bill.date) } : {}),
+    ...(port && /^[0-9A-Z]{2,10}$/.test(port) ? { Port: port } : {}),
+    RefClm: supplyType === 'EXPWP' ? 'Y' : 'N',
+    ...(currency && currency !== 'INR' && /^[A-Z]{3,16}$/.test(currency) ? { ForCur: currency } : {}),
+    ...(exportCountryCode(buyer) ? { CntCode: exportCountryCode(buyer) } : {}),
+  };
+}
+
+/** The buyer's country as the portal's two-letter code (ISO), from a code or a country's name; undefined when unknown. */
+export function exportCountryCode(buyer: Party | undefined): string | undefined {
+  const raw = (buyer?.billingAddress?.country ?? '').trim();
+  if (!raw) return undefined;
+  if (/^[A-Za-z]{2}$/.test(raw)) return raw.toUpperCase();
+  return WORLD_COUNTRIES.find((c) => c.name.toLowerCase() === raw.toLowerCase())?.code;
 }
 
 function isExport(doc: BusinessDocument, buyer: Party | undefined): boolean {
@@ -273,6 +302,10 @@ export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
   };
   checkAddress('seller', 'company.address', company.address);
   if (needsBuyerGstin) checkAddress('buyer', 'party.billingAddress', buyer?.billingAddress);
+  // An export goes with the buyer's country (ExpDtls.CntCode): the portal refuses one without it.
+  if ((supplyType === 'EXPWP' || supplyType === 'EXPWOP') && !exportCountryCode(buyer)) {
+    out.push(issue('EXPORT_COUNTRY', 'party.billingAddress.country', "Add the customer's country: an export e-invoice needs it"));
+  }
 
   /* --- place of supply --- */
   const pos = doc.placeOfSupplyStateCode;
@@ -285,6 +318,20 @@ export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
   /* --- lines --- */
   if (doc.lines.length === 0) {
     out.push(issue('2236', 'lines', 'Add at least one item to this document'));
+  }
+
+  // Issued before the business registered for GST: its lines carry a rate, but it charged no tax. The portal
+  // would refuse every line (tax not matching rate × value), and it isn't a GST invoice to report: a new one is.
+  // Not an export or SEZ supply without tax, nor reverse charge, which charge none on purpose.
+  const rated = doc.lines.some((l) => !l.gst?.reimbursement && (l.gst?.supplyType ?? 'taxable') === 'taxable' && l.taxRate > 0);
+  if (rated && doc.totals.totalTax.minor === 0 && doc.crossBorderTax !== 'withoutTax' && !doc.reverseCharge) {
+    out.push(
+      issue(
+        'GST_NOT_CHARGED',
+        'totals.totalTax',
+        'This invoice was issued before the business registered for GST, so it charged no GST and can\'t be e-invoiced. Cancel it and raise a new invoice: it charges GST and can be e-invoiced.',
+      ),
+    );
   }
 
   doc.lines.forEach((line, i) => {
@@ -513,6 +560,13 @@ export type IrpInvoicePayload = {
     Em?: string;
   };
   ItemList: IrpItem[];
+  /**
+   * An export's details (NIC schema 1.1). The portal wants the buyer's country on every export; the rest is
+   * sent when known and left out otherwise (a null fails the field's type). ShipBNo 1-20 characters without
+   * `"` or `\`, ShipBDt dd/mm/yyyy, Port 2-10 letters or digits, RefClm Y/N, ForCur 3-16 letters, CntCode
+   * two capital letters (ISO), ExpDuty 0 or more.
+   */
+  ExpDtls?: { ShipBNo?: string; ShipBDt?: string; Port?: string; RefClm?: 'Y' | 'N'; ForCur?: string; CntCode?: string; ExpDuty?: number };
   ValDtls: {
     AssVal: number;
     CgstVal: number;
@@ -523,6 +577,8 @@ export type IrpInvoicePayload = {
     OthChrg: number;
     RndOffAmt: number;
     TotInvVal: number;
+    /** The total in the invoice's own currency, when it isn't rupees. */
+    TotInvValFc?: number;
   };
 };
 
@@ -630,7 +686,7 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
   // buyer goes as NIC asks, PIN 999999 in state 96; the customer's own postal code stays on their record as typed.
   const exportBuyer = isExport(doc, buyer);
 
-  return {
+  const payload: IrpInvoicePayload = {
     Version: '1.1',
     TranDtls: { TaxSch: 'GST', SupTyp: supplyType, RegRev: reverseCharge ? 'Y' : 'N', IgstOnIntra: 'N' },
     DocDtls: { Typ: docType, No: doc.number, Dt: portalDate(doc.date) },
@@ -646,9 +702,11 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       Em: company.email,
     },
     BuyerDtls: {
-      Gstin: buyer?.taxId ?? 'URP',
+      // An export's buyer goes as URP (NIC); so does one with no GSTIN, an empty one included.
+      Gstin: exportBuyer ? 'URP' : buyer?.taxId?.trim() || 'URP',
       LglNm: buyer?.name ?? 'Unregistered person',
-      Pos: doc.placeOfSupplyStateCode ?? '',
+      // An export's place of supply is "other country", 96 (NIC).
+      Pos: exportBuyer ? EXPORT_STATE_CODE : (doc.placeOfSupplyStateCode ?? ''),
       Addr1: buyerAddr?.line1 ?? '',
       Addr2: buyerAddr?.line2,
       Loc: buyerAddr?.city ?? '',
@@ -658,6 +716,7 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       Em: buyer?.email,
     },
     ItemList: itemList,
+    ...(exportBuyer ? { ExpDtls: exportDetails(doc, buyer, supplyType) } : {}),
     ValDtls: {
       AssVal: round2(toMajor(doc.totals.taxableAmount)),
       CgstVal: round2(toMajor({ minor: componentTotal(doc, 'CGST'), currency })),
@@ -675,6 +734,47 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       // (unconfirmed in the sandbox; see providers/gsp/README.md).
       TotInvVal: round2(toMajor(doc.totals.grandTotal) + (reverseCharge ? toMajor(doc.totals.reverseChargeTax ?? { minor: 0, currency }) : 0)),
     },
+  };
+  // The portal takes every amount in rupees; an invoice in another currency goes at its own exchange rate,
+  // with its total in that currency as TotInvValFc.
+  const fx = currency === 'INR' || !(doc.exchangeRate > 0) ? 1 : doc.exchangeRate;
+  return fx === 1 ? payload : inRupees(payload, fx);
+}
+
+/**
+ * A payload worked in another currency, restated in rupees at `fx` (rupees for one unit of it). Each item is
+ * worked again from its rupee rate, so it adds up as the portal checks it (TotAmt = UnitPrice × Qty,
+ * AssAmt = TotAmt − Discount, TotItemVal = AssAmt + tax); the invoice's values are its items' sums, and the
+ * rupee total is the invoice's total at the rate, what rounding leaves over going to the round-off.
+ */
+function inRupees(p: IrpInvoicePayload, fx: number): IrpInvoicePayload {
+  const r = (n: number) => round2(n * fx);
+  const ItemList = p.ItemList.map((it) => {
+    const UnitPrice = r(it.UnitPrice);
+    const TotAmt = round2(UnitPrice * it.Qty);
+    const Discount = r(it.Discount);
+    const AssAmt = round2(TotAmt - Discount);
+    const IgstAmt = r(it.IgstAmt);
+    const CgstAmt = r(it.CgstAmt);
+    const SgstAmt = r(it.SgstAmt);
+    const CesAmt = r(it.CesAmt);
+    return { ...it, UnitPrice, TotAmt, Discount, AssAmt, IgstAmt, CgstAmt, SgstAmt, CesAmt, TotItemVal: round2(AssAmt + IgstAmt + CgstAmt + SgstAmt + CesAmt) };
+  });
+  const sum = (of: (it: IrpItem) => number) => round2(ItemList.reduce((a, it) => a + of(it), 0));
+  const AssVal = sum((it) => it.AssAmt);
+  const IgstVal = sum((it) => it.IgstAmt);
+  const CgstVal = sum((it) => it.CgstAmt);
+  const SgstVal = sum((it) => it.SgstAmt);
+  const CesVal = sum((it) => it.CesAmt);
+  const Discount = r(p.ValDtls.Discount);
+  const OthChrg = r(p.ValDtls.OthChrg);
+  const TotInvVal = r(p.ValDtls.TotInvVal);
+  // TotInvVal = AssVal + tax + OthChrg − Discount + RndOffAmt, as the portal adds it up.
+  const RndOffAmt = round2(TotInvVal - (AssVal + IgstVal + CgstVal + SgstVal + CesVal + OthChrg - Discount));
+  return {
+    ...p,
+    ItemList,
+    ValDtls: { ...p.ValDtls, AssVal, IgstVal, CgstVal, SgstVal, CesVal, Discount, OthChrg, RndOffAmt, TotInvVal, TotInvValFc: p.ValDtls.TotInvVal },
   };
 }
 
@@ -760,7 +860,8 @@ export function claimsFor(
     DocNo: doc.number,
     DocTyp: eInvoiceDocTypeFor(doc.kind) ?? 'INV',
     DocDt: portalDate(doc.date),
-    TotInvVal: round2(toMajor(doc.totals.grandTotal)),
+    // In rupees, as the e-invoice itself (an invoice in another currency at its exchange rate).
+    TotInvVal: round2(toMajor(doc.totals.grandTotal) * (doc.totals.grandTotal.currency === 'INR' || !(doc.exchangeRate > 0) ? 1 : doc.exchangeRate)),
     ItemCnt: irpItemCount(doc),
     MainHsnCode: mainHsnCodeOf(doc),
     Irn: irn,

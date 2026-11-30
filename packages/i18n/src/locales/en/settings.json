@@ -41,6 +41,7 @@
     "stateFromGstin": "The state follows the first two digits of the GSTIN, so it can't be changed here.",
     "gstinStateLocked": "This GSTIN is registered in {{state}}, but the business's state is locked to {{current}} because entries are posted. Use a GSTIN from {{current}}.",
     "lockedNotice": "Entries have been posted, so the legal name, state, financial year and GST registration are locked. An unregistered business can still register for GST.",
+    "registeredExistingNotice": "Invoices issued before registering charged no GST and stay that way: they can't be e-invoiced. To charge GST on one, or e-invoice it, cancel it and raise a new invoice after saving this.",
     "lutNumber": "LUT number (exports)",
     "lutHint": "With a valid Letter of Undertaking, export invoices are zero-rated: no IGST is charged.",
     "returnFrequency": "GST returns",

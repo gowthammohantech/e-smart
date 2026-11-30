@@ -72,6 +72,7 @@ export function ReturnLineRow({
             value={line.quantity}
             onChange={(q) => onUpdate({ quantity: maxQuantity !== undefined ? Math.min(q, maxQuantity) : q })}
             min={0}
+            max={maxQuantity}
             decimals={unitDecimals(line.unit)}
           />
         ) : (

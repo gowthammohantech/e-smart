@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import i18n from '@esmart/i18n';
 import type { Company } from '@esmart/core/types';
 import { useAppStore } from '../store/appStore';
@@ -6,7 +5,7 @@ import { api } from './api';
 import { applyEntity } from './apply';
 import { API_BASE_URL } from './config';
 import { getTokens } from './tokens';
-import { fileBlob } from './keptFiles';
+import { imageBlob } from './imageBlob';
 
 /** The server refused the logo, or it can't be read. `status` also keeps it from being taken for a lost connection. */
 export class LogoError extends Error {
@@ -25,6 +24,8 @@ export function uploadMessage(status: number, problem: { detail?: string; title?
   if (status === 413) return i18n.t('errors:remote.tooLarge') as string;
   if (status === 401) return i18n.t('errors:remote.sessionEnded') as string;
   if (status === 403) return i18n.t('errors:remote.noPermission') as string;
+  // The server or its storage failing isn't the image's fault: said as that, not as a format problem.
+  if (status >= 500) return i18n.t('errors:remote.tryLater') as string;
   const text = problem.detail?.trim();
   if (text && text !== problem.code && text !== problem.title && !/^[A-Z0-9_]+$/.test(text) && !/^HTTP \d{3}/.test(text)) return text;
   return i18n.t('errors:remote.imageUploadFailed') as string;
@@ -32,30 +33,30 @@ export function uploadMessage(status: number, problem: { detail?: string; title?
 
 /** After this many failed attempts with the server reachable, the picked file is given up on. */
 
-async function formFor(uri: string): Promise<FormData> {
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    let blob: Blob;
-    try {
-      blob = await fileBlob(uri);
-    } catch {
-      throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
-    }
-    form.append('file', blob, 'logo');
-  } else {
-    // React Native reads the file itself from this descriptor; the server reads the real type from the bytes.
-    form.append('file', { uri, name: 'logo.jpg', type: 'image/jpeg' } as unknown as Blob);
+/** What an image upload answered: as much of a fetch Response as the callers read. */
+export type ImageUploadResponse = { ok: boolean; status: number; json: () => Promise<unknown> };
+
+/**
+ * PUTs a picked image (the logo or signature) as multipart form data, with the session's token: the same
+ * on a phone as in a browser. The file is a Blob (imageBlob: Expo's File on a phone, the browser's Blob
+ * on the web) put in the form and sent with fetch. The server reads the real type from the bytes.
+ */
+export async function putImage(path: string, uri: string, name: string): Promise<ImageUploadResponse> {
+  const tokens = await getTokens();
+  let blob: Blob;
+  try {
+    blob = await imageBlob(uri);
+  } catch {
+    throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
   }
-  return form;
+  const png = blob.type === 'image/png' || /\.png(\?|$)/i.test(uri);
+  const form = new FormData();
+  form.append('file', blob, `${name}.${png ? 'png' : 'jpg'}`);
+  return fetch(`${API_BASE_URL}${path}`, { method: 'PUT', headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}, body: form });
 }
 
-async function send(companyId: string, uri: string): Promise<Response> {
-  const tokens = await getTokens();
-  return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/logo`, {
-    method: 'PUT',
-    headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
-    body: await formFor(uri),
-  });
+function send(companyId: string, uri: string): Promise<ImageUploadResponse> {
+  return putImage(`/companies/${encodeURIComponent(companyId)}/logo`, uri, 'logo');
 }
 
 /** Sends the image. A 401 gets one retry after the API client has refreshed the session. */

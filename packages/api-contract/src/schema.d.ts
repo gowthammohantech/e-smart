@@ -494,7 +494,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** The signature itself, for a device to show (its `signatureUri` link expires within the hour, and a device may not load images from storage) */
+        get: operations["getCompanySignature"];
         /** The authorised signatory's signature, as printed on documents */
         put: operations["uploadCompanySignature"];
         post?: never;
@@ -8845,6 +8846,30 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getCompanySignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, as uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     uploadCompanySignature: {

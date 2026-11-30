@@ -413,8 +413,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const stockOnly = kind === 'salesReturn' && (documentId ? !!draft.stockOnly : true);
   // A credit note made from a stock-only return credits exactly what came back: its lines can't change.
   const fromReturn = kind === 'creditNote' && !!draft.returnDocumentId;
-  // A credit note made from an invoice (or a return) credits only what it carried: nothing new is added to it.
-  const noAddItems = kind === 'creditNote' && !!draft.sourceDocumentId;
+  // A credit note made from a return credits exactly what came back: nothing is added to it. One made from an
+  // invoice can add a line back from that invoice (its picker lists only the invoice's lines).
+  const noAddItems = fromReturn;
   const [returnReasonOpen, setReturnReasonOpen] = useState(false);
 
   // What the person has picked or typed, to tell an untouched form from one with changes to lose.
@@ -665,8 +666,17 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const maxReturnQty = (line: DocumentLine | null) => {
     if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
-    const src = sourceDoc.lines.find((l) => (line.itemId ? l.itemId === line.itemId : l.name === line.name));
-    return src?.quantity;
+    const same = (l: DocumentLine) => (line.itemId ? l.itemId === line.itemId : l.name === line.name);
+    const sold = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
+    if (!sourceDoc.lines.some(same)) return undefined;
+    // What is left to return: what was sold, less what earlier returns against it took back (as the server
+    // counts them at finalising: not drafts, requests, or cancelled and rejected ones).
+    const returned = documents
+      .filter((d) => d.kind === kind && d.sourceDocumentId === sourceDoc.id && d.id !== documentId && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
+      .flatMap((d) => d.lines)
+      .filter(same)
+      .reduce((a, l) => a + l.quantity, 0);
+    return Math.max(0, Number((sold - returned).toFixed(6)));
   };
   // A note made from an invoice works on the invoice's own quantities and rates, never a lump sum: a credit
   // note goes down from them (no more of an item, nor more per unit, than was charged), a debit note up
@@ -798,7 +808,29 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         ? 'CGST + SGST'
         : tr('common:totals.noTax');
 
-  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 : true;
+  // Every line needs a quantity above 0 before going on (a return's lines start empty, for what came back).
+  const noQuantity = isReturn ? [] : draft.lines.filter((l) => !(l.quantity > 0));
+  // Every line, and the document, must be worth something: rate, gross and net (after discount) above 0.
+  // Catches a ₹0 item added straight from the list, and a note's line still at 0 (a debit note's invoice item
+  // at no rate diff, a new item at no rate). A stock-only return records goods, not value: its lines carry no price.
+  const zeroValue = stockOnly
+    ? []
+    : draft.lines.filter((l) => {
+        const b = calculateLine(l, draft.currency, docTaxContext);
+        return l.unitPrice.minor <= 0 || b.gross.minor <= 0 || b.taxable.minor <= 0;
+      });
+  const missingHsn = needsHsn ? draft.lines.filter((l) => validHsn(l.hsnCode, { required: true })) : [];
+  // What the lines still need, as finalising checks it: the phone's Continue from the items waits on the same.
+  const linesIssue = draft.lines.some((l) => !l.name.trim())
+    ? tr('sales:line.nameRequired')
+    : noQuantity.length
+      ? tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') })
+      : zeroValue.length
+        ? tr('sales:editor.zeroValueLines', { names: zeroValue.map((l) => l.name).join(', ') })
+        : missingHsn.length
+          ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
+          : undefined;
+  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -871,24 +903,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       setShowFieldErrors(true);
       return tr('sales:shippingBill.portRequired');
     }
-    const unnamed = draft.lines.find((l) => !l.name.trim());
-    if (unnamed) return tr('sales:line.nameRequired');
-    // Every line, and the document, must be worth something: rate, gross and
-    // net (after discount) above 0. Catches a ₹0 item added straight from the list.
-    // A stock-only return records goods, not value: its lines carry no price.
-    const zero = stockOnly
-      ? []
-      : draft.lines.filter((l) => {
-          const b = calculateLine(l, draft.currency, docTaxContext);
-          return l.unitPrice.minor <= 0 || b.gross.minor <= 0 || b.taxable.minor <= 0;
-        });
-    if (zero.length) return tr('sales:editor.zeroValueLines', { names: zero.map((l) => l.name).join(', ') });
+    // The lines' own checks (name, quantity, value, HSN), as the phone's Continue from the items has them.
+    if (linesIssue) return linesIssue;
     if (!stockOnly && totals.grandTotal.minor <= 0) return tr('sales:editor.zeroTotal');
     if (stockOnly && !draft.returnReason) return tr('sales:return.reasonRequired');
-    if (needsHsn) {
-      const missing = draft.lines.filter((l) => validHsn(l.hsnCode, { required: true }));
-      if (missing.length) return tr('sales:editor.linesMissingHsn', { count: missing.length, names: missing.map((l) => l.name).join(', ') });
-    }
     const short = shortfalls();
     if (short.length) {
       return tr('sales:editor.insufficientStock', {
@@ -1136,7 +1154,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   /* ---------------------------------------------------------------- */
 
   // An export's (or SEZ, or import) tax treatment: with or without tax, or the LUT that settles it. Shown
-  // below the notes, with an export invoice's shipping bill.
+  // above the items, as it decides the tax every line charges.
   const crossBorderBlock = crossBorder ? (
     <View style={{ gap: t.spacing.sm }}>
       <Text variant="small" tone="muted" weight="500">
@@ -1538,6 +1556,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
+      {crossBorderBlock}
       {/* With no lines yet, the empty state's own button is the one way to add; two would repeat.
           A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
       {draft.lines.length > 0 && !noAddItems ? (
@@ -1692,6 +1711,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                       compact
                       // A debit note's new-supply row of an invoice item goes at 0; a new item stops at 1 (its menu removes it).
                       positive={!(debitSplits && fullRate(line) && !!invoiceLineOf(line))}
+                      // A line just added takes the cursor on its quantity, with the keyboard open.
+                      focusKey={focusLine?.id === line.id ? focusLine.at : undefined}
                       value={line.quantity}
                       onChange={(q) =>
                         q <= 0 && debitSplits && fullRate(line) && !!invoiceLineOf(line)
@@ -1699,6 +1720,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                           : updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })
                       }
                       min={minQty ?? 0}
+                      max={maxQty}
                       decimals={unitDecimals(line.unit)}
                     />
                   )}
@@ -1719,6 +1741,12 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           })}
         </Card>
       )}
+      {/* Said under the lines, so it's clear why Continue (or finalising) waits. */}
+      {linesIssue && draft.lines.length > 0 ? (
+        <Text variant="caption" tone="bad">
+          {linesIssue}
+        </Text>
+      ) : null}
 
       {/* A desktop has the full totals beside the lines, kept in view; a phone shows them here.
           A stock-only return has no money to total: its credit note carries it. */}
@@ -1987,7 +2015,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
         </View>
       ) : null}
-      {crossBorderBlock}
 
       {/* A desktop keeps the totals in the summary beside the form; shown here too, they'd be there twice. */}
       {desktop || stockOnly ? null : (
@@ -2335,7 +2362,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           subtitle={sourceDoc ? tr('sales:editor.returnFrom', { number: sourceDoc.number }) : undefined}
           options={
             sourceDoc
-              ? sourceDoc.lines.map((l) => ({
+              ? sourceDoc.lines
+                  // A credit note offers only the invoice's lines it doesn't carry yet: one already on it isn't picked again.
+                  .filter((l) => kind !== 'creditNote' || !draft.lines.some((d) => (l.itemId ? d.itemId === l.itemId : d.name === l.name)))
+                  .map((l) => ({
                   value: l.id,
                   label: l.name,
                   description: `${formatQty(l.quantity)} ${unitShortName(l.unit)} × ${formatMoney(l.unitPrice)}`,
