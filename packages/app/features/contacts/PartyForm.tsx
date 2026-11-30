@@ -110,9 +110,9 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   const [email, setEmail] = useState(party?.email ?? '');
   const phone = usePhoneInput(party?.phone);
   // An overseas party's number is typed whole, its own country code first (+971…); an Indian one after +91.
-  const [intlPhone, setIntlPhone] = useState((party?.phone ?? '').replace(/s/g, ''));
+  const [intlPhone, setIntlPhone] = useState((party?.phone ?? '').replace(/\s/g, ''));
   const phoneValue = overseas ? intlPhone : phone.value;
-  const phoneError = () => (overseas ? (intlPhone && !/^+d{7,15}$/.test(intlPhone) ? tr('errors:validation.intlPhone') : undefined) : phone.error());
+  const phoneError = () => (overseas ? (intlPhone && !/^\+\d{7,15}$/.test(intlPhone) ? tr('errors:validation.intlPhone') : undefined) : phone.error());
   const [currency, setCurrency] = useState(party?.currency ?? baseCurrency);
   const [terms, setTerms] = useState(party?.paymentTermsDays ?? 30);
   const [creditLimit, setCreditLimit] = useState(party?.creditLimit ? String(toMajor(party.creditLimit)) : '');
@@ -538,7 +538,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       label={tr('contacts:form.phone')}
       value={intlPhone}
       // A + only first, then digits.
-      onChangeText={(v) => setIntlPhone(v.replace(/[^d+]/g, '').replace(/(?!^)+/g, ''))}
+      onChangeText={(v) => setIntlPhone(v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''))}
       placeholder="+919999999999"
       keyboardType="phone-pad"
       icon="phone-outline"
