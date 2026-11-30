@@ -413,8 +413,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const stockOnly = kind === 'salesReturn' && (documentId ? !!draft.stockOnly : true);
   // A credit note made from a stock-only return credits exactly what came back: its lines can't change.
   const fromReturn = kind === 'creditNote' && !!draft.returnDocumentId;
-  // A credit note made from an invoice (or a return) credits only what it carried: nothing new is added to it.
-  const noAddItems = kind === 'creditNote' && !!draft.sourceDocumentId;
+  // A credit note made from a return credits exactly what came back: nothing is added to it. One made from an
+  // invoice can add a line back from that invoice (its picker lists only the invoice's lines).
+  const noAddItems = fromReturn;
   const [returnReasonOpen, setReturnReasonOpen] = useState(false);
 
   // What the person has picked or typed, to tell an untouched form from one with changes to lose.
