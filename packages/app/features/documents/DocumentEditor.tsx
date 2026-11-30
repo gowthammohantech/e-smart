@@ -665,8 +665,17 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const maxReturnQty = (line: DocumentLine | null) => {
     if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
-    const src = sourceDoc.lines.find((l) => (line.itemId ? l.itemId === line.itemId : l.name === line.name));
-    return src?.quantity;
+    const same = (l: DocumentLine) => (line.itemId ? l.itemId === line.itemId : l.name === line.name);
+    const sold = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
+    if (!sourceDoc.lines.some(same)) return undefined;
+    // What is left to return: what was sold, less what earlier returns against it took back (as the server
+    // counts them at finalising: not drafts, requests, or cancelled and rejected ones).
+    const returned = documents
+      .filter((d) => d.kind === kind && d.sourceDocumentId === sourceDoc.id && d.id !== documentId && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
+      .flatMap((d) => d.lines)
+      .filter(same)
+      .reduce((a, l) => a + l.quantity, 0);
+    return Math.max(0, Number((sold - returned).toFixed(6)));
   };
   // A note made from an invoice works on the invoice's own quantities and rates, never a lump sum: a credit
   // note goes down from them (no more of an item, nor more per unit, than was charged), a debit note up
