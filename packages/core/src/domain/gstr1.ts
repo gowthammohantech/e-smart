@@ -486,8 +486,9 @@ export function gstr1Summary(args: {
         cess: zero(baseCurrency),
         totalValue: zero(baseCurrency),
       };
-      // A value-only note changes what was charged, not how much was supplied.
-      if (!NOTE_KINDS.includes(doc.kind)) row.quantity += sign * line.quantity;
+      // A value-only note changes what was charged, not how much was supplied. A credit note made from a
+      // return is for goods that came back: the stock-only return stays out of GSTR-1, so the note carries them.
+      if (!NOTE_KINDS.includes(doc.kind) || doc.returnDocumentId) row.quantity += sign * line.quantity;
       row.taxableValue = money(row.taxableValue.minor + lineTaxable, baseCurrency);
       row.cgst = money(row.cgst.minor + cgst, baseCurrency);
       row.sgst = money(row.sgst.minor + sgst, baseCurrency);
