@@ -2357,7 +2357,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           subtitle={sourceDoc ? tr('sales:editor.returnFrom', { number: sourceDoc.number }) : undefined}
           options={
             sourceDoc
-              ? sourceDoc.lines.map((l) => ({
+              ? sourceDoc.lines
+                  // A credit note offers only the invoice's lines it doesn't carry yet: one already on it isn't picked again.
+                  .filter((l) => kind !== 'creditNote' || !draft.lines.some((d) => (l.itemId ? d.itemId === l.itemId : d.name === l.name)))
+                  .map((l) => ({
                   value: l.id,
                   label: l.name,
                   description: `${formatQty(l.quantity)} ${unitShortName(l.unit)} × ${formatMoney(l.unitPrice)}`,
