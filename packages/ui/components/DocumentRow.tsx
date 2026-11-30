@@ -20,6 +20,7 @@ export function DocumentRow({
   outstandingLabel,
   detail,
   divider = true,
+  hideAmount = false,
 }: {
   document: DocumentRowData;
   partyName: string;
@@ -28,6 +29,8 @@ export function DocumentRow({
   /** More to say under the name, e.g. the supplier's own bill number. */
   detail?: string;
   divider?: boolean;
+  /** No amount on the row (a sales return records goods only). */
+  hideAmount?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -38,7 +41,7 @@ export function DocumentRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${number}, ${partyName}, ${formatMoney(document.totals.grandTotal)}`}
+      accessibilityLabel={hideAmount ? `${number}, ${partyName}` : `${number}, ${partyName}, ${formatMoney(document.totals.grandTotal)}`}
       style={(state) => {
         const { pressed, hovered, focused } = state as WebPressState;
         return {
@@ -69,9 +72,11 @@ export function DocumentRow({
       </View>
 
       <View style={{ alignItems: 'flex-end', gap: 5 }}>
-        <Text variant="body" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
-          {formatMoney(document.totals.grandTotal)}
-        </Text>
+        {hideAmount ? null : (
+          <Text variant="body" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
+            {formatMoney(document.totals.grandTotal)}
+          </Text>
+        )}
         <StatusBadge status={document.status} size="sm" />
       </View>
     </Pressable>

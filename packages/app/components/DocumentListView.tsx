@@ -165,6 +165,8 @@ export function DocumentListView({
   // Opened from a contact (?party=…): the filter names who it is, and can be taken off.
   const filterParty = usePartyRecord(filters.partyId ?? undefined).data;
   const purchaseKind = PURCHASE_KINDS.includes(kind);
+  // A sales return records goods only (its money goes through its credit note): its list shows no amounts.
+  const noAmounts = kind === 'salesReturn';
   const partyChip = filters.partyId ? <PartyFilterChip partyId={filters.partyId} supplier={purchaseKind} onClear={() => setFilters((f) => ({ ...f, partyId: null }))} /> : null;
   const failedState = (
     <EmptyState
@@ -196,10 +198,10 @@ export function DocumentListView({
     exportRows(
       documentKindLabel(tr, kind, 2),
       {
-        headers: [tr('common:table.number'), tr('common:table.party'), tr('common:table.date'), tr('common:table.due'), tr('common:table.status'), tr('common:table.amount'), tr('common:table.outstanding')],
+        headers: [tr('common:table.number'), tr('common:table.party'), tr('common:table.date'), tr('common:table.due'), tr('common:table.status'), ...(noAmounts ? [] : [tr('common:table.amount'), tr('common:table.outstanding')])],
         rows: rows
           .filter((d) => keys.includes(d.id))
-          .map((d) => [d.number, d.partyName, d.date, d.dueDate ?? '', statusLabel(tr, d.status), d.grandTotal.minor / 100, d.outstanding ? d.outstanding.minor / 100 : '']),
+          .map((d) => [d.number, d.partyName, d.date, d.dueDate ?? '', statusLabel(tr, d.status), ...(noAmounts ? [] : [d.grandTotal.minor / 100, d.outstanding ? d.outstanding.minor / 100 : ''])]),
       },
       tr('common:table.exportCancelled'),
     );
@@ -397,14 +399,18 @@ export function DocumentListView({
         render: (d) => <Cell tone="muted">{d.dueDate ? formatDate(d.dueDate, 'dd MMM yyyy') : '—'}</Cell>,
       },
       { key: 'status', header: tr('common:table.status'), width: 130, render: (d) => <StatusBadge status={d.status} size="sm" /> },
-      {
-        key: 'amount',
-        header: tr('common:table.amount'),
-        width: 150,
-        align: 'right',
-        render: (d) => <Cell weight="600" mono>{formatMoney(d.grandTotal)}</Cell>,
-        sortValue: (d) => d.grandTotal.minor,
-      },
+      ...(noAmounts
+        ? []
+        : [
+            {
+              key: 'amount',
+              header: tr('common:table.amount'),
+              width: 150,
+              align: 'right' as const,
+              render: (d: Row) => <Cell weight="600" mono>{formatMoney(d.grandTotal)}</Cell>,
+              sortValue: (d: Row) => d.grandTotal.minor,
+            },
+          ]),
       ...(owes
         ? [
             {
@@ -433,9 +439,9 @@ export function DocumentListView({
           <StatGrid>
             <StatTile
               label={documentKindLabel(tr, kind, 2)}
-              value={total}
+              value={noAmounts ? String(summary.data.count) : total}
               icon="file-document-multiple-outline"
-              caption={tr('common:documentList.tileCount', { count: summary.data.count })}
+              caption={noAmounts ? undefined : tr('common:documentList.tileCount', { count: summary.data.count })}
             />
             {tileStatuses.map((st) => {
               const b = byStatus.find((x) => x.status === st)!;
@@ -443,9 +449,9 @@ export function DocumentListView({
                 <StatTile
                   key={st}
                   label={statusLabel(tr, st)}
-                  value={b.total as Money}
+                  value={noAmounts ? String(b.count) : (b.total as Money)}
                   tone={TILE_TONE[STATUS_TONE[st] as keyof typeof TILE_TONE] ?? 'default'}
-                  caption={tr('common:documentList.tileCount', { count: b.count })}
+                  caption={noAmounts ? undefined : tr('common:documentList.tileCount', { count: b.count })}
                   onPress={() => toggleStatus(st)}
                 />
               );
@@ -508,9 +514,11 @@ export function DocumentListView({
               <Text variant="small" tone="muted">
                 {tr('common:documentList.count', { count, kind: documentKindLabel(tr, kind, count) })}
               </Text>
-              <Text variant="title" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
-                {formatMoney(total)}
-              </Text>
+              {noAmounts ? null : (
+                <Text variant="title" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
+                  {formatMoney(total)}
+                </Text>
+              )}
             </View>
           )}
         </View>
@@ -524,7 +532,7 @@ export function DocumentListView({
           sort={sort}
           onSortChange={setSort}
           onRowPress={(d) => router.push(routeFor(d) as never)}
-          rowLabel={(d) => `${d.number}, ${d.partyName}, ${formatMoney(d.grandTotal)}`}
+          rowLabel={(d) => (noAmounts ? `${d.number}, ${d.partyName}` : `${d.number}, ${d.partyName}, ${formatMoney(d.grandTotal)}`)}
           {...pagedTableProps(pages, tr('common:table.loadFailed'), `documents-${kind}`)}
           loading={loading}
           totalCount={summary.data ? summary.data.count : undefined}
@@ -708,9 +716,11 @@ export function DocumentListView({
                 kind: documentKindLabel(tr, kind, count),
               })}
             </Text>
-            <Text variant="caption" weight="600">
-              {formatMoney(total)}
-            </Text>
+            {noAmounts ? null : (
+              <Text variant="caption" weight="600">
+                {formatMoney(total)}
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -747,6 +757,7 @@ export function DocumentListView({
                   detail={d.supplierDocNumber ? tr('sales:detail.theirNumber', { number: d.supplierDocNumber }) : undefined}
                   outstandingLabel={owingLabel(d)}
                   divider={i < filtered.length - 1}
+                  hideAmount={noAmounts}
                   onPress={() => router.push(routeFor(d) as never)}
                 />
               </Stagger>

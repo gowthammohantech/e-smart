@@ -227,6 +227,8 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   // What money settles: invoices and debit notes (received), bills and supplier debit notes (paid).
   const isPayable = isPayableDocument(doc.kind);
   const receivable = RECEIVABLE_KINDS.includes(doc.kind);
+  // A sales return records goods only (its money goes through its credit note): no prices or amounts shown on it.
+  const goodsOnly = !!doc.stockOnly || doc.kind === 'salesReturn';
   // Money received is recorded on Receipts, money paid as a payment made.
   const paymentRoute = receivable ? `/(app)/receipts/new?partyId=${doc.partyId}&documentId=${doc.id}` : `/(app)/payments/new?direction=paid&partyId=${doc.partyId}&documentId=${doc.id}`;
   // A draft's placeholder number (INVOICE-DRAFT) reads as "Draft".
@@ -906,11 +908,11 @@ ${url}`;
               </Text>
               {/* A stock-only return: how many came back and in what condition; its credit note has the value. */}
               <Text variant="caption" tone="muted">
-                {doc.stockOnly ? `${formatQty(line.quantity)} ${unitShortName(line.unit)}` : `${formatQty(line.quantity)} ${unitShortName(line.unit)} × ${formatMoney(line.unitPrice)}`}
-                {!doc.stockOnly && line.discountValue > 0 ? ` · −${discountText(line)}` : ''}
+                {goodsOnly ? `${formatQty(line.quantity)} ${unitShortName(line.unit)}` : `${formatQty(line.quantity)} ${unitShortName(line.unit)} × ${formatMoney(line.unitPrice)}`}
+                {!goodsOnly && line.discountValue > 0 ? ` · −${discountText(line)}` : ''}
               </Text>
               <View style={{ flexDirection: 'row', gap: 5, marginTop: 2 }}>
-                {doc.stockOnly ? (
+                {goodsOnly ? (
                   <Badge label={tr(`sales:return.conditionOption.${line.stockCondition ?? 'good'}`)} tone={(line.stockCondition ?? 'good') === 'good' ? 'neutral' : 'warning'} size="sm" />
                 ) : (
                   <Badge label={lineRateLabel(line)} tone="neutral" size="sm" />
@@ -918,7 +920,7 @@ ${url}`;
                 {line.hsnCode ? <Badge label={`HSN ${line.hsnCode}`} tone="neutral" size="sm" /> : null}
               </View>
             </View>
-            {doc.stockOnly ? null : (
+            {goodsOnly ? null : (
               <Text variant="body" weight="700" style={{ fontVariant: ['tabular-nums'] }}>
                 {formatMoney(lineAmount(line))}
               </Text>
@@ -1218,7 +1220,7 @@ ${url}`;
         },
         { key: 'qty', header: tr('sales:detail.qty'), width: 100, align: 'right', render: (line) => <Cell mono>{`${formatQty(line.quantity)} ${unitShortName(line.unit)}`}</Cell> },
         // A stock-only return: what came back and in what condition; no price (its credit note has the value).
-        ...(doc.stockOnly
+        ...(goodsOnly
           ? [
               {
                 key: 'condition',
@@ -1290,8 +1292,9 @@ ${url}`;
       pageSizeOptions={TABLE_PAGE_SIZES}
       tableKey="document-returns"
       scroll={false}
-      // A stock-only return has no amount of its own: its credit note, in the next tab, does.
-      columns={noteColumns(false).map((c) => (c.key === 'amount' ? { ...c, render: (r: RelatedRow) => <Cell weight="700" mono>{r.total?.minor ? formatMoney(r.total) : '—'}</Cell> } : c))}
+      // A sales return records goods only, with no amount of its own: its credit note, in the next tab, has it.
+      // A bill's purchase returns keep theirs.
+      columns={receivable ? noteColumns(false).filter((c) => c.key !== 'amount') : noteColumns(false)}
       rows={returnRows}
       rowKey={(r) => r.id}
       onRowPress={(r) => router.push(detailRouteFor(r.kind ?? 'salesReturn', r.id) as never)}
@@ -1553,7 +1556,7 @@ ${url}`;
                   <>
                     {paymentCard}
                     {/* The totals beside the lines, as the editor shows them, rather than a wide card half empty. */}
-                    {doc.stockOnly ? null : totalsCard}
+                    {goodsOnly ? null : totalsCard}
                     {/* An invoice's or bill's payments and notes are tabs beside its lines; a note keeps where it was applied here. */}
                     {isPayable ? null : paymentsSection}
                     {complianceSection}
@@ -1572,7 +1575,7 @@ ${url}`;
           {headerCard}
           {paymentCard}
           {linesSection}
-          {doc.stockOnly ? null : totalsCard}
+          {goodsOnly ? null : totalsCard}
           {paymentsSection}
           {complianceSection}
           {notesCard}
