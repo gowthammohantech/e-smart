@@ -539,7 +539,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       value={intlPhone}
       // A + only first, then digits.
       onChangeText={(v) => setIntlPhone(v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''))}
-      placeholder="+919999999999"
+      placeholder="+971501234567"
       keyboardType="phone-pad"
       icon="phone-outline"
       error={shownError(intlPhone, live.phone, errors.phone)}
