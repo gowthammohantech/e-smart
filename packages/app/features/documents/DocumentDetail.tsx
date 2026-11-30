@@ -508,7 +508,9 @@ ${url}`;
     });
     if (res?.result) {
       setMergeTarget(null);
-      router.push(detailRouteFor(target, res.id ?? res.result) as never);
+      // A return or note made from it opens ready to fill in (quantities, rates, reason), as from the line picker.
+      const made = detailRouteFor(target, res.id ?? res.result);
+      router.push((NOTE_SOURCE[target] ? `${made}/edit` : made) as never);
     }
   };
 
