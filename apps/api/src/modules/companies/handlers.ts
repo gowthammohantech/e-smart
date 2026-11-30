@@ -61,6 +61,8 @@ export const companiesHandlers = defineHandlers({
     // A new business has no payment accounts yet, so its invoice details can't be linked to one.
     const body = ctx.body.bankDetails?.paymentAccountId ? { ...ctx.body, bankDetails: { ...ctx.body.bankDetails, paymentAccountId: '' } } : ctx.body;
     await validateCompany(ctx.db, body);
+    // A new business gives its address: it prints on every invoice (the app asks for it too).
+    if (!body.address?.line1?.trim()) throw invalid('address.line1', "Enter the business's address");
     const home = gstinHomeState(body);
     if (home) {
       body.address = { ...body.address, stateCode: home.code, state: home.name };
