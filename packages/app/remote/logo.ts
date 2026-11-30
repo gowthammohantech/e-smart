@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import i18n from '@esmart/i18n';
 import type { Company } from '@esmart/core/types';
 import { useAppStore } from '../store/appStore';
@@ -33,35 +34,54 @@ export function uploadMessage(status: number, problem: { detail?: string; title?
 
 /** After this many failed attempts with the server reachable, the picked file is given up on. */
 
+/** What an image upload answered: as much of a fetch Response as the callers read. */
+export type ImageUploadResponse = { ok: boolean; status: number; json: () => Promise<unknown> };
+
 /**
- * The picked image as an upload. Read into a Blob on a phone as in a browser: Expo's fetch (on phones
- * since Expo 57) takes a Blob, not React Native's `{ uri, name, type }` file descriptor, which made
- * every upload from a phone fail before it was sent. The server reads the real type from the bytes.
+ * PUTs a picked image (the logo or signature) as multipart form data, with the session's token.
+ *
+ * In a browser the file is read into a Blob and sent with fetch. On a phone it goes through React
+ * Native's own networking (XMLHttpRequest), which reads the file from its uri. Expo's fetch, which a
+ * phone uses since Expo 57, takes no such file descriptor, and a Blob read there without expo-blob
+ * reached the server as something other than the image, so it was refused as not a PNG or JPEG. The
+ * server reads the real type from the bytes.
  */
-export async function imageForm(uri: string, name: string): Promise<FormData> {
-  let blob: Blob;
-  try {
-    blob = await fileBlob(uri);
-  } catch {
-    throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
-  }
-  const png = blob.type === 'image/png' || /\.png(\?|$)/i.test(uri);
-  const form = new FormData();
-  form.append('file', blob, `${name}.${png ? 'png' : 'jpg'}`);
-  return form;
-}
-
-async function formFor(uri: string): Promise<FormData> {
-  return imageForm(uri, 'logo');
-}
-
-async function send(companyId: string, uri: string): Promise<Response> {
+export async function putImage(path: string, uri: string, name: string): Promise<ImageUploadResponse> {
   const tokens = await getTokens();
-  return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/logo`, {
-    method: 'PUT',
-    headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
-    body: await formFor(uri),
+  const url = `${API_BASE_URL}${path}`;
+  if (Platform.OS === 'web') {
+    let blob: Blob;
+    try {
+      blob = await fileBlob(uri);
+    } catch {
+      throw new LogoError(i18n.t('errors:remote.imageGone') as string, 0, 'FILE_GONE');
+    }
+    const form = new FormData();
+    form.append('file', blob, `${name}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
+    return fetch(url, { method: 'PUT', headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}, body: form });
+  }
+  const png = /\.png(\?|$)/i.test(uri);
+  const form = new FormData();
+  form.append('file', { uri, name: `${name}.${png ? 'png' : 'jpg'}`, type: png ? 'image/png' : 'image/jpeg' } as unknown as Blob);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    if (tokens) xhr.setRequestHeader('Authorization', `Bearer ${tokens.accessToken}`);
+    xhr.onload = () =>
+      resolve({
+        ok: xhr.status >= 200 && xhr.status < 300,
+        status: xhr.status,
+        json: async () => JSON.parse(xhr.responseText || '{}') as unknown,
+      });
+    // No answer at all is a lost connection, said as one (a TypeError, as fetch throws).
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.ontimeout = () => reject(new TypeError('Network request timed out'));
+    xhr.send(form);
   });
+}
+
+function send(companyId: string, uri: string): Promise<ImageUploadResponse> {
+  return putImage(`/companies/${encodeURIComponent(companyId)}/logo`, uri, 'logo');
 }
 
 /** Sends the image. A 401 gets one retry after the API client has refreshed the session. */

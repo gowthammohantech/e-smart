@@ -1,9 +1,7 @@
 import type { Company } from '@esmart/core/types';
 import { api } from './api';
 import { applyEntity } from './apply';
-import { API_BASE_URL } from './config';
-import { getTokens } from './tokens';
-import { imageForm, LogoError, uploadMessage } from './logo';
+import { LogoError, putImage, uploadMessage, type ImageUploadResponse } from './logo';
 
 /**
  * The authorised signatory's signature, uploaded straight away. Unlike the logo
@@ -11,15 +9,9 @@ import { imageForm, LogoError, uploadMessage } from './logo';
  * screen says so if there's no connection. Errors are LogoErrors (refused or
  * unreadable) or network errors, as for the logo.
  */
-async function send(companyId: string, uri: string): Promise<Response> {
-  // Read into a Blob on a phone as in a browser (see imageForm): Expo's fetch doesn't take a file descriptor.
-  const form = await imageForm(uri, 'signature');
-  const tokens = await getTokens();
-  return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/signature`, {
-    method: 'PUT',
-    headers: tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
-    body: form,
-  });
+// Sent as the logo is (see putImage): a phone's own networking reads the file, which Expo's fetch can't.
+function send(companyId: string, uri: string): Promise<ImageUploadResponse> {
+  return putImage(`/companies/${encodeURIComponent(companyId)}/signature`, uri, 'signature');
 }
 
 export async function uploadSignature(companyId: string, uri: string): Promise<void> {
