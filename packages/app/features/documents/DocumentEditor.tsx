@@ -1607,6 +1607,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           stockOnly={stockOnly}
           readOnly={fromReturn}
           fullRate={fullRate}
+          billedRate={debitSplits ? (line) => invoiceLineOf(line)?.unitPrice : undefined}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
