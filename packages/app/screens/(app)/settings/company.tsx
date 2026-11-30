@@ -422,9 +422,19 @@ function CompanySettingsForm() {
     />
   );
   const lutDateField = lutNumber.trim() ? <DateField key="lutDate" label={tr('settings:company.lutValidTill')} value={lutValidTill} onChange={setLutValidTill} /> : null;
+  // Turning GST on for a business that has issued documents: what it issued before charged no GST, and stays so.
+  const newlyRegistered = taxRegistered && !company?.taxRegistration?.registered && (usage?.counts.documents ?? 0) > 0;
   // Registration details, shown once the business is registered.
   const taxDetails = taxRegistered ? (
     <>
+      {newlyRegistered ? (
+        <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          <Icon name="alert-circle-outline" size={19} color={t.c.warn} />
+          <Text variant="caption" style={{ flex: 1, lineHeight: 18 }}>
+            {tr('settings:company.registeredExistingNotice')}
+          </Text>
+        </Card>
+      ) : null}
       <TextField
         label={country?.taxIdLabel ?? tr('onboarding:tax.numberLabel')}
         value={taxId}
