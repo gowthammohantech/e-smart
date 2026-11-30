@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
@@ -34,7 +34,14 @@ export function RefundAdvanceSheet({ receipt, visible, onClose, onSaved }: { rec
   const savePayment = useAppStore((s) => s.savePayment);
   const accounts = usePaymentAccounts().filter((a) => a.currency === receipt.currency || a.type === 'cash');
 
-  const left = receipt.unallocated;
+  // What was still held when the refund was sent. The receipt (and the account) update while the refund
+  // goes through, with the sheet still open for that moment: checked against the new figures, the refund
+  // just made read as more than is left. Fresh each time the sheet opens.
+  const [sentLeft, setSentLeft] = useState<Payment['unallocated'] | null>(null);
+  useEffect(() => {
+    if (visible) setSentLeft(null);
+  }, [visible]);
+  const left = sentLeft ?? receipt.unallocated;
   const [amountText, setAmountText] = useState(() => toAmountInput(left));
   const [date, setDate] = useState(today());
   // The receipt's own account, else the first active one: an inactive account takes no refund.
@@ -48,7 +55,8 @@ export function RefundAdvanceSheet({ receipt, visible, onClose, onSaved }: { rec
   const baseCurrency = useBaseCurrency();
   const balances = useServerAccountBalances();
   const balance = account ? balances?.[account.id] : undefined;
-  const short = balance !== undefined && Math.round(amount.minor * (receipt.exchangeRate || 1)) > balance;
+  // Not while it is being sent: the balance then already has the refund taken off.
+  const short = !saving && sentLeft === null && balance !== undefined && Math.round(amount.minor * (receipt.exchangeRate || 1)) > balance;
   const canSave = amount.minor > 0 && !tooMuch && !early && !!account && !short;
 
   const save = async () => {
@@ -75,8 +83,13 @@ export function RefundAdvanceSheet({ receipt, visible, onClose, onSaved }: { rec
       createdBy: '',
       createdAt: new Date().toISOString(),
     };
+    setSentLeft(receipt.unallocated);
     const res = await serverSave(() => savePayment(refund), tr('sales:refund.saved'), { icon: 'cash-refund' });
-    if (!res) return;
+    if (!res) {
+      // Not made: back to the receipt as it stands.
+      setSentLeft(null);
+      return;
+    }
     onClose();
     onSaved?.(res.id ?? refund.id);
   };
