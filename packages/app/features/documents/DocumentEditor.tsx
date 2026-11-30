@@ -1687,9 +1687,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   ) : (
                     <QuantityStepper
                       compact
-                      positive
+                      // A debit note's new-supply row goes when its quantity is taken to 0.
+                      positive={!(debitSplits && fullRate(line))}
                       value={line.quantity}
-                      onChange={(q) => updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })}
+                      onChange={(q) =>
+                        q <= 0 && debitSplits && fullRate(line)
+                          ? removeLine(line.id)
+                          : updateDocLine(line.id, { quantity: Math.max(minQty ?? 0, maxQty !== undefined ? Math.min(q, maxQty) : q) })
+                      }
                       min={minQty ?? 0}
                       decimals={unitDecimals(line.unit)}
                     />
