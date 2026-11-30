@@ -413,6 +413,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const stockOnly = kind === 'salesReturn' && (documentId ? !!draft.stockOnly : true);
   // A credit note made from a stock-only return credits exactly what came back: its lines can't change.
   const fromReturn = kind === 'creditNote' && !!draft.returnDocumentId;
+  // A credit note made from an invoice (or a return) credits only what it carried: nothing new is added to it.
+  const noAddItems = kind === 'creditNote' && !!draft.sourceDocumentId;
   const [returnReasonOpen, setReturnReasonOpen] = useState(false);
 
   // What the person has picked or typed, to tell an untouched form from one with changes to lose.
@@ -1493,8 +1495,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
       {/* With no lines yet, the empty state's own button is the one way to add; two would repeat.
-          A credit note made from a return credits what came back: nothing is added to it. */}
-      {draft.lines.length > 0 && !fromReturn ? (
+          A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
+      {draft.lines.length > 0 && !noAddItems ? (
         <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
       ) : null}
       {fromReturn ? (
@@ -1539,8 +1541,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             icon="tag-outline"
             title={tr('sales:editor.noLines')}
             message={tr('sales:editor.noLinesBody')}
-            actionLabel={tr('sales:editor.addItem')}
-            onAction={() => setItemOpen(true)}
+            actionLabel={noAddItems ? undefined : tr('sales:editor.addItem')}
+            onAction={noAddItems ? undefined : () => setItemOpen(true)}
             compact
           />
         </Card>
@@ -1554,7 +1556,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onUpdate={updateLine}
           onRemove={removeLine}
           onEdit={setEditingLine}
-          onAddRequest={() => setItemOpen(true)}
+          onAddRequest={() => !noAddItems && setItemOpen(true)}
           maxQuantity={(line) => maxReturnQty(line)}
           minQuantity={(line) => minNoteQty(line)}
           maxRateMinor={(line) => maxNoteRate(line)}
