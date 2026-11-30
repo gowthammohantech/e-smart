@@ -39,7 +39,7 @@ export default function AccountSettings() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const desktop = useIsDesktop();
-  const { t: tr } = useTranslation(['nav', 'settings', 'common']);
+  const { t: tr } = useTranslation(['nav', 'settings', 'errors', 'common']);
   const { run: serverSave, saving } = useServerSave();
 
   const company = useActiveCompany();
