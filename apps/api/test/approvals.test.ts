@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { schema } from '@esmart/db';
-import { setupApi } from './helpers';
+import { BANK, setupApi } from './helpers';
 import { invoiceBody, moneySetup } from './money-fixtures';
 import { joinTeam } from './team-helpers';
 
@@ -129,7 +129,7 @@ describe('payment approvals (RULES 6.14)', () => {
     const m = await moneySetup(t);
     t.setNow('2026-09-29T10:00:00Z');
     const inr = (minor: number) => ({ minor, currency: 'INR' });
-    const acct = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', currency: 'INR', openingBalance: inr(1_000_000) }, { token: m.token });
+    const acct = await t.post(`${m.c}/payment-accounts`, { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', openingBalance: inr(1_000_000) }, { token: m.token });
     await t.post(`${m.c}/payment-accounts/${acct.body.id}/bank-statements`, { fileName: 's.csv', lines: [{ date: '2026-09-28', description: 'NEFT RENT', amount: inr(-300_000) }, { date: '2026-09-28', description: 'NEFT TEA', amount: inr(-20_000) }] }, { token: m.token });
     const company = await t.get(`${m.c}`, { token: m.token });
     await t.put(`${m.c}`, { ...company.body, approvalRules: [{ kind: 'payment', overMinor: 100_000 }] }, { token: m.token, headers: { 'if-match': `"v${company.body.version}"` } });

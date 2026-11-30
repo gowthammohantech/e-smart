@@ -10,10 +10,11 @@ import { WEB_INPUT_RESET } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import type { DocumentLine, GstFlags, ItcEligibility, StockCondition, TaxCategory } from '@esmart/core/types';
+import type { Money } from '@esmart/core/lib/money';
 import { STOCK_CONDITIONS } from '@esmart/core/types';
 import { calculateLine, shownCessRate } from '@esmart/core/domain/lineCalc';
 import type { TaxContext } from '@esmart/core/domain/taxEngine';
-import { formatMoney, formatPercent, sanitizeAmountInput } from '@esmart/core/lib/format';
+import { formatMoney, formatPercent, sanitizeAmountInput, toAmountInput } from '@esmart/core/lib/format';
 import { lineRateLabel } from './lineRate';
 import { fromMajor, subtract, toMajor } from '@esmart/core/lib/money';
 import { unitDecimals, unitShortName } from '@esmart/core/data/masters';
@@ -27,6 +28,8 @@ type Col = 'name' | 'qty' | 'rate' | 'discount';
 // The quantity takes its - / + stepper; the tax keeps its rate and Incl. on one line.
 const W = { no: 32, qty: 128, rate: 108, discount: 124, tax: 100, amount: 116, actions: 40, condition: 160 };
 const ITEM_MIN = 100;
+/** A debit note from an invoice shows the rate and the difference in it side by side, each a little narrower. */
+const RATE_PAIR = 84;
 const MIN_WIDTH = W.no + ITEM_MIN + W.qty + W.rate + W.discount + W.tax + W.amount + W.actions;
 /** A stock-only sales return: the item, how many came back and in what condition. */
 const STOCK_MIN_WIDTH = W.no + ITEM_MIN + W.qty + W.condition + W.actions;
@@ -47,7 +50,6 @@ export function LineGrid({
   onUpdate,
   onRemove,
   onEdit,
-  onAddRequest,
   maxQuantity,
   minQuantity,
   maxRateMinor,
@@ -56,6 +58,10 @@ export function LineGrid({
   focusLine,
   stockOnly = false,
   readOnly = false,
+  fullRate,
+  billedRate,
+  quantityLocked,
+  taxLocked,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -67,8 +73,6 @@ export function LineGrid({
   onRemove: (id: string) => void;
   /** Opens the full editor for a line. */
   onEdit: (line: DocumentLine) => void;
-  /** Enter on the last line (outside its quantity): add another (the item picker). */
-  onAddRequest: () => void;
   /** A return or credit note can't take back more than its source line carried. */
   maxQuantity?: (line: DocumentLine) => number | undefined;
   /** A debit note's invoice item never goes below what the invoice carried. */
@@ -85,12 +89,21 @@ export function LineGrid({
   stockOnly?: boolean;
   /** Lines that can't change (a credit note made from a return): shown, not edited. */
   readOnly?: boolean;
+  /** On a note, lines charged at a full rate rather than a difference in it (a debit note's new supply). */
+  fullRate?: (line: DocumentLine) => boolean;
+  /** A debit note from an invoice: the rate the invoice charged for the line's item, shown beside the difference. */
+  billedRate?: (line: DocumentLine) => Money | undefined;
+  /** Lines whose quantity is fixed (a debit note item's raise row once it has a new-supply row): shown, not edited. */
+  quantityLocked?: (line: DocumentLine) => boolean;
+  /** Lines whose tax is fixed (a debit note's invoice item, charged as the invoice charged it). */
+  taxLocked?: (line: DocumentLine) => boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
   const [taxFor, setTaxFor] = useState<DocumentLine | null>(null);
   const [conditionFor, setConditionFor] = useState<DocumentLine | null>(null);
-  const minWidth = stockOnly ? STOCK_MIN_WIDTH : MIN_WIDTH;
+  // A debit note from an invoice shows the rate and the difference in it side by side: one more column.
+  const minWidth = stockOnly ? STOCK_MIN_WIDTH : MIN_WIDTH + (billedRate ? 2 * RATE_PAIR - W.rate : 0);
   // An export (or SEZ supply) without tax: no line charges GST, whatever its item's rate. The rate
   // stays on the line, and shows again when the document is switched to with tax.
   const zeroRated = !!taxContext.zeroRated;
@@ -139,9 +152,8 @@ export function LineGrid({
   }, [focusLine, lines, gridId]);
 
   const onEnter = (row: number, col: Col) => {
+    // Enter moves down the column; on the last line it stays put (Add item opens the picker, not Enter).
     if (row < lines.length - 1) focusCell(row + 1, col);
-    // The last line's quantity is the end of typing quantities in: Enter there stays put, no item picker.
-    else if (col !== 'qty') onAddRequest();
   };
 
   const headerCell = (label: string, width?: number, align: 'left' | 'right' = 'left') => (
@@ -168,7 +180,14 @@ export function LineGrid({
           headerCell(tr('sales:return.condition'), W.condition)
         ) : (
           <>
-            {headerCell(tr(note ? 'sales:line.rateDiff' : 'sales:line.rate'), W.rate, 'right')}
+            {billedRate ? (
+              <>
+                {headerCell(tr('sales:line.rate'), RATE_PAIR, 'right')}
+                {headerCell(tr('sales:line.rateDiff'), RATE_PAIR, 'right')}
+              </>
+            ) : (
+              headerCell(tr(note ? 'sales:line.rateDiff' : 'sales:line.rate'), W.rate, 'right')
+            )}
             {headerCell(tr('sales:line.discount'), W.discount, 'right')}
             {headerCell(tr('sales:line.tax'), W.tax)}
             {headerCell(tr('sales:line.lineTotal'), W.amount, 'right')}
@@ -185,6 +204,9 @@ export function LineGrid({
         const maxRate = maxRateMinor?.(line);
         // Within what the note allows: no more than its invoice carried (a credit note), no less (a debit note).
         const bounded = (q: number) => Math.max(min ?? 0, max !== undefined ? Math.min(q, max) : q);
+        // A debit note's new-supply row of an invoice item goes when its quantity is taken to 0; an item the
+        // invoice didn't carry stops at 1, and is removed from its menu.
+        const dropsAtZero = !!billedRate?.(line) && !!fullRate?.(line);
         const n = row + 1;
         const label = (column: string) => tr('sales:grid.cellLabel', { column, n });
         return (
@@ -231,6 +253,11 @@ export function LineGrid({
                   {`HSN ${line.hsnCode}`}
                 </Text>
               ) : null}
+              {note && fullRate?.(line) ? (
+                <Text variant="micro" tone="primary" style={{ paddingHorizontal: 6 }} numberOfLines={1}>
+                  {tr('sales:line.atFullRate')}
+                </Text>
+              ) : null}
               {purchase && flagsOf(line) ? (
                 <Text variant="micro" tone="primary" style={{ paddingHorizontal: 6 }} numberOfLines={1}>
                   {flagsOf(line)}
@@ -243,21 +270,26 @@ export function LineGrid({
               ) : null}
             </View>
             <View role="cell" style={{ width: W.qty, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-              {readOnly ? (
+              {readOnly || quantityLocked?.(line) ? (
                 <ReadCell text={`${line.quantity} ${unitShortName(line.unit)}`} label={label(tr('sales:line.quantity'))} />
               ) : (
               <>
               <View style={{ flex: 1 }}>
               <GridInput
                 id={cellId(row, 'qty')}
-                value={String(line.quantity)}
+                // A line just put on has no quantity yet: an empty box, not a 0.
+                value={line.quantity ? String(line.quantity) : ''}
                 label={label(tr('sales:line.quantity'))}
                 numeric
                 sanitize={(v) => decimalInput(v, unitDecimals(line.unit))}
                 invalid={line.quantity <= 0}
                 onCommit={(v) => {
                   const q = Number(v);
-                  if (!Number.isFinite(q) || q <= 0) return;
+                  if (!Number.isFinite(q) || q < 0) return;
+                  if (q === 0) {
+                    if (dropsAtZero) onRemove(line.id);
+                    return;
+                  }
                   const next = bounded(q);
                   if (next !== line.quantity) onUpdate(line.id, { quantity: next });
                 }}
@@ -269,12 +301,12 @@ export function LineGrid({
                 {([['chevron-up', 1, 'sales:grid.increaseQuantity'], ['chevron-down', -1, 'sales:grid.decreaseQuantity']] as const).map(([icon, delta, key]) => {
                   const dec = unitDecimals(line.unit);
                   const next = Number((line.quantity + delta).toFixed(dec));
-                  const blocked = next <= 0 || (max !== undefined && delta > 0 && line.quantity >= max) || (min !== undefined && delta < 0 && line.quantity <= min);
+                  const blocked = (next <= 0 && !dropsAtZero) || (max !== undefined && delta > 0 && line.quantity >= max) || (min !== undefined && delta < 0 && line.quantity <= min);
                   return (
                     <Pressable
                       key={icon}
                       disabled={blocked}
-                      onPress={() => onUpdate(line.id, { quantity: bounded(next) })}
+                      onPress={() => (next <= 0 ? onRemove(line.id) : onUpdate(line.id, { quantity: bounded(next) }))}
                       accessibilityRole="button"
                       accessibilityLabel={label(tr(key))}
                       hitSlop={2}
@@ -334,24 +366,41 @@ export function LineGrid({
               </>
             ) : (
             <>
-            <View role="cell" style={{ width: W.rate, paddingHorizontal: 4 }}>
-              <GridInput
-                id={cellId(row, 'rate')}
-                value={line.unitPrice.minor ? String(toMajor(line.unitPrice)) : ''}
-                label={label(tr(note ? 'sales:line.rateDiff' : 'sales:line.rate'))}
-                numeric
-                sanitize={(v) => sanitizeAmountInput(v, currency)}
-                invalid={line.unitPrice.minor <= 0}
-                placeholder="0"
-                onCommit={(v) => {
-                  const typed = fromMajor(v || '0', currency);
-                  // A credit note gives back per unit no more than the invoice charged.
-                  const price = maxRate !== undefined && typed.minor > maxRate ? { ...typed, minor: maxRate } : typed;
-                  if (price.minor !== line.unitPrice.minor) onUpdate(line.id, { unitPrice: price });
-                }}
-                onEnter={() => onEnter(row, 'rate')}
-              />
-            </View>
+            {(() => {
+              const full = !!fullRate?.(line);
+              const input = (
+                <GridInput
+                  id={cellId(row, 'rate')}
+                  value={line.unitPrice.minor ? String(toMajor(line.unitPrice)) : ''}
+                  label={label(tr(note && !full ? 'sales:line.rateDiff' : 'sales:line.rate'))}
+                  numeric
+                  sanitize={(v) => sanitizeAmountInput(v, currency)}
+                  invalid={line.unitPrice.minor <= 0}
+                  placeholder="0"
+                  onCommit={(v) => {
+                    const typed = fromMajor(v || '0', currency);
+                    // A credit note gives back per unit no more than the invoice charged.
+                    const price = maxRate !== undefined && typed.minor > maxRate ? { ...typed, minor: maxRate } : typed;
+                    if (price.minor !== line.unitPrice.minor) onUpdate(line.id, { unitPrice: price });
+                  }}
+                  onEnter={() => onEnter(row, 'rate')}
+                />
+              );
+              if (!billedRate) return <View role="cell" style={{ width: W.rate, paddingHorizontal: 4 }}>{input}</View>;
+              // A debit note from an invoice: the rate raised on what was billed is typed as its difference, the
+              // invoice's rate beside it, fixed; new supply is typed at its rate, with no difference to give.
+              const billed = billedRate(line);
+              return (
+                <>
+                  <View role="cell" style={{ width: RATE_PAIR, paddingHorizontal: 4 }}>
+                    {full ? input : <ReadCell text={billed ? toAmountInput(billed) : '—'} label={label(tr('sales:line.rate'))} align="right" />}
+                  </View>
+                  <View role="cell" style={{ width: RATE_PAIR, paddingHorizontal: 4 }}>
+                    {full ? <ReadCell text="—" label={label(tr('sales:line.rateDiff'))} align="right" /> : input}
+                  </View>
+                </>
+              );
+            })()}
             <View role="cell" style={{ width: W.discount, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <View style={{ flex: 1 }}>
                 <GridInput
@@ -382,7 +431,7 @@ export function LineGrid({
                 onPress={() => setTaxFor(line)}
                 // Without tax on an export, there is no rate to pick. A service following the highest rate
                 // has it set for it, and can still be given another by hand.
-                disabled={!!line.gst?.reimbursement || zeroRated}
+                disabled={!!line.gst?.reimbursement || zeroRated || !!taxLocked?.(line)}
                 accessibilityRole="button"
                 accessibilityLabel={`${label(tr('sales:line.tax'))}: ${zeroRated ? `${formatPercent(0)}, ${tr('sales:line.zeroRatedShort')}` : lineRateLabel(line)}`}
                 style={(state) => [
@@ -420,7 +469,7 @@ export function LineGrid({
                     {tr('sales:editor.inclusive')}
                   </Text>
                 ) : null}
-                <Icon name={zeroRated ? 'lock-outline' : 'chevron-down'} size={12} color={t.c.muted} />
+                <Icon name={zeroRated || taxLocked?.(line) ? 'lock-outline' : 'chevron-down'} size={12} color={t.c.muted} />
               </Pressable>
             </View>
             <View role="cell" style={{ width: W.amount, paddingHorizontal: 8, alignItems: 'flex-end' }}>

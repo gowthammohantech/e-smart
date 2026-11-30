@@ -335,7 +335,7 @@ function CompanySettingsForm() {
       )}
       <Button
         title={tr('settings:company.bookAccountEdit')}
-        icon="pencil-outline"
+        icon="bank-outline"
         variant="ghost"
         size="sm"
         onPress={() => router.push('/(app)/settings/accounts' as never)}

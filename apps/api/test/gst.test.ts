@@ -8,8 +8,8 @@ const t = setupApi();
 
 /**
  * September 2026: a B2B invoice to Bengaluru (IGST), a B2C invoice in Mumbai
- * (CGST + SGST), and a credit note against the B2B one. A draft, a cancelled
- * invoice and an October invoice must not count.
+ * (CGST + SGST), and a credit note against the B2B one, made from a return of one
+ * rod. A draft, a cancelled invoice and an October invoice must not count.
  */
 async function september() {
   const m = await moneySetup(t);
@@ -17,10 +17,16 @@ async function september() {
   const hsn = (over: Record<string, unknown> = {}) => [line(m.gst(18), { hsnCode: '7214', ...over })];
   const b2b = await issueInvoice(t, m, { partyId: m.bengaluru.id, date: '2026-09-10', lines: hsn() });
   const b2c = await issueInvoice(t, m, { date: '2026-09-12', lines: hsn({ quantity: 3 }) });
+  // On 20 September one rod comes back; the return carries the goods, the credit note made from it the money.
+  t.setNow('2026-09-20T10:00:00Z');
   const ret = await t.post(`${m.c}/documents/${b2b.id}/convert`, { targetKind: 'salesReturn' }, { token: m.token });
-  await t.patch(`${m.c}/documents/${ret.body.id}`, { ...invoiceBody(m, { kind: 'salesReturn', partyId: m.bengaluru.id, date: '2026-09-20', sourceDocumentId: b2b.id }), lines: [line(m.gst(18), { hsnCode: '7214', quantity: 1 })] }, { token: m.token });
-  const credit = await t.post(`${m.c}/documents/${ret.body.id}/finalize`, {}, { token: m.token });
-  expect(credit.body.document.status).toBe('approved');
+  await t.patch(`${m.c}/documents/${ret.body.id}`, { ...invoiceBody(m, { kind: 'salesReturn', partyId: m.bengaluru.id, date: '2026-09-20', sourceDocumentId: b2b.id, returnReason: 'damaged' }), lines: [line(m.gst(18), { hsnCode: '7214', quantity: 1 })] }, { token: m.token });
+  const back = await t.post(`${m.c}/documents/${ret.body.id}/finalize`, {}, { token: m.token });
+  expect(back.body.document.status).toBe('approved');
+  const note = await t.post(`${m.c}/documents/${ret.body.id}/convert`, { targetKind: 'creditNote' }, { token: m.token });
+  const credit = await t.post(`${m.c}/documents/${note.body.id}/finalize`, {}, { token: m.token });
+  expect(credit.body.document.status).toBe('issued');
+  t.setNow('2026-10-05T10:00:00Z');
 
   await t.post(`${m.c}/documents`, invoiceBody(m, { date: '2026-09-15', lines: hsn() }), { token: m.token });
   const cancelled = await issueInvoice(t, m, { date: '2026-09-16', lines: hsn() });

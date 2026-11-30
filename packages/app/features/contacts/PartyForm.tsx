@@ -45,7 +45,7 @@ const MSME_OPTIONS = ['none', 'micro', 'small', 'medium'] as const;
 
 export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?: Party }) {
   const t = useTheme();
-  const { t: tr } = useTranslation(['contacts', 'common', 'settings', 'domain', 'purchases', 'books', 'nav']);
+  const { t: tr } = useTranslation(['contacts', 'common', 'settings', 'domain', 'purchases', 'books', 'nav', 'errors']);
   const router = useRouter();
   const goBack = useGoBack();
   // Added from a document's party picker: back to the document, which picks the new party.
@@ -109,6 +109,10 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [email, setEmail] = useState(party?.email ?? '');
   const phone = usePhoneInput(party?.phone);
+  // An overseas party's number is typed whole, its own country code first (+971…); an Indian one after +91.
+  const [intlPhone, setIntlPhone] = useState((party?.phone ?? '').replace(/\s/g, ''));
+  const phoneValue = overseas ? intlPhone : phone.value;
+  const phoneError = () => (overseas ? (intlPhone && !/^\+\d{7,15}$/.test(intlPhone) ? tr('errors:validation.intlPhone') : undefined) : phone.error());
   const [currency, setCurrency] = useState(party?.currency ?? baseCurrency);
   const [terms, setTerms] = useState(party?.paymentTermsDays ?? 30);
   const [creditLimit, setCreditLimit] = useState(party?.creditLimit ? String(toMajor(party.creditLimit)) : '');
@@ -157,15 +161,18 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   // Errors from the last save, each gone as soon as its field is changed.
-  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'taxId' | 'pan' | 'udyam' | 'country' | 'stateCode' | 'postalCode' | 'tcsSection'>({
+  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'taxId' | 'pan' | 'udyam' | 'country' | 'line1' | 'region' | 'stateCode' | 'city' | 'postalCode' | 'tcsSection'>({
     name,
     email,
-    phone: phone.value,
+    phone: phoneValue,
     taxId,
     pan,
     udyam,
     country,
+    line1,
+    region,
     stateCode,
+    city,
     postalCode,
     tcsSection: [tcsApplicable, tcsSectionCode],
   });
@@ -210,6 +217,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
     setRegion('');
     setEmail('');
     phone.reset();
+    setIntlPhone('');
     setCreditLimit('');
     setCreditLimitBlocks(false);
     setOpeningBalance('');
@@ -239,7 +247,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   // Checked as typed: a field filled in wrong is red at once and Save waits until it is put right.
   const live = {
     email: validEmail(email),
-    phone: phone.error(),
+    phone: phoneError(),
     taxId: gstinRequiredFor(registration) ? validGstin(taxId) : undefined,
     pan: overseas ? undefined : validPan(pan),
     // Only asked of an MSME supplier; a number left in the hidden field isn't saved, so isn't checked.
@@ -256,7 +264,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
 
   // An existing contact is saved only once something on it has changed; a new one is checked on Save.
   const changed = useDirty([
-    kind, name, contact, taxId, registration, country, region, email, phone.value, currency, terms, creditLimit, creditLimitBlocks,
+    kind, name, contact, taxId, registration, country, region, email, phoneValue, currency, terms, creditLimit, creditLimitBlocks,
     openingBalance, openingDate, openingSide, customFields, line1, city, stateCode, postalCode, sameShipping, shipLine1, shipCity,
     notes, pan, msmeType, udyam, reverseCharge, tdsSectionCode, tcsApplicable, tcsSectionCode, certRate, certValidTill,
     certValidFrom, certLimit, active,
@@ -266,10 +274,10 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
   const save = async (another = false) => {
     if (!canSave) return;
     const gstin = needsGstin ? taxId.trim().toUpperCase() : '';
-    const next: Errors<'name' | 'email' | 'phone' | 'taxId' | 'pan' | 'udyam' | 'country' | 'stateCode' | 'postalCode' | 'tcsSection'> = {
+    const next: Errors<'name' | 'email' | 'phone' | 'taxId' | 'pan' | 'udyam' | 'country' | 'line1' | 'region' | 'stateCode' | 'city' | 'postalCode' | 'tcsSection'> = {
       name: required(name, nameLabel),
       email: validEmail(email),
-      phone: phone.error(),
+      phone: phoneError(),
       taxId:
         partyGstinError(registration, gstin) ??
         (gstin && stateCode && gstin.slice(0, 2) !== stateCode
@@ -278,9 +286,14 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       pan: overseas ? undefined : validPan(pan),
       udyam: buysFrom(kind) && msmeType ? validUdyam(udyam) : undefined,
       country: overseas && !country ? tr('contacts:form.countryRequired') : undefined,
+      // An overseas party's billing address is asked for in full: no Indian state or PIN stands in for it.
+      line1: overseas ? required(line1, tr('contacts:form.address')) : undefined,
+      region: overseas ? required(region, tr('contacts:form.region')) : undefined,
       // In India the state is the place of supply, and the PIN is checked against it: both are asked for.
       stateCode: overseas ? undefined : required(stateCode, tr('contacts:form.state')),
-      postalCode: (overseas ? undefined : required(postalCode, 'PIN')) ?? validPostalCode(postalCode, overseas ? country : 'IN', overseas ? undefined : stateCode),
+      // A customer's city is asked for: it goes on every invoice's bill-to address.
+      city: sellsTo(kind) || overseas ? required(city, tr('contacts:form.city')) : undefined,
+      postalCode: required(postalCode, overseas ? tr('contacts:form.postalCode') : 'PIN') ?? validPostalCode(postalCode, overseas ? country : 'IN', overseas ? undefined : stateCode),
       tcsSection: hasTcs && sellsTo(kind) && tcsApplicable && !tcsSectionCode ? tr('contacts:form.tcsSectionRequired') : undefined,
     };
     setErrors(next);
@@ -327,7 +340,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       tcsApplicable: hasTcs && sellsTo(kind) && tcsApplicable ? true : undefined,
       tcsSection: hasTcs && sellsTo(kind) && tcsApplicable ? tcsSectionCode : undefined,
       email: email.trim().toLowerCase() || undefined,
-      phone: phone.value || undefined,
+      phone: phoneValue || undefined,
       currency,
       billingAddress: {
         line1: line1.trim(),
@@ -528,10 +541,23 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       ) : null}
     </>
   ) : null;
-  const phoneField = <PhoneField label={tr('contacts:form.phone')} {...phone.field} placeholder="98765 43210" error={shownError(phone.field.value, live.phone, errors.phone)} />;
+  const phoneField = overseas ? (
+    <TextField
+      label={tr('contacts:form.phone')}
+      value={intlPhone}
+      // A + only first, then digits.
+      onChangeText={(v) => setIntlPhone(v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''))}
+      placeholder="+971501234567"
+      keyboardType="phone-pad"
+      icon="phone-outline"
+      error={shownError(intlPhone, live.phone, errors.phone)}
+    />
+  ) : (
+    <PhoneField label={tr('contacts:form.phone')} {...phone.field} placeholder="98765 43210" error={shownError(phone.field.value, live.phone, errors.phone)} />
+  );
   const emailField = <TextField label={tr('contacts:form.email')} value={email} onChangeText={setEmail} placeholder={tr('contacts:form.emailPlaceholder')} keyboardType="email-address" autoCapitalize="none" icon="email-outline" error={shownError(email, live.email, errors.email)} />;
 
-  const addressField = <TextField label={tr('contacts:form.address')} value={line1} onChangeText={setLine1} placeholder={tr('contacts:form.addressPlaceholder')} icon="map-marker-outline" />;
+  const addressField = <TextField label={tr('contacts:form.address')} value={line1} onChangeText={setLine1} placeholder={tr('contacts:form.addressPlaceholder')} icon="map-marker-outline" required={overseas} error={errors.line1} />;
   const countryField = (
     <PickerField
       label={tr('contacts:form.country')}
@@ -543,7 +569,7 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       required
     />
   );
-  const regionField = <TextField label={tr('contacts:form.region')} value={region} onChangeText={setRegion} icon="map-outline" />;
+  const regionField = <TextField label={tr('contacts:form.region')} value={region} onChangeText={setRegion} icon="map-outline" required error={errors.region} />;
   const stateField = (
     <PickerField
       label={tr('contacts:form.state')}
@@ -557,11 +583,11 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
     />
   );
   // City and postal code share a row on a phone too, where each takes half of it.
-  const overseasCityField = (style?: ViewStyle) => <TextField label={tr('contacts:form.city')} value={city} onChangeText={setCity} containerStyle={style} />;
+  const overseasCityField = (style?: ViewStyle) => <TextField label={tr('contacts:form.city')} value={city} onChangeText={setCity} containerStyle={style} required error={errors.city} />;
   const overseasPostalField = (style?: ViewStyle) => (
-    <TextField label={tr('contacts:form.postalCode')} value={postalCode} onChangeText={setPostalCode} autoCapitalize="characters" error={errors.postalCode} containerStyle={style} />
+    <TextField label={tr('contacts:form.postalCode')} value={postalCode} onChangeText={setPostalCode} autoCapitalize="characters" error={errors.postalCode} containerStyle={style} required />
   );
-  const cityField = (style?: ViewStyle) => <CityField label={tr('contacts:form.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={style} />;
+  const cityField = (style?: ViewStyle) => <CityField label={tr('contacts:form.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={style} required={sellsTo(kind)} error={errors.city} />;
   const pinField = (style?: ViewStyle) => (
     <TextField
       label="PIN"

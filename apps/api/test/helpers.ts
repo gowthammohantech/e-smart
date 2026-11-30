@@ -266,3 +266,6 @@ export async function ownerWithCompany(t: TestContext, over: Parameters<typeof c
 
 /** A fresh Idempotency-Key header. */
 export const idem = () => ({ 'idempotency-key': randomUUID() });
+
+/** What a bank account must carry (holder, bank, branch, number, IFSC), for tests that make one. */
+export const BANK = { accountHolderName: 'Vertex Traders', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234' };

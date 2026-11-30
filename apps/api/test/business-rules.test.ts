@@ -16,24 +16,35 @@ async function book() {
   const party = (await t.post(`${o.c}/parties`, customer(), { token: o.token })).body;
   const invoice = async (quantity = 2, status = 'issued', date = '2026-09-20') =>
     (await t.post(`${o.c}/documents`, { kind: 'invoice', status, partyId: party.id, date, currency: 'INR', lines: [{ name: 'Rod', quantity, unit: 'NOS', unitPrice: { minor: 10000, currency: 'INR' }, taxCategoryId: tax.id }] }, { token: o.token }));
-  const convert = async (id: string) => (await t.post(`${o.c}/documents/${id}/convert`, { targetKind: 'salesReturn' }, { token: o.token })).body;
+  // A return made from the invoice, saying why the goods came back (needed before it is finalised).
+  const convert = async (id: string) => {
+    const ret = (await t.post(`${o.c}/documents/${id}/convert`, { targetKind: 'salesReturn' }, { token: o.token })).body;
+    type Line = { name: string; quantity: number; unit: string; taxCategoryId: string };
+    const lines = ret.lines.map((l: Line) => ({ name: l.name, quantity: l.quantity, unit: l.unit, unitPrice: { minor: 0, currency: 'INR' }, taxCategoryId: l.taxCategoryId }));
+    await t.patch(`${o.c}/documents/${ret.id}`, { kind: 'salesReturn', partyId: party.id, date: ret.date, currency: 'INR', sourceDocumentId: id, returnReason: 'damaged', lines }, { token: o.token });
+    return ret;
+  };
+  // The credit note made from a finalised return: a return brings the goods back, its credit note the money.
+  const credit = async (returnId: string) => (await t.post(`${o.c}/documents/${returnId}/convert`, { targetKind: 'creditNote' }, { token: o.token })).body;
   const finalize = (id: string) => t.post(`${o.c}/documents/${id}/finalize`, {}, { token: o.token });
   const get = async (id: string) => (await t.get(`${o.c}/documents/${id}`, { token: o.token })).body;
-  return { ...o, tax, party, invoice, convert, finalize, get };
+  return { ...o, tax, party, invoice, convert, credit, finalize, get };
 }
 
 describe('credit notes', () => {
-  it('C1: a finalised return reduces what the invoice still owes, and cancelling it restores that', async () => {
+  it('C1: a return brings goods back only; its credit note reduces what the invoice owes, and cancelling that restores it', async () => {
     const b = await book();
     const inv = (await b.invoice()).body;
     const ret = await b.convert(inv.id);
     expect((await b.finalize(ret.id)).status).toBe(200);
-    const after = await b.get(inv.id);
-    expect(after.status).toBe('paid');
+    expect((await b.get(ret.id)).status).toBe('approved');
+    // Stock-only: the invoice still owes all of it.
+    expect((await b.get(inv.id)).status).toBe('issued');
 
-    const issued = await b.get(ret.id);
-    expect(issued.status).toBe('approved');
-    expect((await t.post(`${b.c}/documents/${ret.id}/status`, { status: 'cancelled' }, { token: b.token })).status).toBe(200);
+    const cn = await b.credit(ret.id);
+    expect((await b.finalize(cn.id)).status).toBe(200);
+    expect((await b.get(inv.id)).status).toBe('paid');
+    expect((await t.post(`${b.c}/documents/${cn.id}/status`, { status: 'cancelled' }, { token: b.token })).status).toBe(200);
     expect((await b.get(inv.id)).status).toBe('issued');
   });
 
@@ -57,13 +68,15 @@ describe('credit notes', () => {
     expect(res.body.code).toBe('DOCUMENT_HAS_RETURNS');
   });
 
-  it('C2: a return keeps the rate charged, after the category changes', async () => {
+  it('C2: the credit note made from a return keeps the rate charged, after the category changes', async () => {
     const b = await book();
     const inv = (await b.invoice()).body;
     await t.deps.db.update(schema.taxCategories).set({ rate: '28' }).where(eq(schema.taxCategories.id, b.tax.id));
     const ret = await b.convert(inv.id);
     await b.finalize(ret.id);
-    expect((await b.get(ret.id)).totals.totalTax.minor).toBe(inv.totals.totalTax.minor);
+    const cn = await b.credit(ret.id);
+    await b.finalize(cn.id);
+    expect((await b.get(cn.id)).totals.totalTax.minor).toBe(inv.totals.totalTax.minor);
   });
 });
 

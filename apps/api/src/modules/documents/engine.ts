@@ -730,7 +730,8 @@ export async function prepareDocument(
   }
 
   // A note line that isn't one of the source's items still adjusts tax only at a rate the source charged.
-  if (sourceRates?.size) {
+  // A debit note's item the invoice didn't carry is new supply, charged at its own rate.
+  if (sourceRates?.size && f.kind !== 'debitNote') {
     coreLines.forEach((l, i) => {
       if (l.taxRate > 0 && !returned.has(l.itemId ?? l.name) && !sourceRates!.has(l.taxRate)) {
         blocking(`lines[${i}].taxCategoryId`, `The ${f.kind} adjusts tax at the rates its source charged (${[...sourceRates!].sort((a, b) => a - b).join('%, ')}%), not ${l.taxRate}%`);

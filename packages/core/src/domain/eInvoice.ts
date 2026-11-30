@@ -76,6 +76,8 @@ export const E_INVOICE_DOC_NUMBER_RE = /^[A-Za-z1-9][A-Za-z0-9/-]{0,15}$/;
 
 /** Place-of-supply code used for exports, where no Indian state applies. */
 export const EXPORT_STATE_CODE = '96';
+/** The PIN an export's buyer goes under on an e-invoice (NIC): a foreign postal code isn't a six-digit PIN. */
+export const EXPORT_BUYER_PIN = 999999;
 
 /** App unit codes mapped to NIC unit quantity codes. Anything else is OTH. */
 export const UQC_MAP: Record<string, string> = {
@@ -624,6 +626,9 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
 
   const sellerAddr = company.address;
   const buyerAddr = buyer?.shippingAddress ?? buyer?.billingAddress;
+  // The portal's PIN is a six-digit number: a foreign postal code (00000, SW1A 1AA) can't go as one. An export's
+  // buyer goes as NIC asks, PIN 999999 in state 96; the customer's own postal code stays on their record as typed.
+  const exportBuyer = isExport(doc, buyer);
 
   return {
     Version: '1.1',
@@ -647,8 +652,8 @@ export function buildIrpPayload(ctx: EInvoiceContext): IrpInvoicePayload {
       Addr1: buyerAddr?.line1 ?? '',
       Addr2: buyerAddr?.line2,
       Loc: buyerAddr?.city ?? '',
-      Pin: Number(buyerAddr?.postalCode) || 0,
-      Stcd: buyerAddr?.stateCode ?? '',
+      Pin: exportBuyer ? EXPORT_BUYER_PIN : Number(buyerAddr?.postalCode) || 0,
+      Stcd: exportBuyer ? EXPORT_STATE_CODE : (buyerAddr?.stateCode ?? ''),
       Ph: portalPhone(buyer?.phone),
       Em: buyer?.email,
     },

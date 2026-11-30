@@ -26,8 +26,8 @@ async function exported(c: string, token: string, body: Record<string, unknown>)
   return (await t.get(`${c}/exports/${res.body.id}`, { token })).body;
 }
 
-async function withInvoice() {
-  const o = await ownerWithCompany(t);
+async function withInvoice(plan?: 'pro') {
+  const o = await ownerWithCompany(t, plan ? { plan } : {});
   const party = await t.post(`${o.c}/parties`, { kind: 'customer', name: 'Sunrise & Co', currency: 'INR', billingAddress: MUMBAI, openingBalance: { minor: 0, currency: 'INR' }, paymentTermsDays: 0 }, { token: o.token });
   const db = t.deps.db;
   const [branch] = await db.select().from(schema.branches).where(eq(schema.branches.companyId, o.company.id!));
@@ -79,7 +79,7 @@ describe('exports', () => {
   });
 
   it('writes Tally vouchers for finalised invoices only, balanced', async () => {
-    const { token, c } = await withInvoice();
+    const { token, c } = await withInvoice('pro'); // The Tally file is the books': Pro and Business only.
     const job = await exported(c, token, { format: 'tally-xml' });
     const xml = (await download(job.downloadUrl)).toString('utf8');
     expect(xml).toContain('<VOUCHER VCHTYPE="Sales" ACTION="Create" REMOTEID="doc_1">');

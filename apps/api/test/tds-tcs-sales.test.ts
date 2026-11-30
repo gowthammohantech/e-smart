@@ -84,7 +84,7 @@ describe('TCS given back on a credit note (G7), and the TCS reports', () => {
     expect(inv.body.totals.tcs).toEqual(inr(2_400));
     const cn = await t.post(
       `${m.c}/documents`,
-      { kind: 'creditNote', partyId: m.bengaluru.id, sourceDocumentId: inv.body.id, date: '2025-03-20', currency: 'INR', noteReason: 'discount', lines: [line(m.gst(18), { name: 'Rate difference', quantity: 1, unitPrice: inr(50_000) })], status: 'issued' },
+      { kind: 'creditNote', partyId: m.bengaluru.id, sourceDocumentId: inv.body.id, date: '2025-03-20', currency: 'INR', noteReason: 'discount', lines: [line(m.gst(18), { quantity: 1, unitPrice: inr(50_000) })], status: 'issued' },
       { token: m.token },
     );
     expect(cn.status).toBe(201);

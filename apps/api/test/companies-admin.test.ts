@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { schema } from '@esmart/db';
-import { BENGALURU, MUMBAI, ownerWithCompany, setupApi } from './helpers';
+import { BANK, BENGALURU, MUMBAI, ownerWithCompany, setupApi } from './helpers';
 import { joinTeam } from './team-helpers';
 
 const t = setupApi();
@@ -143,7 +143,7 @@ describe('company profile', () => {
 
   it('links the invoice bank details to a bank account in the books, and keeps that account while linked', async () => {
     const { token, c } = await ownerWithCompany(t);
-    const bank = await t.post(`${c}/payment-accounts`, { name: 'HDFC current', type: 'bank', currency: 'INR', accountNumber: '50200012345678', openingBalance: { minor: 0, currency: 'INR' } }, { token });
+    const bank = await t.post(`${c}/payment-accounts`, { name: 'HDFC current', type: 'bank', ...BANK, currency: 'INR', accountNumber: '50200012345678', openingBalance: { minor: 0, currency: 'INR' } }, { token });
     expect(bank.status).toBe(201);
     const wallet = await t.post(`${c}/payment-accounts`, { name: 'Paytm', type: 'wallet', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } }, { token });
     const current = (await t.get(c, { token })).body;
