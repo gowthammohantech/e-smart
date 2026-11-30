@@ -2383,6 +2383,20 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               }
               const item = items.find((i) => i.id === id);
               const already = item && draft.lines.find((l) => l.itemId === item.id);
+              // A debit note's invoice item picked again is more of it: new supply, on its own row at the
+              // invoice's rate (one more on that row if it has one already).
+              const billed = already && debitSplits ? invoiceLineOf(already) : undefined;
+              if (already && billed) {
+                const supply = draft.lines.find((l) => l.id !== already.id && sameItem(l, already));
+                const added = supply ?? { ...billed, id: uid('ln'), quantity: 1 };
+                setDraft((d) =>
+                  supply
+                    ? { ...d, lines: d.lines.map((l) => (l.id === supply.id ? { ...l, quantity: Number((l.quantity + 1).toFixed(6)) } : l)) }
+                    : { ...d, lines: d.lines.flatMap((l) => (l.id === already.id ? [l, added] : [l])) },
+                );
+                first = first ?? added.id;
+                return;
+              }
               if (already) {
                 first = first ?? already.id;
                 return;
