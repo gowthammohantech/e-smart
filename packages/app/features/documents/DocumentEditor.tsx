@@ -810,7 +810,27 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   // Every line needs a quantity above 0 before going on (a return's lines start empty, for what came back).
   const noQuantity = isReturn ? [] : draft.lines.filter((l) => !(l.quantity > 0));
-  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && noQuantity.length === 0 : true;
+  // Every line, and the document, must be worth something: rate, gross and net (after discount) above 0.
+  // Catches a ₹0 item added straight from the list, and a note's line still at 0 (a debit note's invoice item
+  // at no rate diff, a new item at no rate). A stock-only return records goods, not value: its lines carry no price.
+  const zeroValue = stockOnly
+    ? []
+    : draft.lines.filter((l) => {
+        const b = calculateLine(l, draft.currency, docTaxContext);
+        return l.unitPrice.minor <= 0 || b.gross.minor <= 0 || b.taxable.minor <= 0;
+      });
+  const missingHsn = needsHsn ? draft.lines.filter((l) => validHsn(l.hsnCode, { required: true })) : [];
+  // What the lines still need, as finalising checks it: the phone's Continue from the items waits on the same.
+  const linesIssue = draft.lines.some((l) => !l.name.trim())
+    ? tr('sales:line.nameRequired')
+    : noQuantity.length
+      ? tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') })
+      : zeroValue.length
+        ? tr('sales:editor.zeroValueLines', { names: zeroValue.map((l) => l.name).join(', ') })
+        : missingHsn.length
+          ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
+          : undefined;
+  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -883,25 +903,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       setShowFieldErrors(true);
       return tr('sales:shippingBill.portRequired');
     }
-    const unnamed = draft.lines.find((l) => !l.name.trim());
-    if (unnamed) return tr('sales:line.nameRequired');
-    if (noQuantity.length) return tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') });
-    // Every line, and the document, must be worth something: rate, gross and
-    // net (after discount) above 0. Catches a ₹0 item added straight from the list.
-    // A stock-only return records goods, not value: its lines carry no price.
-    const zero = stockOnly
-      ? []
-      : draft.lines.filter((l) => {
-          const b = calculateLine(l, draft.currency, docTaxContext);
-          return l.unitPrice.minor <= 0 || b.gross.minor <= 0 || b.taxable.minor <= 0;
-        });
-    if (zero.length) return tr('sales:editor.zeroValueLines', { names: zero.map((l) => l.name).join(', ') });
+    // The lines' own checks (name, quantity, value, HSN), as the phone's Continue from the items has them.
+    if (linesIssue) return linesIssue;
     if (!stockOnly && totals.grandTotal.minor <= 0) return tr('sales:editor.zeroTotal');
     if (stockOnly && !draft.returnReason) return tr('sales:return.reasonRequired');
-    if (needsHsn) {
-      const missing = draft.lines.filter((l) => validHsn(l.hsnCode, { required: true }));
-      if (missing.length) return tr('sales:editor.linesMissingHsn', { count: missing.length, names: missing.map((l) => l.name).join(', ') });
-    }
     const short = shortfalls();
     if (short.length) {
       return tr('sales:editor.insufficientStock', {
@@ -1737,9 +1742,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Card>
       )}
       {/* Said under the lines, so it's clear why Continue (or finalising) waits. */}
-      {noQuantity.length ? (
+      {linesIssue && draft.lines.length > 0 ? (
         <Text variant="caption" tone="bad">
-          {tr('sales:editor.quantityRequired', { names: noQuantity.map((l) => l.name).join(', ') })}
+          {linesIssue}
         </Text>
       ) : null}
 
