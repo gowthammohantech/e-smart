@@ -543,9 +543,12 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
       const base = invoices.find((d) => d.status !== 'cancelled') ?? invoices[0];
       const party = customers.find((x) => x.id === base.partyId)!;
       // One against a specific invoice (it reduces that invoice)…
-      // At a rate the invoice charged: a note adjusts tax only at its source's rates.
-      const charged = sellable.find((it) => (base as { lines?: { itemId?: string }[] }).lines?.some((l) => l.itemId === it.id)) ?? sellable[0];
-      await issue('creditNote', party, day(50), [{ ...line(charged, 1, { price: Math.max(1, Math.round(due(base) * 0.05)) }), itemId: undefined, name: 'Rate difference allowed' }], { sourceDocumentId: base.id, noteReason: 'discount', noteGst: 'withGst', originalNumber: base.number, originalDate: base.date });
+      // A rate allowed off one unit of an item the invoice charged: a note from an invoice credits its own
+      // lines, never a lump sum, and no more a unit than the invoice charged.
+      const charged = (base as { lines?: { itemId?: string; unitPrice: Money }[] }).lines?.find((l) => l.itemId && sellable.some((it) => it.id === l.itemId));
+      const item = sellable.find((it) => it.id === charged?.itemId) ?? sellable[0];
+      const allowed = Math.max(1, Math.min(Math.round(due(base) * 0.05), Math.floor((charged?.unitPrice.minor ?? 100) / 100)));
+      await issue('creditNote', party, day(50), [line(item, 1, { price: allowed })], { sourceDocumentId: base.id, noteReason: 'discount', noteGst: 'withGst', originalNumber: base.number, originalDate: base.date });
       // …and a quarterly discount left as credit, then set against whatever they owe next.
       const regular = regulars[0];
       // A note with GST names one of the customer's own invoices, and is for no more than it was (s.34).
@@ -564,7 +567,11 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
         const back = await returnable(invoices.filter((d) => d.date <= day(42) && d.partyId !== walkIn?.id));
         if (!back) return;
         const party = customers.find((x) => x.id === back.doc.partyId)!;
-        await issue('salesReturn', party, day(42), [line(back.item, Math.min(2, back.qty))], { branchId: back.doc.branchId, sourceDocumentId: back.doc.id, originalNumber: back.doc.number, originalDate: back.doc.date, noteReason: 'deficiency' });
+        const ret = await issue('salesReturn', party, day(42), [line(back.item, Math.min(2, back.qty))], { branchId: back.doc.branchId, sourceDocumentId: back.doc.id, originalNumber: back.doc.number, originalDate: back.doc.date, noteReason: 'deficiency', returnReason: 'damaged' });
+        // A return brings the goods back only; the credit note made from it gives the money back.
+        const credit = await api.post<Doc>(`${c}/documents/${ret.id}/convert`, { targetKind: 'creditNote' });
+        docs.push(credit);
+        await finalize(credit);
       });
     }
 
