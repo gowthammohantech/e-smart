@@ -509,6 +509,13 @@ function frozenChanges(row: DocRow, body: Schema<'NewDocumentInput'>, stored: Li
     cmp('vehicleId', body.vehicleId === undefined ? undefined : (body.vehicleId ?? null), row.vehicleId ?? null);
     cmp('transporterId', body.transporterId === undefined ? undefined : (body.transporterId ?? null), row.transporterId ?? null);
     cmp('reverseCharge', body.reverseCharge, row.reverseCharge);
+    // Shaped as fieldsFromWire stores it, so an unchanged shipping bill reads as unchanged.
+    const bill = body.shippingBill && {
+      portCode: body.shippingBill.portCode.trim().toUpperCase(),
+      ...(body.shippingBill.number?.trim() && { number: body.shippingBill.number.trim() }),
+      ...(body.shippingBill.date && { date: body.shippingBill.date }),
+    };
+    cmp('shippingBill', body.shippingBill === undefined ? undefined : stableJson(bill ?? null), stableJson(row.shippingBill ?? null));
     if (body.customFields !== undefined) cmp('customFields', stableJson(body.customFields ?? {}), stableJson(row.customFields ?? {}));
   }
   const sig = (l: LineInput) => [l.itemId ?? '', l.name, l.quantity, l.unit, l.unitPriceMinor, l.discountMode, l.discountValue, l.taxCategoryId, l.taxInclusive].join('|');
