@@ -25,7 +25,9 @@ async function send(companyId: string, uri: string): Promise<Response> {
     }
     form.append('file', blob, 'signature');
   } else {
-    form.append('file', { uri, name: 'signature.png', type: 'image/png' } as unknown as Blob);
+    // Named and typed as what was picked: a JPEG as a JPEG, a PNG as a PNG (the server reads the real type from the bytes).
+    const png = !/\.jpe?g(\?|$)/i.test(uri);
+    form.append('file', { uri, name: png ? 'signature.png' : 'signature.jpg', type: png ? 'image/png' : 'image/jpeg' } as unknown as Blob);
   }
   const tokens = await getTokens();
   return fetch(`${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/signature`, {

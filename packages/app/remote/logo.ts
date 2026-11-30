@@ -25,6 +25,8 @@ export function uploadMessage(status: number, problem: { detail?: string; title?
   if (status === 413) return i18n.t('errors:remote.tooLarge') as string;
   if (status === 401) return i18n.t('errors:remote.sessionEnded') as string;
   if (status === 403) return i18n.t('errors:remote.noPermission') as string;
+  // The server or its storage failing isn't the image's fault: said as that, not as a format problem.
+  if (status >= 500) return i18n.t('errors:remote.tryLater') as string;
   const text = problem.detail?.trim();
   if (text && text !== problem.code && text !== problem.title && !/^[A-Z0-9_]+$/.test(text) && !/^HTTP \d{3}/.test(text)) return text;
   return i18n.t('errors:remote.imageUploadFailed') as string;
@@ -44,7 +46,9 @@ async function formFor(uri: string): Promise<FormData> {
     form.append('file', blob, 'logo');
   } else {
     // React Native reads the file itself from this descriptor; the server reads the real type from the bytes.
-    form.append('file', { uri, name: 'logo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    // Named and typed as what was picked, a PNG as a PNG.
+    const png = /\.png(\?|$)/i.test(uri);
+    form.append('file', { uri, name: png ? 'logo.png' : 'logo.jpg', type: png ? 'image/png' : 'image/jpeg' } as unknown as Blob);
   }
   return form;
 }
