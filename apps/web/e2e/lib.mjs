@@ -53,6 +53,11 @@ export async function fillCustomer(page, name) {
   await page.getByRole('button', { name: /^State, required/ }).first().click();
   await page.getByPlaceholder('Search').last().fill('Tamil');
   await page.getByText('Tamil Nadu', { exact: true }).last().click();
+  // A customer's address and city are required: the city comes from the state's list.
+  await page.getByPlaceholder('Street address').first().fill('12 Anna Salai');
+  await page.getByRole('button', { name: /^City, required/ }).first().click();
+  await page.getByPlaceholder('Search for a city').last().fill('Chennai');
+  await page.getByText('Chennai', { exact: true }).last().click();
   await page.getByPlaceholder('400001').fill('600001');
 }
 export async function addCustomer(page, name) {
