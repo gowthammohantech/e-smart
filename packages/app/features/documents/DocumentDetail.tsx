@@ -255,13 +255,19 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   // What settled it, part by part, for the bar: the notes raised against it (live ones), direct notes
   // applied to it, and payments as the rest of what is no longer owed. A debit note is owed on its own, so
   // it has no part here.
+  // On an invoice the account it heads counts: the invoice and its debit notes, what settled either of them
+  // (credit notes against the invoice or against its debit notes) and what they still owe together.
+  const liveLinked = (record?.linkedDocuments ?? []).filter((d) => !!d.status && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status));
+  const debitBilled = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + ((d.grandTotal as Money | undefined)?.minor ?? 0), 0) : 0;
+  const debitOwed = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + Math.max(0, (d.outstanding as Money | undefined)?.minor ?? 0), 0) : 0;
   const settlement = useMemo(() => {
     const live = (status?: string) => !!status && !['draft', 'requested', 'cancelled', 'rejected'].includes(status);
     const madeFrom = record?.linkedDocuments ?? allDocuments.filter((d) => d.sourceDocumentId === doc.id).map((d) => ({ kind: d.kind, status: d.status, grandTotal: d.totals.grandTotal }));
-    const notes = madeFrom.filter((d) => live(d.status) && d.grandTotal);
+    // A stock-only sales return carries no money (its credit note does): not counted among what settled it.
+    const notes = madeFrom.filter((d) => live(d.status) && ((d.grandTotal as Money | undefined)?.minor ?? 0) > 0);
     const credits = notes.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind));
     const applied = record?.creditApplications ?? [];
-    const settled = Math.max(0, doc.totals.grandTotal.minor - outstanding.minor);
+    const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
     const credited = Math.min(settled, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
     return {
       payments: money(settled - credited, doc.currency),
@@ -269,7 +275,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
       credited: money(credited, doc.currency),
       creditCount: credits.length + applied.length,
     };
-  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments]);
+  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed]);
   // Debit notes raised on this invoice: what they still owe adds to the outstanding shown here, a part
   // of its own in the bar, and Record payment takes them along, ticked in full beside the invoice.
   const debitDue = (record?.linkedDocuments ?? [])
@@ -566,7 +572,10 @@ ${url}`;
                   : // A stock-only return's money and GST go through one credit note made from it.
                     doc.kind === 'salesReturn' && doc.stockOnly && !returnLinks.length
                     ? [{ target: 'creditNote', label: tr('sales:return.createCreditNote'), icon: 'file-document-minus-outline' }]
-                    : [];
+                    : // A debit note's rate difference or new supply is reversed by a credit note against it.
+                      doc.kind === 'debitNote'
+                      ? [{ target: 'creditNote', label: tr('sales:detail.createCreditNote'), icon: 'file-document-minus-outline' }]
+                      : [];
   // Only what can be made now: nothing from a draft or a cancelled document,
   // and an order or quote carried forward once (conversionBlock).
   // The server says what it allows (it reads which linked documents were made from this one, and
@@ -862,7 +871,8 @@ ${url}`;
                 <Skeleton height={18} width={90} radius={4} />
               ) : (
                 <Text variant="title" weight="600" tone="good">
-                  {formatMoney(paid)}
+                  {/* All that settled the invoice and its debit notes: payments and credit notes against either. */}
+                  {formatMoney(money(settlement.payments.minor + settlement.credited.minor, doc.currency))}
                 </Text>
               )}
             </View>

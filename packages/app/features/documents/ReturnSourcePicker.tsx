@@ -22,7 +22,7 @@ import type { DocStatus } from '@esmart/core/types';
 import type { Money } from '@esmart/core/lib/money';
 import { formatMoney, formatQty } from '@esmart/core/lib/format';
 import { unitShortName } from '@esmart/core/data/masters';
-import { NOTE_SOURCE } from '@esmart/core/domain/documentStates';
+import { NOTE_SOURCE, noteSourceKinds } from '@esmart/core/domain/documentStates';
 import { DocumentEditor, detailRouteFor } from './DocumentEditor';
 import { ListSkeleton, MoreRowsSkeleton } from '../../components/ScreenSkeleton';
 import { LoadingView } from '../../components/LoadingView';
@@ -76,7 +76,8 @@ function SourceList({ kind }: { kind: AgainstSource }) {
 
   // Newest first, filtered and searched on the server: only what can take a note comes back, so the
   // list doesn't page through drafts and cancelled ones looking for a screenful.
-  const pages = useDocumentPages({ kinds: [sourceKind], statuses: OPEN_TO_NOTES, partyId, q: useDebounced(query) });
+  // A credit note may also be against a debit note, to reverse what it added.
+  const pages = useDocumentPages({ kinds: noteSourceKinds(kind), statuses: OPEN_TO_NOTES, partyId, q: useDebounced(query) });
   const rows = (pages.rows as ListedDocument[]).map((d) => ({ doc: d, partyName: d.partyName ?? '—' }));
 
   // The picked source, while its lines are being chosen.
@@ -164,7 +165,7 @@ function SourceList({ kind }: { kind: AgainstSource }) {
         )}
         {isReturn ? null : (
           <Text variant="title" weight="600" style={{ marginTop: t.spacing.sm }}>
-            {tr(purchase ? 'sales:notePicker.orPick.bill' : 'sales:notePicker.orPick.invoice')}
+            {tr(purchase ? 'sales:notePicker.orPick.bill' : kind === 'creditNote' ? 'sales:notePicker.orPick.invoiceOrDebitNote' : 'sales:notePicker.orPick.invoice')}
           </Text>
         )}
         <Text variant="small" tone="muted">

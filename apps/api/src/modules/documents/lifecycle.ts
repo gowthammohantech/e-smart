@@ -1,7 +1,7 @@
 import { and, arrayOverlaps, eq, gt, gte, inArray, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { businessDate, creditNoteDeadline, financialYearOf } from '@esmart/core/lib/date';
 import { INVOICE_LIMITS, hasModule, nextInvoicePlan } from '@esmart/core/domain/plan';
-import { CREDIT_KINDS, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, isFinalized, isPayableDocument } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, isFinalized, isPayableDocument, noteSourceKinds } from '@esmart/core/domain/documentStates';
 import { CREDIT_HOLD_KINDS, onCreditHold, statusForOutstanding } from '@esmart/core/domain/receivables';
 import { MOVEMENT_SIGN, signedQuantity, stockMapOn } from '@esmart/core/domain/stockLedger';
 import { calculateLine, lineTreatment } from '@esmart/core/domain/lineCalc';
@@ -61,7 +61,8 @@ export const CONVERSIONS: Record<DocumentKind, DocumentKind[]> = {
   purchaseBill: ['purchaseReturn', 'supplierCreditNote', 'supplierDebitNote'],
   purchaseReturn: [],
   creditNote: [],
-  debitNote: [],
+  // A credit note against a debit note reverses what it added (a rate difference, or new supply), moving no stock.
+  debitNote: ['creditNote'],
   supplierCreditNote: [],
   supplierDebitNote: [],
   openingInvoice: [],
@@ -607,28 +608,58 @@ async function checkAgainstSource(tx: DbOrTx, row: DocRow) {
     }
     return;
   }
-  if (!row.sourceDocumentId) return blocking('sourceDocumentId', `A ${row.kind} is raised against an ${NOTE_SOURCE[row.kind] === 'invoice' ? 'invoice' : 'purchase bill'}`, 'NOTE_NEEDS_SOURCE');
+  const allowed = noteSourceKinds(row.kind);
+  const against = row.kind === 'creditNote' ? 'invoice or debit note' : NOTE_SOURCE[row.kind] === 'invoice' ? 'invoice' : 'purchase bill';
+  if (!row.sourceDocumentId) return blocking('sourceDocumentId', `A ${row.kind} is raised against an ${against}`, 'NOTE_NEEDS_SOURCE');
   const [source] = await tx.select().from(D).where(and(eq(D.companyId, row.companyId), eq(D.id, row.sourceDocumentId))).for('update');
-  if (!source || source.kind !== NOTE_SOURCE[row.kind]) return blocking('sourceDocumentId', `A ${row.kind} is raised against an ${NOTE_SOURCE[row.kind] === 'invoice' ? 'invoice' : 'purchase bill'}`, 'NOTE_NEEDS_SOURCE');
+  if (!source || !allowed.includes(source.kind)) return blocking('sourceDocumentId', `A ${row.kind} is raised against an ${against}`, 'NOTE_NEEDS_SOURCE');
   if (!isFinalized(source.status) || source.status === 'cancelled') return blocking('sourceDocumentId', `${source.number} is ${source.status}`);
   if (source.partyId !== row.partyId) return blocking('partyId', `${source.number} belongs to another party`);
   if (source.currency.trim() !== row.currency.trim()) return blocking('currency', `${source.number} is in ${source.currency.trim()}`);
+  // A credit note against a debit note is for the same supply: the invoice the debit note adjusts (or, for a direct
+  // debit note, the original invoice it names) is what its deadline and its credit run from.
+  const [invoice] = source.kind === 'debitNote' && source.sourceDocumentId ? await tx.select().from(D).where(eq(D.id, source.sourceDocumentId)).for('update') : [];
+  const supplyDate = source.kind === 'debitNote' ? (invoice?.date ?? source.originalDate ?? source.date) : source.date;
+  const supplyNumber = source.kind === 'debitNote' ? (invoice?.number ?? source.originalNumber ?? source.number) : source.number;
   // A stock-only return moves goods, not tax: the deadline is its credit note's.
-  if ((row.kind === 'creditNote' || (row.kind === 'salesReturn' && !row.stockOnly)) && row.date > creditNoteDeadline(source.date)) {
-    return blocking('date', `A credit note for ${source.number} had to be issued by ${creditNoteDeadline(source.date)} (CGST s.34(2))`, 'NOTE_TIME_BARRED');
+  if ((row.kind === 'creditNote' || (row.kind === 'salesReturn' && !row.stockOnly)) && row.date > creditNoteDeadline(supplyDate)) {
+    return blocking('date', `A credit note for ${supplyNumber} had to be issued by ${creditNoteDeadline(supplyDate)} (CGST s.34(2))`, 'NOTE_TIME_BARRED');
   }
   if (!isCredit(row)) return;
-  const others = await tx
-    .select({ kind: D.kind, total: D.grandTotalMinor })
-    .from(D)
-    .where(and(eq(D.sourceDocumentId, source.id), inArray(D.kind, AGAINST_SOURCE), LIVE_RETURN, ne(D.id, row.id)));
-  const credited = others.filter((o) => isCredit(o)).reduce((a, o) => a + o.total, 0);
-  const debited = others.filter((o) => !isCredit(o)).reduce((a, o) => a + o.total, 0);
-  const room = source.grandTotalMinor + debited - credited;
+  const room = await creditRoom(tx, row, source);
   if (row.grandTotalMinor > room) {
     blocking('lines', `${source.number} has ${(Math.max(room, 0) / 100).toFixed(2)} left to credit; this note is ${(row.grandTotalMinor / 100).toFixed(2)}`, 'NOTE_EXCEEDS_SOURCE');
   }
+  // An invoice and its debit notes are one supply: credit against either counts against both together.
+  const family = source.kind === 'invoice' ? source : invoice;
+  if (family && family.id !== source.id) {
+    const left = await creditRoom(tx, row, family);
+    if (row.grandTotalMinor > left) {
+      blocking('lines', `${family.number} and its debit notes have ${(Math.max(left, 0) / 100).toFixed(2)} left to credit; this note is ${(row.grandTotalMinor / 100).toFixed(2)}`, 'NOTE_EXCEEDS_SOURCE');
+    }
+  }
   await checkItemCredit(tx, row, source);
+  if (family && family.id !== source.id) await checkItemCredit(tx, row, family);
+}
+
+/** The debit notes raised on an invoice, live. */
+async function debitNotesOf(tx: DbOrTx, invoiceId: string): Promise<{ id: string; total: number }[]> {
+  return tx.select({ id: D.id, total: D.grandTotalMinor }).from(D).where(and(eq(D.sourceDocumentId, invoiceId), eq(D.kind, 'debitNote'), LIVE_RETURN));
+}
+
+/**
+ * What is left to credit on a source: what it charged (an invoice with its debit notes) less the credit given
+ * against it (an invoice's counting what was given against its debit notes too), this note left out.
+ */
+async function creditRoom(tx: DbOrTx, row: DocRow, source: DocRow): Promise<number> {
+  const debits = source.kind === 'invoice' ? await debitNotesOf(tx, source.id) : [];
+  const others = await tx
+    .select({ kind: D.kind, total: D.grandTotalMinor })
+    .from(D)
+    .where(and(inArray(D.sourceDocumentId, [source.id, ...debits.map((d) => d.id)]), inArray(D.kind, AGAINST_SOURCE), LIVE_RETURN, ne(D.id, row.id)));
+  const credited = others.filter((o) => isCredit(o)).reduce((a, o) => a + o.total, 0);
+  const debited = debits.reduce((a, d) => a + d.total, 0);
+  return source.grandTotalMinor + debited - credited;
 }
 
 /**
@@ -651,18 +682,19 @@ async function checkItemCredit(tx: DbOrTx, row: DocRow, source: DocRow) {
     for (const l of lines) into.set(keyOf(l), (into.get(keyOf(l)) ?? 0) + valueOf(l));
   };
   const cols = { documentId: L.documentId, itemId: L.itemId, name: L.name, quantity: L.quantity, unitPriceMinor: L.unitPriceMinor, discountMode: L.discountMode, discountValue: L.discountValue };
-  // What was charged for each item: the source, and the debit notes raised on it.
+  // What was charged for each item: the source, and (an invoice's) the debit notes raised on it.
   const charged = new Map<string, number>();
   add(charged, await tx.select(cols).from(L).where(eq(L.documentId, source.id)));
+  const debitIds = source.kind === 'invoice' ? (await debitNotesOf(tx, source.id)).map((d) => d.id) : [];
+  if (debitIds.length) add(charged, await tx.select(cols).from(L).where(inArray(L.documentId, debitIds)));
+  // What earlier credit gave back for each item: credit notes, and returns that carried their own value, against
+  // the source or (an invoice's) against its debit notes.
   const others = await tx
     .select({ id: D.id, kind: D.kind, stockOnly: D.stockOnly })
     .from(D)
-    .where(and(eq(D.sourceDocumentId, source.id), inArray(D.kind, AGAINST_SOURCE), LIVE_RETURN, ne(D.id, row.id)));
-  const debitIds = others.filter((o) => !isCredit(o)).map((o) => o.id);
-  if (debitIds.length) add(charged, await tx.select(cols).from(L).where(inArray(L.documentId, debitIds)));
-  // What earlier credit gave back for each item: credit notes, and returns that carried their own value.
+    .where(and(inArray(D.sourceDocumentId, [source.id, ...debitIds]), inArray(D.kind, CREDIT_KINDS), LIVE_RETURN, ne(D.id, row.id)));
   const credited = new Map<string, number>();
-  const creditIds = others.filter((o) => isCredit(o) && !o.stockOnly).map((o) => o.id);
+  const creditIds = others.filter((o) => !o.stockOnly).map((o) => o.id);
   if (creditIds.length) add(credited, await tx.select(cols).from(L).where(inArray(L.documentId, creditIds)));
   const lines = await tx.select({ ...cols, position: L.position }).from(L).where(eq(L.documentId, row.id));
   const mine = new Map<string, number>();

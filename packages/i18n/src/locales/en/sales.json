@@ -715,7 +715,7 @@
   "notePicker": {
     "created": "Note draft created",
     "hint": {
-      "creditNote": "Pick the invoice this credit note lowers. Its lines are copied in: change them to the amount being credited, such as the discount or the price difference.",
+      "creditNote": "Pick the invoice this credit note lowers, or the debit note whose rate difference or extra supply it reverses. Its lines are copied in: change them to the amount being credited.",
       "debitNote": "Pick the invoice this debit note adds to. Its lines are copied in: change them to the extra amount being charged.",
       "supplierCreditNote": "Pick the supplier’s bill their credit note is against, then enter it as they issued it.",
       "supplierDebitNote": "Pick the supplier’s bill their debit note is against, then enter it as they issued it."
@@ -728,6 +728,7 @@
     },
     "orPick": {
       "invoice": "Or raise it against an invoice",
+      "invoiceOrDebitNote": "Or raise it against an invoice or a debit note",
       "bill": "Or raise it against a bill"
     }
   },

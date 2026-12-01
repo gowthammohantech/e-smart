@@ -201,6 +201,16 @@ export const NOTE_SOURCE: Partial<Record<DocumentKind, DocumentKind>> = {
 };
 
 /**
+ * What a return or note can be raised against: its source kind, and for a credit note a debit note too, to
+ * reverse what that debit note added (a rate difference, or new supply) without moving stock.
+ */
+export function noteSourceKinds(kind: DocumentKind): DocumentKind[] {
+  const source = NOTE_SOURCE[kind];
+  if (!source) return [];
+  return kind === 'creditNote' ? [source, 'debitNote'] : [source];
+}
+
+/**
  * Why nothing of `target` can be made from `source` now, or null when it can.
  * A draft isn't final, so nothing is made from it. And a quote or order is
  * carried forward once: after an order, delivery, invoice, receipt or bill has
