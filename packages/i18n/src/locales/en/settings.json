@@ -64,6 +64,8 @@
     "bookAccountPrints": "Your invoices print these details from {{name}}. Change them in Payment accounts and every invoice after that follows.",
     "bookAccountIncomplete": "{{name}} has no account number or UPI ID yet, so invoices can’t show customers where to pay. Add them in Payment accounts.",
     "bookAccountEdit": "Manage in Payment accounts",
+    "noBankAccount": "No bank account yet. Add your bank account in Payment accounts, then pick it here: invoices print its details and customers' payments go into it.",
+    "goToPaymentAccounts": "Go to Payment accounts",
     "bankName": "Bank name",
     "accountName": "Account holder name",
     "accountNumber": "Account number",

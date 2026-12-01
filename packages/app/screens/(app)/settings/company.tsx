@@ -304,6 +304,26 @@ function CompanySettingsForm() {
       />
     </View>
   );
+  // Bank details come from an account in Payment accounts, picked here. Typed-in details only for a business that
+  // saved them here before, so what its invoices print doesn't vanish.
+  const typedBefore = !bank?.paymentAccountId && !!(bank?.accountNumber || bank?.upiId || bank?.bankName);
+  const showTyped = !bookAccount && typedBefore;
+  // No bank account yet: where to add one.
+  const noBankCard = bankAccounts.length ? null : (
+    <Card key="noBank" variant="flat" style={{ gap: t.spacing.sm }}>
+      <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+        {tr('settings:company.noBankAccount')}
+      </Text>
+      <Button
+        title={tr('settings:company.goToPaymentAccounts')}
+        icon="bank-plus"
+        variant="secondary"
+        size="sm"
+        onPress={() => router.push('/(app)/settings/accounts' as never)}
+        style={{ alignSelf: 'flex-start' }}
+      />
+    </Card>
+  );
   // Linked: what the invoices print, from the account; changed in Payment accounts.
   const linkedCard = bookAccount ? (
     <Card key="linked" variant="flat" style={{ gap: t.spacing.xs }}>
@@ -514,11 +534,13 @@ function CompanySettingsForm() {
             <View nativeID="bank-and-signature" onLayout={anchor('bank')}>
               <FormSection title={tr('settings:company.bankAndSignature')}>
                 {bankHint}
-                {bookAccount ? (
-                  <FieldGrid columns={3} items={[bookAccountField]} />
-                ) : (
-                  <FieldGrid columns={3} items={[bookAccountField, accountNameField, upiField, bankNameField, branchField, accountNumberField, ifscField]} />
-                )}
+                {noBankCard}
+                {bankAccounts.length ? (
+                  <FieldGrid
+                    columns={3}
+                    items={showTyped ? [bookAccountField, accountNameField, upiField, bankNameField, branchField, accountNumberField, ifscField] : [bookAccountField]}
+                  />
+                ) : null}
                 {linkedCard}
                 <SignatureSection />
               </FormSection>
@@ -552,10 +574,11 @@ function CompanySettingsForm() {
 
             <View onLayout={anchor('bank')}>{caption(tr('settings:company.bankAndSignature'), 'bank-and-signature')}</View>
             {bankHint}
-            {bookAccountField}
+            {noBankCard}
+            {bankAccounts.length ? bookAccountField : null}
             {bookAccount ? (
               linkedCard
-            ) : (
+            ) : !showTyped ? null : (
               <>
                 {accountNameField}
                 <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
