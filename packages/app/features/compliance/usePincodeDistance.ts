@@ -33,5 +33,7 @@ export function usePincodeDistance(fromPincode: string | undefined, toPincode: s
   }, [km, from, to]);
   // Asked and no answer: the distance is the person's to type.
   const failed = ready && !query.isFetching && query.isSuccess && query.data === null;
-  return { km, from, to, loading: ready && query.isFetching, failed };
+  // Why nothing is asked yet: a PIN code missing or not six digits, or the same at both ends.
+  const waiting: 'pins' | 'same' | undefined = ready ? undefined : PINCODE_RE.test(from) && from === to ? 'same' : 'pins';
+  return { km, from, to, loading: ready && query.isFetching, failed, waiting };
 }

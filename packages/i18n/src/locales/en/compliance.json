@@ -104,6 +104,8 @@
     "approxDistance": "Approximate distance",
     "distanceFromPins": "Calculated from the PIN codes {{from}} → {{to}}. Change it if the route is longer.",
     "distanceFinding": "Working out the distance from the PIN codes…",
+    "distanceNeedsPins": "Enter six-digit PIN codes for both places and the distance is calculated from them.",
+    "distanceSamePin": "Both places have the same PIN code: enter the distance yourself.",
     "distanceUnknown": "The distance from {{from}} to {{to}} couldn’t be worked out. Enter it yourself.",
     "generate": "Generate e-way bill",
     "legalName": "Legal name",

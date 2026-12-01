@@ -263,9 +263,11 @@ export type EwayBillFormState = ReturnType<typeof useEwayBillForm>;
 /** Under a distance field: that it is being worked out from the PIN codes, or that it was (while it still holds that figure). */
 export function distanceHint(
   tr: Translate,
-  pin: { km?: number; from: string; to: string; loading: boolean; failed: boolean },
+  pin: { km?: number; from: string; to: string; loading: boolean; failed: boolean; waiting?: 'pins' | 'same' },
   value: string,
 ): string | undefined {
+  if (pin.waiting === 'pins') return tr('compliance:ewb.distanceNeedsPins');
+  if (pin.waiting === 'same') return tr('compliance:ewb.distanceSamePin');
   if (pin.loading) return tr('compliance:ewb.distanceFinding');
   if (pin.failed) return tr('compliance:ewb.distanceUnknown', { from: pin.from, to: pin.to });
   if (pin.km !== undefined && value.trim() === String(pin.km)) return tr('compliance:ewb.distanceFromPins', { from: pin.from, to: pin.to });
