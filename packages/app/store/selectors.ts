@@ -250,8 +250,9 @@ export function useExpense(id: string | undefined): Expense | undefined {
  */
 export function useDashboardScope(): { branchId?: string; period: DashboardPeriod } {
   const branchId = useAppStore((s) => s.activeBranchId) || undefined;
-  const period = useUiStore((s) => s.dashboardPeriod);
-  return useMemo(() => ({ branchId, period }), [branchId, period]);
+  const stored = useUiStore((s) => s.dashboardPeriod);
+  // No comparing with the period before on any dashboard: the filter is gone, and one switched on earlier stays off.
+  return useMemo(() => ({ branchId, period: { ...stored, compare: false } }), [branchId, stored]);
 }
 
 /** The branch picked in the header's switcher, or undefined when all branches are showing. */

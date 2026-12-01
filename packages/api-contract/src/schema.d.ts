@@ -6416,7 +6416,7 @@ export interface components {
              * @description Why an issued invoice can't be edited in full (editable false)
              * @enum {string}
              */
-            readonly editBlock?: "notInvoice" | "notFinal" | "periodLocked" | "hasPayments" | "hasCredit" | "hasNotes" | "eInvoiced" | "ewayBill" | "returnFiled" | "laterStock";
+            readonly editBlock?: "notInvoice" | "notFinal" | "issuedBeforeGst" | "periodLocked" | "hasPayments" | "hasCredit" | "hasNotes" | "eInvoiced" | "ewayBill" | "returnFiled" | "laterStock";
         };
         /** @description A direct credit note applied to an invoice (or a supplier's to a bill), through adjustAdvances */
         CreditApplication: {
@@ -16748,6 +16748,7 @@ export interface operations {
                     };
                 };
             };
+            502: components["responses"]["UpstreamError"];
             503: components["responses"]["FeatureUnavailable"];
         };
     };

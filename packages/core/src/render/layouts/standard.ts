@@ -6,8 +6,8 @@ import { unitShortName } from '../../data/masters';
 import { shownCessRate } from '../../domain/lineCalc';
 import { tint } from '../invoiceTemplate';
 import type { DocView } from '../docView';
-import { addressBlock, bankBlock, cancelledStrip, eInvoiceBlock, esc, logoTag, NOTE_REASON, printedCustomFields, reimbursementTable, cessTable, signatureTag, crossBorderNote, SUPPLY_NOTE } from '../blocks';
-import { titleOf } from './common';
+import { addressBlock, bankBlock, cancelledStamp, cancelledStrip, eInvoiceBlock, esc, logoTag, NOTE_REASON, printedCustomFields, reimbursementTable, cessTable, signatureTag, crossBorderNote, SUPPLY_NOTE } from '../blocks';
+import { NO_BROWSER_HEADERS_CSS, titleOf } from './common';
 
 /**
  * The standard page: the app's own design, and what every business printed before it could choose
@@ -121,9 +121,11 @@ export function standardLayout(view: DocView): string {
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  ${NO_BROWSER_HEADERS_CSS}
 </style>
 </head>
 <body class="${language}">
+  ${cancelledStamp(doc)}
   ${cancelledStrip(doc)}
   <div class="head">
     <div>

@@ -61,7 +61,7 @@ import { hasIrn } from '@esmart/core/render/docView';
 import { ApprovalBanner } from '../approvals/ApprovalBanner';
 import { EInvoiceSheet } from '../compliance/EInvoiceSheet';
 import { ComplianceNextSteps } from '../compliance/ComplianceNextSteps';
-import { canCancelEInvoice, isEInvoiceApplicable } from '@esmart/core/domain/eInvoice';
+import { canCancelEInvoice, isEInvoiceApplicable, issuedBeforeGst } from '@esmart/core/domain/eInvoice';
 import { ewayBillStatusAt, isEwayBillRequired } from '@esmart/core/domain/ewayBill';
 import { DIALOG_WIDTH, SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
 import { Cell, DataTable, TABLE_PAGE_SIZE, TABLE_PAGE_SIZES, type Column } from '@esmart/ui/components/DataTable';
@@ -255,13 +255,19 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   // What settled it, part by part, for the bar: the notes raised against it (live ones), direct notes
   // applied to it, and payments as the rest of what is no longer owed. A debit note is owed on its own, so
   // it has no part here.
+  // On an invoice the account it heads counts: the invoice and its debit notes, what settled either of them
+  // (credit notes against the invoice or against its debit notes) and what they still owe together.
+  const liveLinked = (record?.linkedDocuments ?? []).filter((d) => !!d.status && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status));
+  const debitBilled = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + ((d.grandTotal as Money | undefined)?.minor ?? 0), 0) : 0;
+  const debitOwed = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + Math.max(0, (d.outstanding as Money | undefined)?.minor ?? 0), 0) : 0;
   const settlement = useMemo(() => {
     const live = (status?: string) => !!status && !['draft', 'requested', 'cancelled', 'rejected'].includes(status);
     const madeFrom = record?.linkedDocuments ?? allDocuments.filter((d) => d.sourceDocumentId === doc.id).map((d) => ({ kind: d.kind, status: d.status, grandTotal: d.totals.grandTotal }));
-    const notes = madeFrom.filter((d) => live(d.status) && d.grandTotal);
+    // A stock-only sales return carries no money (its credit note does): not counted among what settled it.
+    const notes = madeFrom.filter((d) => live(d.status) && ((d.grandTotal as Money | undefined)?.minor ?? 0) > 0);
     const credits = notes.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind));
     const applied = record?.creditApplications ?? [];
-    const settled = Math.max(0, doc.totals.grandTotal.minor - outstanding.minor);
+    const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
     const credited = Math.min(settled, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
     return {
       payments: money(settled - credited, doc.currency),
@@ -269,7 +275,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
       credited: money(credited, doc.currency),
       creditCount: credits.length + applied.length,
     };
-  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments]);
+  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed]);
   // Debit notes raised on this invoice: what they still owe adds to the outstanding shown here, a part
   // of its own in the bar, and Record payment takes them along, ticked in full beside the invoice.
   const debitDue = (record?.linkedDocuments ?? [])
@@ -566,7 +572,10 @@ ${url}`;
                   : // A stock-only return's money and GST go through one credit note made from it.
                     doc.kind === 'salesReturn' && doc.stockOnly && !returnLinks.length
                     ? [{ target: 'creditNote', label: tr('sales:return.createCreditNote'), icon: 'file-document-minus-outline' }]
-                    : [];
+                    : // A debit note's rate difference or new supply is reversed by a credit note against it.
+                      doc.kind === 'debitNote'
+                      ? [{ target: 'creditNote', label: tr('sales:detail.createCreditNote'), icon: 'file-document-minus-outline' }]
+                      : [];
   // Only what can be made now: nothing from a draft or a cancelled document,
   // and an order or quote carried forward once (conversionBlock).
   // The server says what it allows (it reads which linked documents were made from this one, and
@@ -811,8 +820,12 @@ ${url}`;
   );
   // The invoice's own part of the outstanding, red once overdue.
   const outstandingColor = overdueDays > 0 ? t.c.bad : t.c.warn;
-  const payButtons =
-    (!recordPending && totalDue.minor > 0) || (canAdjust && !recordPending) ? (
+  // An issued invoice from before the business registered for GST is only cancelled (and previewed): no edit,
+  // payment, note, e-invoice, e-way bill or copy. A new invoice then charges GST.
+  const preGst = isFinalized(doc.status) && doc.status !== 'cancelled' && issuedBeforeGst(doc, company);
+  const payButtons = preGst
+    ? null
+    : (!recordPending && totalDue.minor > 0) || (canAdjust && !recordPending) ? (
       <>
         {!recordPending && totalDue.minor > 0 ? (
           <Button
@@ -858,7 +871,8 @@ ${url}`;
                 <Skeleton height={18} width={90} radius={4} />
               ) : (
                 <Text variant="title" weight="600" tone="good">
-                  {formatMoney(paid)}
+                  {/* All that settled the invoice and its debit notes: payments and credit notes against either. */}
+                  {formatMoney(money(settlement.payments.minor + settlement.credited.minor, doc.currency))}
                 </Text>
               )}
             </View>
@@ -993,12 +1007,13 @@ ${url}`;
   );
   // An issued invoice may be edited in full, its date kept, while nothing stands on it (RULES 6.23):
   // the server says so. When it can't, the reason is the hint.
-  const editable = !isFinalized(doc.status) || (record?.editable ?? doc.editable) === true;
+  const editable = !preGst && (!isFinalized(doc.status) || (record?.editable ?? doc.editable) === true);
   type HintedBlock = 'periodLocked' | 'hasPayments' | 'hasCredit' | 'hasNotes' | 'eInvoiced' | 'ewayBill' | 'returnFiled' | 'laterStock';
   const editBlock = (record?.editBlock ?? doc.editBlock) as string | undefined;
   const hinted = (b: string | undefined): b is HintedBlock => !!b && !['notFinal', 'notInvoice'].includes(b);
-  const editHint: string | undefined =
-    editable || doc.status === 'cancelled'
+  const editHint: string | undefined = preGst
+    ? tr('sales:detail.editBlock.issuedBeforeGst')
+    : editable || doc.status === 'cancelled'
       ? undefined
       : doc.kind === 'invoice'
         ? hinted(editBlock)
@@ -1407,7 +1422,7 @@ ${url}`;
       : { title: pdfLabel, icon: pdfIcon as IconName, onPress: shareDocument, loading: busy };
 
   // What the Actions button offers: a sheet on a phone, a menu from the button on a desktop.
-  const actionItems: { label: string; icon: IconName; onPress: () => void; danger?: boolean }[] = [
+  const allActionItems: { label: string; icon: IconName; onPress: () => void; danger?: boolean; keep?: boolean }[] = [
     // What it can become comes first: the reason most people open this sheet.
     ...conversions.filter((c) => c !== primaryConversion).map((c) => ({ label: c.label, icon: c.icon, onPress: () => void convert(c.target) })),
     ...(isFinalized(doc.status)
@@ -1452,7 +1467,7 @@ ${url}`;
           },
         ]
       : []),
-    { label: tr('sales:detail.previewDocument'), icon: 'eye-outline' as const, onPress: () => router.push(`/(app)/documents/${doc.id}`) },
+    { label: tr('sales:detail.previewDocument'), icon: 'eye-outline' as const, keep: true, onPress: () => router.push(`/(app)/documents/${doc.id}`) },
     ...(eInvoiceApplicable && doc.compliance?.eInvoiceStatus !== 'generated' && doc.compliance?.eInvoiceStatus !== 'cancelled'
       ? [{ label: tr('sales:detail.generateEInvoice'), icon: 'shield-check-outline' as const, onPress: () => { setActionsOpen(false); setComplianceSheet('generate'); } }]
       : []),
@@ -1474,7 +1489,7 @@ ${url}`;
     // Only where the server would allow it: not a sent quote, a delivered note, a fulfilled order, a
     // processed return, or anything money has been paid against.
     ...(canCancelDocument(doc, { paidMinor: isPayable ? paid.minor : 0, ownTdsMinor: doc.tds?.amount.minor }, today())
-      ? [{ label: tr('common:documentDetail.cancelKind', { kind: kindName }), icon: 'close-octagon-outline' as const, danger: true, onPress: () => {
+      ? [{ label: tr('common:documentDetail.cancelKind', { kind: kindName }), icon: 'close-octagon-outline' as const, danger: true, keep: true, onPress: () => {
           setActionsOpen(false);
           // The server refuses while the e-way bill or the IRN is live (in that
           // order), so say so before the user confirms.
@@ -1493,6 +1508,15 @@ ${url}`;
       ? [{ label: tr('sales:detail.deleteDraft'), icon: 'trash-can-outline' as const, danger: true, onPress: () => { setActionsOpen(false); setConfirmDelete(true); } }]
       : []),
   ];
+
+  // Issued before GST registration: only Preview and Cancel.
+  const actionItems = preGst ? allActionItems.filter((a) => a.keep) : allActionItems;
+  const cancelAction = actionItems.find((a) => a.danger && a.keep);
+  const mainAction = preGst
+    ? cancelAction
+      ? { title: cancelAction.label, icon: cancelAction.icon, onPress: cancelAction.onPress, loading: false }
+      : { title: tr('sales:detail.previewDocument'), icon: 'eye-outline' as IconName, onPress: () => router.push(`/(app)/documents/${doc.id}`), loading: false }
+    : primaryAction;
 
   const desktopActions = (
     <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
@@ -1513,7 +1537,7 @@ ${url}`;
         />
       </View>
       {primaryConversion ? <Button title={pdfLabel} variant="secondary" icon={pdfIcon} onPress={shareDocument} loading={busy} /> : null}
-      <Button title={primaryAction.title} icon={primaryAction.icon} onPress={primaryAction.onPress} loading={primaryAction.loading} />
+      <Button title={mainAction.title} icon={mainAction.icon} onPress={mainAction.onPress} loading={mainAction.loading} />
     </View>
   );
 
@@ -1601,7 +1625,7 @@ ${url}`;
         >
           {/* As on a desktop: the main action on the right. */}
           <Button title={tr('sales:detail.actions')} variant="ghost" icon="dots-horizontal" onPress={() => setActionsOpen(true)} style={{ flex: 1 }} />
-          <Button title={primaryAction.title} icon={primaryAction.icon} onPress={primaryAction.onPress} loading={primaryAction.loading} style={{ flex: 1 }} />
+          <Button title={mainAction.title} icon={mainAction.icon} onPress={mainAction.onPress} loading={mainAction.loading} style={{ flex: 1 }} />
         </View>
         </>
       )}

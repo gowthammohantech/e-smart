@@ -269,8 +269,9 @@ export async function generateEway(ctx: GenerateCtx, input: GenerateInput, opts:
     try {
       distanceKm = (await ctx.deps.providers.gstin.distance(input.from.pincode, input.to.pincode)).distanceKm;
     } catch (err) {
-      // No distance lookup on this server (GSTIN_PROVIDER=disabled): send 0 and let the portal work it out.
-      if (!(err instanceof ApiError && err.code === 'FEATURE_UNAVAILABLE')) throw err;
+      // No distance lookup on this server (GSTIN_PROVIDER=disabled), or the gateway couldn't answer: send 0 and let
+      // the portal work it out.
+      if (!(err instanceof ApiError && (err.code === 'FEATURE_UNAVAILABLE' || err.code === 'DISTANCE_LOOKUP_FAILED'))) throw err;
     }
   }
   // A typed distance may run at most 10% over the road distance between the PINs (NIC). Checked against the

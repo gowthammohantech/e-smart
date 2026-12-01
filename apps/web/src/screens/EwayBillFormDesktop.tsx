@@ -23,7 +23,7 @@ import { formatMoney } from '@esmart/core/lib/format';
 import { useDocument, useParties } from '@esmart/app/store/selectors';
 import { useDocumentRecord } from '@esmart/app/remote/queries';
 import { LoadingView } from '@esmart/app/components/LoadingView';
-import { EwayBillFormSheets, useEwayBillForm, type EwayBillFormState } from '@esmart/app/features/compliance/EwayBillForm';
+import { EwayBillFormSheets, distanceHint, useEwayBillForm, type EwayBillFormState } from '@esmart/app/features/compliance/EwayBillForm';
 
 function Label({ children }: { children: string }) {
   return (
@@ -300,6 +300,7 @@ function EwayBillFormDesktop({ doc }: { doc: BusinessDocument }) {
     setTransportDocDate,
     distanceKm,
     setDistanceKm,
+    pinDistance,
     byRoad,
     busy,
     errors,
@@ -319,6 +320,8 @@ function EwayBillFormDesktop({ doc }: { doc: BusinessDocument }) {
       keyboardType="number-pad"
       suffix={tr('compliance:ewb.km')}
       error={errors.distanceKm}
+      // Worked out from the two PIN codes, as on the phone.
+      hint={distanceHint(tr, pinDistance, distanceKm)}
     />
   );
 

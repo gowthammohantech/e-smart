@@ -11,8 +11,8 @@ import { amountInWords } from '../../lib/amountInWords';
 import { unitShortName } from '../../data/masters';
 import { tint } from '../invoiceTemplate';
 import type { DocView, TotalEntry } from '../docView';
-import { bankBlock, cancelledStrip, eInvoiceBlock, eInvoiceQr, esc, logoTag, reimbursementTable, cessTable, signatureTag, SUPPLY_NOTE } from '../blocks';
-import { addressLines, baseCss, pageHtml, stepRows, titleOf, buyerBlock, consigneeBlock, footLine, headerFacts, hsnTable, leftFoot, onAccent, sellerBlock, titleNotes, type Fact } from './common';
+import { bankBlock, cancelledStamp, cancelledStrip, eInvoiceBlock, eInvoiceQr, esc, logoTag, reimbursementTable, cessTable, signatureTag, SUPPLY_NOTE } from '../blocks';
+import { addressLines, baseCss, NO_BROWSER_HEADERS_CSS, pageHtml, stepRows, titleOf, buyerBlock, consigneeBlock, footLine, headerFacts, hsnTable, leftFoot, onAccent, sellerBlock, titleNotes, type Fact } from './common';
 
 export function boxedLayout(view: DocView, variant: 'classic' | 'detailed', copyLabel: string): string {
   const { doc, company, bi, tpl, language } = view;
@@ -144,6 +144,7 @@ export function boxedLayout(view: DocView, variant: 'classic' | 'detailed', copy
 
   const page = `
   ${copyLabel ? `<div class="copy-label">${esc(copyLabel)}</div>` : ''}
+  ${cancelledStamp(doc)}
   ${cancelledStrip(doc)}
   <div class="sheet">
     <div class="titlebar ${irnHead ? 'einv-head' : tpl.logoPosition}">
@@ -179,7 +180,7 @@ export function boxedLayout(view: DocView, variant: 'classic' | 'detailed', copy
   <div class="foot">${footLine(view)}</div>`;
 
   const line = '#5B6475';
-  const css = `${baseCss(view)}
+  const css = `${baseCss(view)}${NO_BROWSER_HEADERS_CSS}
   .sheet { border: 1px solid ${line}; }
   .titlebar { display: flex; align-items: center; padding: 6px 10px; border-bottom: 1px solid ${line}; }
   .titlebar.right { flex-direction: row-reverse; }

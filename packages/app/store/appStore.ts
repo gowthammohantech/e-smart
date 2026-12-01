@@ -983,7 +983,8 @@ export const useAppStore = create<AppState>()(
             // A credit or debit note is for a difference in rate: each line starts at 0, rate and discount.
             lines: sourceLines
               .filter((l) => !lineIds?.length || lineIds.includes(l.id))
-              .map((l) => ({ ...l, id: uid('ln'), ...(NOTE_KINDS.includes(target) && { unitPrice: zero(l.unitPrice.currency), discountValue: 0 }) })),
+              // A credit note against a debit note starts at the debit note's own rates, to reverse what it added.
+              .map((l) => ({ ...l, id: uid('ln'), ...(NOTE_KINDS.includes(target) && !(target === 'creditNote' && src.kind === 'debitNote') && { unitPrice: zero(l.unitPrice.currency), discountValue: 0 }) })),
             documentDiscountMode: src.documentDiscountMode,
             documentDiscountValue: src.documentDiscountValue,
             charges: src.charges,

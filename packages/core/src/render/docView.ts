@@ -14,6 +14,7 @@ import type { LanguageCode } from '@esmart/i18n/config';
 import type { CustomField } from '../domain/customFields';
 import { resolveTemplate, type InvoiceLayout, type InvoiceTemplate, type ResolvedTemplate } from './invoiceTemplate';
 import { hsnSummary, lineTaxes, type HsnSummary, type LineTax } from '../domain/hsnSummary';
+import { issuedBeforeGst } from '../domain/eInvoice';
 import { bilingual, esc, TCS_LABEL } from './blocks';
 
 export type DocumentHtmlInput = {
@@ -170,7 +171,8 @@ export function buildDocView({
     billOfSupply,
     commercial,
     label,
-    sellerTaxId: branch?.gstin ?? company?.taxRegistration?.identifier,
+    // Issued before the business registered for GST: no GSTIN on it, as it charged none.
+    sellerTaxId: issuedBeforeGst(doc, company) ? undefined : (branch?.gstin ?? company?.taxRegistration?.identifier),
     branchLabel: branchName ?? branch?.name,
     pos: INDIAN_STATES.find((s) => s.code === doc.placeOfSupplyStateCode)?.name,
     components,

@@ -667,8 +667,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
     const same = (l: DocumentLine) => (line.itemId ? l.itemId === line.itemId : l.name === line.name);
-    const sold = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
+    const invoiced = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
     if (!sourceDoc.lines.some(same)) return undefined;
+    // A sales return also takes back what the invoice's debit notes supplied past it, as the server counts it.
+    const supplied =
+      kind === 'salesReturn'
+        ? documents
+            .filter((d) => d.kind === 'debitNote' && d.sourceDocumentId === sourceDoc.id && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
+            .reduce((a, d) => a + Math.max(0, d.lines.filter(same).reduce((q, l) => q + l.quantity, 0) - invoiced), 0)
+        : 0;
+    const sold = invoiced + supplied;
     // What is left to return: what was sold, less what earlier returns against it took back (as the server
     // counts them at finalising: not drafts, requests, or cancelled and rejected ones).
     const returned = documents
@@ -702,7 +710,31 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const minNoteQty = (line: DocumentLine | null) => (kind === 'debitNote' && !fullRate(line) ? invoiceLineOf(line)?.quantity : undefined);
   // A debit note's invoice item is charged tax as the invoice charged it (the server holds it to that); a new item picks its own.
   const taxLocked = (line: DocumentLine | null) => debitSplits && !!invoiceLineOf(line);
-  const maxNoteRate = (line: DocumentLine | null) => (kind === 'creditNote' ? invoiceLineOf(line)?.unitPrice.minor : undefined);
+  // A credit note gives back no more per unit than its source charged: on a debit note, the item's dearest row
+  // (its new supply, say, over its rate difference), as the server holds it.
+  const maxNoteRate = (line: DocumentLine | null) => {
+    if (kind !== 'creditNote' || !line || !noteInvoice) return undefined;
+    const rows = noteInvoice.lines.filter((l) => (line.itemId ? l.itemId === line.itemId : l.name === line.name));
+    return rows.length ? Math.max(...rows.map((l) => l.unitPrice.minor)) : undefined;
+  };
+  /** A credit note against a debit note: its lines reverse what that note added, at its own rates. */
+  const reversesDebit = kind === 'creditNote' && noteInvoice?.kind === 'debitNote';
+  /**
+   * The debit note's rows not yet on a credit note against it. A debit note may carry one item on two rows (its rate
+   * difference and its new supply), and a note line doesn't name the row it came from: each line is paired with one
+   * row of its item, one at its own rate first, then any left. The rows left unpaired can be picked again.
+   */
+  const unpairedDebitRows = (rows: DocumentLine[]): DocumentLine[] => {
+    const free = [...rows];
+    const take = (match: (row: DocumentLine) => boolean) => {
+      const i = free.findIndex(match);
+      if (i >= 0) free.splice(i, 1);
+      return i >= 0;
+    };
+    const unmatched = draft.lines.filter((d) => !take((row) => sameItem(row, d) && row.unitPrice.minor === d.unitPrice.minor));
+    for (const d of unmatched) take((row) => sameItem(row, d));
+    return free;
+  };
   const sameCharge = (a: DocumentLine, b: DocumentLine) =>
     a.unitPrice.minor === b.unitPrice.minor && a.discountMode === b.discountMode && a.discountValue === b.discountValue && a.taxCategoryId === b.taxCategoryId;
   /** A line changed on a debit note from an invoice, with its item's rows split or joined as above. */
@@ -2370,7 +2402,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             sourceDoc
               ? sourceDoc.lines
                   // A credit note offers only the invoice's lines it doesn't carry yet: one already on it isn't picked again.
-                  .filter((l) => kind !== 'creditNote' || !draft.lines.some((d) => (l.itemId ? d.itemId === l.itemId : d.name === l.name)))
+                  // Against a debit note, by row: an item's other row (its rate difference, or its new supply) stays.
+                  .filter((l) =>
+                    kind !== 'creditNote'
+                      ? true
+                      : reversesDebit
+                        ? unpairedDebitRows(sourceDoc.lines).some((r) => r.id === l.id)
+                        : !draft.lines.some((d) => (l.itemId ? d.itemId === l.itemId : d.name === l.name)),
+                  )
                   .map((l) => ({
                   value: l.id,
                   label: l.name,
@@ -2409,7 +2448,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             ids.forEach((id) => {
               if (sourceDoc) {
                 const src = sourceDoc.lines.find((l) => l.id === id);
-                const already = src && draft.lines.find((l) => (src.itemId ? l.itemId === src.itemId : l.name === src.name));
+                // Against a debit note a row picked is always a line of its own: the item's other row may be on it already.
+                const already = src && !reversesDebit && draft.lines.find((l) => (src.itemId ? l.itemId === src.itemId : l.name === src.name));
                 if (already) {
                   first = first ?? already.id;
                   return;
@@ -2417,7 +2457,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 if (!src) return;
                 // From the source too, a return's quantity starts at 0 for the person to type; a credit note's at
                 // the invoice's, to be lowered (as when it was made from the invoice).
-                const added = noteStart({ ...src, id: uid('ln'), quantity: kind === 'creditNote' ? src.quantity : 0 });
+                const copy = { ...src, id: uid('ln'), quantity: kind === 'creditNote' ? src.quantity : 0 };
+                // Against a debit note it keeps that note's rate (its difference, or its new supply's), to reverse it.
+                const added = reversesDebit ? copy : noteStart(copy);
                 addLine(added);
                 first = first ?? added.id;
                 return;

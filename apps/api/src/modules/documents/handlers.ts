@@ -1,4 +1,5 @@
 import { and, arrayContains, arrayOverlaps, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, lte, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { decide, needsApproval, notifyDecision, pendingApprovals, sendForApproval, type Approval } from './approvals';
 import { MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { hasModule } from '@esmart/core/domain/plan';
@@ -41,6 +42,7 @@ import {
   CONVERSIONS,
   DERIVED,
   EDIT_BLOCK_MESSAGES,
+  chargedBeforeGst,
   FINAL_STATUS,
   canEditLatest,
   checkCreditHold,
@@ -97,6 +99,8 @@ const RESEND_WINDOW_MS = 2 * 60_000;
 
 const D = schema.documents;
 const P = schema.parties;
+/** The same table again, for a document's debit notes inside a query on documents. */
+const DN = alias(schema.documents, 'debit_notes');
 /** What the helpers need from any document operation's context. */
 export type AnyCtx = Pick<Ctx<'getDocument'>, 'company' | 'user' | 'db' | 'now' | 'deps' | 'req' | 'reply'>;
 
@@ -814,6 +818,10 @@ export const documentsHandlers = defineHandlers({
               row.mergedSourceIds.length ? inArray(D.id, row.mergedSourceIds) : undefined,
               // A return's credit note, and a credit note's return.
               eq(D.returnDocumentId, row.id),
+              // An invoice's debit notes' own credit notes: what settled the account the invoice heads.
+              row.kind === 'invoice'
+                ? inArray(D.sourceDocumentId, ctx.db.select({ id: DN.id }).from(DN).where(and(eq(DN.sourceDocumentId, row.id), eq(DN.kind, 'debitNote'))))
+                : undefined,
               row.returnDocumentId ? eq(D.id, row.returnDocumentId) : undefined,
             ),
           ),
@@ -975,6 +983,10 @@ export const documentsHandlers = defineHandlers({
     const status = effectiveStatus(src, today(ctx.now));
     if (!CONVERSIONS[src.kind].includes(target)) throw conflict('INVALID_CONVERSION', `A ${src.kind} cannot be converted to a ${target}`);
     if (src.kind === 'salesReturn') return creditNoteFromReturn(ctx, src, status);
+    // An invoice issued before the business registered for GST is only cancelled: nothing is made from it.
+    if (await chargedBeforeGst(ctx.db, src)) {
+      throw conflict('ISSUED_BEFORE_GST', `${src.number.trim()} was issued before the business registered for GST: cancel it and raise a new invoice`);
+    }
     // Nothing from a draft or a cancelled document, and an order or quote is carried forward once.
     const made = await madeFromAny(ctx.db, ctx.company.id, [src.id]);
     const block = conversionBlock({ id: src.id, status }, target, made);
@@ -1022,7 +1034,10 @@ export const documentsHandlers = defineHandlers({
     const note = ['creditNote', 'debitNote', 'supplierCreditNote', 'supplierDebitNote'].includes(target);
     // A note works on the invoice's own quantities, never a lump sum: it starts at what was billed, a credit
     // note to go down from there and a debit note up (prepareDocument holds them to it).
-    const copied = lines.map((l) => ({ ...l, id: undefined, ...(note && { unitPriceMinor: 0, discountValue: 0 }) }));
+    // A credit note against a debit note reverses what it added: each line starts at the debit note's own rate (its
+    // rate difference, or its new supply's rate) and quantity, to be lowered to what is reversed.
+    const reversesDebit = target === 'creditNote' && src.kind === 'debitNote';
+    const copied = lines.map((l) => ({ ...l, id: undefined, ...(note && !reversesDebit && { unitPriceMinor: 0, discountValue: 0 }) }));
     const row = await insertDocument(ctx, f, copied, requestedStatus(target, 'draft') as DocStatus, {
       snapshotRates: false,
       action: `converted from ${numbers}`,

@@ -29,3 +29,13 @@ export async function searchHsn(q: string, after?: string) {
 }
 
 export type HsnMatch = Awaited<ReturnType<typeof searchHsn>>['rows'][number];
+
+/** Kilometres by road between two PIN codes, as the e-way bill portal works it out; null when the server can't say. */
+export async function roadDistance(fromPincode: string, toPincode: string): Promise<number | null> {
+  try {
+    const { data } = await api.GET('/reference/distance', { params: { query: { fromPincode, toPincode } } });
+    return typeof data?.distanceKm === 'number' ? data.distanceKm : null;
+  } catch {
+    return null;
+  }
+}
