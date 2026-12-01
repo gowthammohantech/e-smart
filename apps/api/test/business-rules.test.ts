@@ -25,7 +25,11 @@ async function book() {
     return ret;
   };
   // The credit note made from a finalised return: a return brings the goods back, its credit note the money.
-  const credit = async (returnId: string) => (await t.post(`${o.c}/documents/${returnId}/convert`, { targetKind: 'creditNote' }, { token: o.token })).body;
+  // Given its reason, as a credit note says why it is raised before it is issued.
+  const credit = async (returnId: string) => {
+    const draft = (await t.post(`${o.c}/documents/${returnId}/convert`, { targetKind: 'creditNote' }, { token: o.token })).body;
+    return (await t.patch(`${o.c}/documents/${draft.id}`, { ...draft, noteReason: 'deficiency' }, { token: o.token })).body;
+  };
   const finalize = (id: string) => t.post(`${o.c}/documents/${id}/finalize`, {}, { token: o.token });
   const get = async (id: string) => (await t.get(`${o.c}/documents/${id}`, { token: o.token })).body;
   return { ...o, tax, party, invoice, convert, credit, finalize, get };

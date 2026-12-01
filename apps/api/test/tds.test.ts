@@ -103,7 +103,7 @@ describe('TDS on supplier bills', () => {
     const b = await t.post(`${m.c}/documents`, bill(m, 4_000_000), { token: m.token });
     const cn = await t.post(
       `${m.c}/documents`,
-      { kind: 'supplierCreditNote', partyId: m.supplier!.id, sourceDocumentId: b.body.id, date: '2026-09-29', currency: 'INR', lines: [line(m.gst(18), { quantity: 1, unitPrice: inr(1_000_000) })], status: 'issued' },
+      { kind: 'supplierCreditNote', partyId: m.supplier!.id, sourceDocumentId: b.body.id, date: '2026-09-29', currency: 'INR', noteReason: 'discount', lines: [line(m.gst(18), { quantity: 1, unitPrice: inr(1_000_000) })], status: 'issued' },
       { token: m.token },
     );
     expect(cn.status).toBe(201);
