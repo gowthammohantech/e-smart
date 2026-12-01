@@ -245,34 +245,52 @@ export function eInvoiceQr(doc: BusinessDocument): string {
  */
 const CANCELLED_STAMP_STYLE = [
   'position: absolute',
-  'top: 28px',
+  'top: 16px',
   'left: 50%',
   'transform: translateX(-50%) rotate(-14deg)',
   'z-index: 5',
+  'width: 150px',
+  'height: 150px',
   'pointer-events: none',
-  // Round, with a thin inner ring, as a rubber stamp.
-  'box-sizing: border-box',
-  'width: 118px',
-  'height: 118px',
-  'display: flex',
-  'align-items: center',
-  'justify-content: center',
-  'border: 3px solid #C62F26',
-  'border-radius: 50%',
-  'box-shadow: inset 0 0 0 4px #FFFFFF, inset 0 0 0 5.5px #C62F26',
-  'color: #C62F26',
-  'font-size: 16px',
-  'font-weight: 800',
-  'letter-spacing: 2px',
-  'line-height: 1',
-  'white-space: nowrap',
-  'opacity: 0.9',
+  'opacity: 0.92',
   '-webkit-print-color-adjust: exact',
   'print-color-adjust: exact',
 ].join('; ');
 
+const STAMP_RED = '#C62F26';
+
+/** A five-pointed star centred on (cx, cy), `r` from its centre to a point. */
+function starPoints(cx: number, cy: number, r: number): string {
+  return Array.from({ length: 10 }, (_, i) => {
+    const radius = i % 2 ? r * 0.42 : r;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    return `${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`;
+  }).join(' ');
+}
+
+/**
+ * The stamp itself, drawn as a rubber stamp: a heavy outer ring and a thin one inside it, a ring of stars, a solid
+ * centre, and a banner across it (wider than the circle) carrying CANCELLED in white.
+ */
+function cancelledStampSvg(): string {
+  // Stars round the ring, leaving out those the banner covers (near the horizontal).
+  const stars = Array.from({ length: 16 }, (_, i) => (i * Math.PI * 2) / 16)
+    .filter((a) => Math.abs(Math.sin(a)) > 0.4)
+    .map((a) => `<polygon points="${starPoints(100 + 70 * Math.cos(a), 100 + 70 * Math.sin(a), 5)}" fill="${STAMP_RED}"/>`)
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="150" height="150">
+  <circle cx="100" cy="100" r="93" fill="#FFFFFF" stroke="${STAMP_RED}" stroke-width="7"/>
+  <circle cx="100" cy="100" r="81" fill="none" stroke="${STAMP_RED}" stroke-width="2.5"/>
+  ${stars}
+  <circle cx="100" cy="100" r="54" fill="${STAMP_RED}"/>
+  <rect x="2" y="76" width="196" height="48" rx="9" fill="${STAMP_RED}"/>
+  <rect x="7" y="81" width="186" height="38" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="100" y="109" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="26" font-weight="900" textLength="168" lengthAdjust="spacingAndGlyphs">CANCELLED</text>
+</svg>`;
+}
+
 export function cancelledStamp(doc: BusinessDocument): string {
-  return doc.status === 'cancelled' ? `<div class="cancelled-stamp" style="${CANCELLED_STAMP_STYLE}" aria-hidden="true">CANCELLED</div>` : '';
+  return doc.status === 'cancelled' ? `<div class="cancelled-stamp" style="${CANCELLED_STAMP_STYLE}" aria-hidden="true">${cancelledStampSvg()}</div>` : '';
 }
 
 /** A cancelled IRN must be obvious on the page; printing one silently misleads. */
