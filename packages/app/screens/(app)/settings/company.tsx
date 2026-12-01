@@ -28,8 +28,11 @@ import { CURRENCIES } from '@esmart/core/lib/currencies';
 import { monthNames } from '@esmart/core/lib/date';
 import { Errors, hasErrors, required, shownError, validEmail, validGstin, validPostalCode, validTan } from '@esmart/core/lib/validators';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
-import { useGoBack } from '../../../navigation/useGoBack';
-import { LogoSection } from '../../../features/company/LogoSection';
+import { LogoSection, type ImageChange } from '../../../features/company/LogoSection';
+import { LogoError, removeLogo, uploadLogo } from '../../../remote/logo';
+import { removeSignature, uploadSignature } from '../../../remote/signature';
+import { isNetworkError } from '../../../remote/api';
+import { describeError } from '../../../remote/errors';
 import { SignatureSection } from '../../../features/company/SignatureSection';
 import { ArchiveSection } from '../../../features/company/ArchiveSection';
 import { SkeletonGroup, SkeletonText } from '@esmart/ui/components/Skeleton';
@@ -52,7 +55,6 @@ function CompanySettingsForm() {
   const desktop = useIsDesktop();
   const { t: tr } = useTranslation(['nav', 'settings', 'onboarding', 'errors', 'contacts']);
   const months = monthNames();
-  const goBack = useGoBack();
   const { run: serverSave, saving, blocked } = useServerSave();
   const toast = useToast();
 
@@ -128,10 +130,13 @@ function CompanySettingsForm() {
   const [stateOpen, setStateOpen] = useState(false);
   const [fyOpen, setFyOpen] = useState(false);
   // Errors from the last save, each gone as soon as its field is changed.
-  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'>({
+  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'line1' | 'state' | 'city' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'>({
     name,
     email,
     phone: phone.value,
+    line1,
+    state: stateCode,
+    city,
     taxId,
     postalCode,
     tan,
@@ -173,17 +178,56 @@ function CompanySettingsForm() {
   const invalid = hasErrors(live);
 
   // Saved only once something on the profile has changed.
-  const changed = useDirty([
+  // A logo or signature picked or removed here: sent only by Save changes, with the rest of the profile.
+  const [logoChange, setLogoChange] = useState<ImageChange>(null);
+  const [signatureChange, setSignatureChange] = useState<ImageChange>(null);
+  // Counted up on each save: the form counts its changes from what was saved, as it stays open.
+  const [savedTimes, setSavedTimes] = useState(0);
+  const profileChanged = useDirty([
     name, legalName, businessType, email, phone.value, website, line1, city, stateCode, postalCode, taxRegistered, taxId,
     returnFrequency, fyMonth, allowNegativeStock, tan, bankName, accountName, accountNumber, ifsc, bankBranch, upiId, bookAccountId,
     lutNumber, lutValidTill,
-  ]);
+  ], null, savedTimes);
+  const changed = profileChanged || !!logoChange || !!signatureChange;
+
+  /** Uploads or removes the logo and signature picked here; false, with the reason said, when one doesn't go through. */
+  const saveImages = async (): Promise<boolean> => {
+    if (!company) return false;
+    const errorText = (offline: string) => (err: unknown) => (isNetworkError(err) ? tr(offline) : err instanceof LogoError ? err.message : describeError(err, tr));
+    const send = (work: Promise<void>, texts: { loading: string; success: string; offline: string; icon: 'image-check-outline' | 'signature' | 'image-remove' }) =>
+      toast
+        .promise(work, { loading: tr(texts.loading), success: { text: tr(texts.success), detail: company.name }, error: errorText(texts.offline), icon: texts.icon })
+        .then(
+          () => true,
+          () => false,
+        );
+    if (logoChange) {
+      const ok = await (logoChange.kind === 'upload'
+        ? send(uploadLogo(company.id, logoChange.uri), { loading: 'settings:company.logoUploading', success: 'settings:company.logoUpdated', offline: 'settings:company.logoOffline', icon: 'image-check-outline' })
+        : send(removeLogo(company.id), { loading: 'settings:company.logoRemoving', success: 'settings:company.logoRemoved', offline: 'settings:company.logoOffline', icon: 'image-remove' }));
+      if (!ok) return false;
+      setLogoChange(null);
+    }
+    if (signatureChange) {
+      const ok = await (signatureChange.kind === 'upload'
+        ? send(uploadSignature(company.id, signatureChange.uri), { loading: 'settings:company.signatureUploading', success: 'settings:company.signatureUpdated', offline: 'settings:company.signatureOffline', icon: 'signature' })
+        : send(removeSignature(company.id), { loading: 'settings:company.signatureRemoving', success: 'settings:company.signatureRemoved', offline: 'settings:company.signatureOffline', icon: 'image-remove' }));
+      if (!ok) return false;
+      setSignatureChange(null);
+    }
+    return true;
+  };
 
   const save = async () => {
     if (!changed) return;
-    const next: Errors<'name' | 'email' | 'phone' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'> = {
+    const next: Errors<'name' | 'email' | 'phone' | 'line1' | 'state' | 'city' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'> = {
       name: required(name, tr('errors:field.businessName')),
       ...live,
+      // The registered address is required, as when the business was set up: it prints on every invoice.
+      line1: required(line1, tr('settings:company.address')),
+      state: required(stateCode, tr('settings:company.state')),
+      city: required(city, tr('settings:company.city')),
+      postalCode: (company?.country === 'IN' ? required(postalCode, 'PIN') : undefined) ?? live.postalCode,
     };
     setErrors(next);
     if (hasErrors(next)) {
@@ -195,7 +239,8 @@ function CompanySettingsForm() {
     }
     if (!company) return;
 
-    const res = await serverSave(() =>
+    // The profile first (it is checked against the version read), then the logo and signature, which move the version on.
+    const res = !profileChanged ? true : await serverSave(() =>
       saveCompany({
         ...company,
         name: name.trim(),
@@ -246,18 +291,20 @@ function CompanySettingsForm() {
       { icon: 'store-check-outline' },
     );
     if (!res) return;
-    goBack('/(app)/(tabs)/more');
+    if (profileChanged) setSavedTimes((n) => n + 1);
+    // Stays on the profile once saved. A logo or signature that didn't go through stays marked unsaved, to try again.
+    await saveImages();
   };
   useSaveShortcut(() => void save(), !saving && changed);
 
   // Built once and placed per layout: desktop section cards or the phone's single column.
   const half = desktop ? undefined : { flex: 1 };
   const stateField = (
-    <PickerField label={tr('settings:company.state')} value={INDIAN_STATES.find((s) => s.code === stateCode)?.name} onPress={() => setStateOpen(true)} icon="map-outline" disabled={locks.state || !!gstinState} hint={gstinState ? tr('settings:company.stateFromGstin') : undefined} />
+    <PickerField label={tr('settings:company.state')} value={INDIAN_STATES.find((s) => s.code === stateCode)?.name} onPress={() => setStateOpen(true)} icon="map-outline" disabled={locks.state || !!gstinState} hint={gstinState ? tr('settings:company.stateFromGstin') : undefined} required error={errors.state} />
   );
-  const cityField = <CityField label={tr('settings:company.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={half} />;
+  const cityField = <CityField label={tr('settings:company.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={half} required error={errors.city} />;
   const pinField = (
-    <TextField label="PIN" value={postalCode} onChangeText={setPostalCode} keyboardType="number-pad" maxLength={company?.country === 'IN' ? 6 : undefined} error={shownError(postalCode, live.postalCode, errors.postalCode)} containerStyle={half} />
+    <TextField label="PIN" value={postalCode} onChangeText={setPostalCode} keyboardType="number-pad" maxLength={company?.country === 'IN' ? 6 : undefined} error={shownError(postalCode, live.postalCode, errors.postalCode)} containerStyle={half} required={company?.country === 'IN'} />
   );
   const accountNameField = <TextField key="accName" label={tr('settings:company.accountName')} value={accountName} onChangeText={setAccountName} icon="account-outline" placeholder="Elixir Books" />;
   const bankNameField = <TextField key="bank" label={tr('settings:company.bankName')} value={bankName} onChangeText={setBankName} icon="bank-outline" containerStyle={half} />;
@@ -303,6 +350,26 @@ function CompanySettingsForm() {
         disabled={!bankAccounts.length}
       />
     </View>
+  );
+  // Bank details come from an account in Payment accounts, picked here. Typed-in details only for a business that
+  // saved them here before, so what its invoices print doesn't vanish.
+  const typedBefore = !bank?.paymentAccountId && !!(bank?.accountNumber || bank?.upiId || bank?.bankName);
+  const showTyped = !bookAccount && typedBefore;
+  // No bank account yet: where to add one.
+  const noBankCard = bankAccounts.length ? null : (
+    <Card key="noBank" variant="flat" style={{ gap: t.spacing.sm }}>
+      <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+        {tr('settings:company.noBankAccount')}
+      </Text>
+      <Button
+        title={tr('settings:company.goToPaymentAccounts')}
+        icon="bank-plus"
+        variant="secondary"
+        size="sm"
+        onPress={() => router.push('/(app)/settings/accounts' as never)}
+        style={{ alignSelf: 'flex-start' }}
+      />
+    </Card>
   );
   // Linked: what the invoices print, from the account; changed in Payment accounts.
   const linkedCard = bookAccount ? (
@@ -375,7 +442,7 @@ function CompanySettingsForm() {
     <PickerField key="type" label={tr('settings:company.type')} value={tr(`onboarding:businessType.${businessType}` as 'onboarding:businessType.other')} onPress={() => setTypeOpen(true)} icon="storefront-outline" />
   );
   const websiteField = <TextField key="web" label={tr('settings:company.website')} value={website} onChangeText={setWebsite} autoCapitalize="none" icon="web" />;
-  const addressField = <TextField label={tr('settings:company.address')} value={line1} onChangeText={setLine1} icon="map-marker-outline" />;
+  const addressField = <TextField label={tr('settings:company.address')} value={line1} onChangeText={setLine1} icon="map-marker-outline" required error={errors.line1} />;
   const bankHint = (
     <Text variant="caption" tone="muted" style={{ lineHeight: 18, marginTop: desktop ? undefined : -t.spacing.sm }}>
       {tr('settings:company.bankHint')}
@@ -497,7 +564,7 @@ function CompanySettingsForm() {
               ratio={[3, 2]}
               left={
                 <FormSection title={tr('contacts:form.businessDetails')}>
-                  <LogoSection />
+                  <LogoSection change={logoChange} onChange={setLogoChange} />
                   <FieldGrid items={[nameField, legalNameField, emailField, phoneField, typeField, websiteField]} />
                 </FormSection>
               }
@@ -514,13 +581,15 @@ function CompanySettingsForm() {
             <View nativeID="bank-and-signature" onLayout={anchor('bank')}>
               <FormSection title={tr('settings:company.bankAndSignature')}>
                 {bankHint}
-                {bookAccount ? (
-                  <FieldGrid columns={3} items={[bookAccountField]} />
-                ) : (
-                  <FieldGrid columns={3} items={[bookAccountField, accountNameField, upiField, bankNameField, branchField, accountNumberField, ifscField]} />
-                )}
+                {noBankCard}
+                {bankAccounts.length ? (
+                  <FieldGrid
+                    columns={3}
+                    items={showTyped ? [bookAccountField, accountNameField, upiField, bankNameField, branchField, accountNumberField, ifscField] : [bookAccountField]}
+                  />
+                ) : null}
                 {linkedCard}
-                <SignatureSection />
+                <SignatureSection change={signatureChange} onChange={setSignatureChange} />
               </FormSection>
             </View>
             <View onLayout={anchor('tax')}>
@@ -533,7 +602,7 @@ function CompanySettingsForm() {
           </>
         ) : (
           <>
-            <LogoSection />
+            <LogoSection change={logoChange} onChange={setLogoChange} />
             {nameField}
             {legalNameField}
             {emailField}
@@ -552,10 +621,11 @@ function CompanySettingsForm() {
 
             <View onLayout={anchor('bank')}>{caption(tr('settings:company.bankAndSignature'), 'bank-and-signature')}</View>
             {bankHint}
-            {bookAccountField}
+            {noBankCard}
+            {bankAccounts.length ? bookAccountField : null}
             {bookAccount ? (
               linkedCard
-            ) : (
+            ) : !showTyped ? null : (
               <>
                 {accountNameField}
                 <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
@@ -569,7 +639,7 @@ function CompanySettingsForm() {
                 {upiField}
               </>
             )}
-            <SignatureSection />
+            <SignatureSection change={signatureChange} onChange={setSignatureChange} />
 
             <View onLayout={anchor('tax')}>{caption(tr('settings:company.taxAndFy'))}</View>
             {countryField}

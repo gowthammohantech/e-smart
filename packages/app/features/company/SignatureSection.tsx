@@ -10,52 +10,37 @@ import { Icon } from '@esmart/ui/components/Icon';
 import { Sheet } from '@esmart/ui/components/Sheet';
 import { Text } from '@esmart/ui/components/Text';
 import { useToast } from '@esmart/ui/components/Toast';
-import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
-import { isNetworkError } from '../../remote/api';
-import { LogoError } from '../../remote/logo';
-import { removeSignature, uploadSignature } from '../../remote/signature';
 import { useSignatureSrc } from '../../remote/logoSrc';
-import { describeError } from '../../remote/errors';
 import { useActiveCompany, useCurrentUser } from '../../store/selectors';
 import { pickLogo } from './pickLogo';
+import type { ImageChange } from './LogoSection';
 
 /** Black on white whatever the theme: the page it prints on. */
 const PAPER = '#FFFFFF';
 const INK_MUTED = '#667085';
 
 /**
- * The authorised signatory's signature on the business profile: shown on
- * white, as it prints, with add, change and remove. A picked image is shown
- * as it will print, under "For <business>", before it is uploaded; tapping the
- * thumbnail shows it full size. Owners and admins only, as the server allows;
- * online only.
+ * The authorised signatory's signature on the business profile: shown on white, as it prints, with add,
+ * change and remove. A picked image is shown as it will print, under "For <business>", before it is taken;
+ * tapping the thumbnail shows it full size. A change is only a change on this screen until Save changes
+ * uploads (or removes) it with the rest of the profile. Owners and admins only, as the server allows.
  */
-export function SignatureSection() {
+export function SignatureSection({ change, onChange }: { change: ImageChange; onChange: (change: ImageChange) => void }) {
   const t = useTheme();
   const desktop = useIsDesktop();
   const { t: tr } = useTranslation(['settings', 'sales', 'common']);
   const toast = useToast();
   const company = useActiveCompany();
   const user = useCurrentUser();
-  // Which action is running: only its own button spins.
-  const [busy, setBusy] = useState<false | 'upload' | 'remove'>(false);
-  // Picked and waiting to be confirmed.
+  // Picked and waiting to be confirmed in the preview.
   const [pending, setPending] = useState<string | null>(null);
   const [viewing, setViewing] = useState(false);
-  // Removing takes the signature off every document at once: asked first.
-  const [confirmRemove, setConfirmRemove] = useState(false);
   // Shown through the API: the storage link can expire, or a phone may not load it.
   const fetchedSrc = useSignatureSrc(company);
-  // The image just uploaded from this device, kept on screen until it is removed or another is uploaded: a
-  // sync that started before the upload can bring the old link back for a moment, and following it (or the
-  // server's copy while it loads) flickered new, old, new.
-  const [uploaded, setUploaded] = useState<{ uri: string } | null>(null);
-  const signatureSrc = uploaded && company?.signatureUri ? uploaded.uri : fetchedSrc;
   if (!company || !(user?.role === 'owner' || user?.role === 'admin')) return null;
 
-  // What went wrong, said as it is: only the server's own refusal speaks of the image's type.
-  const errorText = (err: unknown) =>
-    isNetworkError(err) ? tr('settings:company.signatureOffline') : err instanceof LogoError ? err.message : describeError(err, tr);
+  const hasSignature = change?.kind === 'upload' || (!!company.signatureUri && change?.kind !== 'remove');
+  const signatureSrc = change?.kind === 'upload' ? change.uri : fetchedSrc;
 
   const choose = async () => {
     const picked = await pickLogo();
@@ -67,46 +52,21 @@ export function SignatureSection() {
     setPending(picked.uri);
   };
 
-  const confirm = async () => {
+  const confirm = () => {
     if (!pending) return;
-    const uri = pending;
-    const shownBefore = uploaded;
+    onChange({ kind: 'upload', uri: pending });
     setPending(null);
-    // Shown from now on, through the upload and after it, whatever the store holds meanwhile.
-    setUploaded({ uri });
-    setBusy('upload');
-    await toast
-      .promise(uploadSignature(company.id, uri), {
-        loading: tr('settings:company.signatureUploading'),
-        success: { text: tr('settings:company.signatureUpdated'), detail: company.name },
-        error: errorText,
-        icon: 'signature',
-      })
-      // Not uploaded: back to what showed before.
-      .catch(() => setUploaded(shownBefore))
-      .finally(() => setBusy(false));
   };
 
-  const remove = async () => {
-    setBusy('remove');
-    setUploaded(null);
-    await toast
-      .promise(removeSignature(company.id), {
-        loading: tr('settings:company.signatureRemoving'),
-        success: { text: tr('settings:company.signatureRemoved'), detail: company.name },
-        error: errorText,
-        icon: 'image-remove',
-      })
-      .catch(() => {})
-      .finally(() => setBusy(false));
-  };
+  // A signature picked here and not saved is simply dropped; a saved one is removed on save.
+  const remove = () => onChange(company.signatureUri ? { kind: 'remove' } : null);
 
   return (
     <Card variant="flat" style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
       {/* On white, as it prints on the page. */}
       <Pressable
         onPress={() => setViewing(true)}
-        disabled={!company.signatureUri}
+        disabled={!hasSignature}
         accessibilityRole="button"
         accessibilityLabel={tr('settings:company.signatureView')}
         style={{
@@ -121,7 +81,7 @@ export function SignatureSection() {
           overflow: 'hidden',
         }}
       >
-        {company.signatureUri ? (
+        {hasSignature ? (
           <Image source={{ uri: signatureSrc }} style={{ width: 112, height: 52 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
         ) : (
           <Icon name="signature" size={22} color="#98A2B3" />
@@ -131,19 +91,21 @@ export function SignatureSection() {
         <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
           {tr('settings:company.signatureHint')}
         </Text>
+        {change ? (
+          <Text variant="caption" tone="warn" style={{ lineHeight: 18 }}>
+            {tr(change.kind === 'upload' ? 'settings:company.imagePickedUnsaved' : 'settings:company.imageRemovedUnsaved')}
+          </Text>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: t.spacing.md, flexWrap: 'wrap' }}>
           <Button
-            title={company.signatureUri ? tr('settings:company.signatureChange') : tr('settings:company.signatureAdd')}
+            title={hasSignature ? tr('settings:company.signatureChange') : tr('settings:company.signatureAdd')}
             variant="secondary"
             size="sm"
             icon="signature"
             onPress={choose}
-            loading={busy === 'upload'}
-            disabled={!!busy}
           />
-          {company.signatureUri ? (
-            <Button title={tr('settings:company.signatureRemove')} variant="ghost" size="sm" onPress={() => setConfirmRemove(true)} loading={busy === 'remove'} disabled={!!busy} />
-          ) : null}
+          {hasSignature ? <Button title={tr('settings:company.signatureRemove')} variant="ghost" size="sm" onPress={remove} /> : null}
+          {change ? <Button title={tr('settings:company.imageUndo')} variant="ghost" size="sm" icon="undo" onPress={() => onChange(null)} /> : null}
         </View>
       </View>
 
@@ -162,24 +124,12 @@ export function SignatureSection() {
         {pending ? <InvoiceFooter uri={pending} company={company.name} /> : null}
       </Sheet>
       <Sheet visible={viewing} onClose={() => setViewing(false)} title={tr('settings:company.signature')}>
-        {company.signatureUri ? (
+        {hasSignature ? (
           <View style={{ backgroundColor: PAPER, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.c.line, padding: t.spacing.lg, marginBottom: t.spacing.lg }}>
             <Image source={{ uri: signatureSrc }} style={{ width: '100%', aspectRatio: 2 }} contentFit="contain" accessibilityLabel={tr('settings:company.signature')} />
           </View>
         ) : null}
       </Sheet>
-      <ConfirmDialog
-        visible={confirmRemove}
-        title={tr('settings:company.signatureRemoveTitle')}
-        message={tr('settings:company.signatureRemoveBody')}
-        confirmLabel={tr('settings:company.signatureRemove')}
-        destructive
-        onCancel={() => setConfirmRemove(false)}
-        onConfirm={() => {
-          setConfirmRemove(false);
-          void remove();
-        }}
-      />
     </Card>
   );
 }

@@ -49,7 +49,7 @@ export default function AdjustAdvances() {
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
   // Only parties that may hold an advance or a credit note, found by the server: not the first page of everyone.
-  const search = usePartySearch(undefined, useDebounced(query), picking, undefined, 'credit');
+  const search = usePartySearch(undefined, useDebounced(query), picking, 'active', 'credit');
   const partyQuery = usePartyRecord(partyId);
   const party = useParties().find((p) => p.id === partyId);
   // The side follows the party's kind: until it's in, a supplier would be read as a customer.
@@ -85,23 +85,32 @@ export default function AdjustAdvances() {
     setCreditKeys((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
     setAmounts({});
   };
-  const fill = (documentId: string) => {
-    if (!chosen) return;
-    const row = open.find((o) => o.documentId === documentId)!;
-    const room = chosenLeft - typedTotal + (amounts[documentId] ? fromMajor(amounts[documentId], baseCurrency).minor : 0);
-    const take = Math.min(room, (row.outstanding as Money).minor);
-    if (take > 0) setAmounts((a) => ({ ...a, [documentId]: toAmountInput(money(take, baseCurrency)) }));
-    // All the ticked advances have is on other invoices: say so, rather than the tap doing nothing.
-    else toast.show(tr('books:adjust.nothingLeft'), 'warning', { icon: 'cash-remove' });
-  };
-  /** A tap ticks an invoice (filled with what is left) or unticks it (its amount freed for the others). */
+  /**
+   * A tap ticks an invoice or unticks it, and what the ticked advances have is spread again over the invoices
+   * ticked now, in the list's order, each up to what it owes: unticking one moves its share onto the others,
+   * ticking one takes what they leave.
+   */
   const toggle = (documentId: string) => {
-    if (!amounts[documentId]) return fill(documentId);
-    setAmounts((a) => {
-      const next = { ...a };
-      delete next[documentId];
-      return next;
-    });
+    if (!chosen) return;
+    const ticking = !amounts[documentId];
+    const ticked = new Set(Object.keys(amounts).filter((id) => fromMajor(amounts[id] || '0', baseCurrency).minor > 0));
+    if (ticking) ticked.add(documentId);
+    else ticked.delete(documentId);
+    let left = chosenLeft;
+    const next: Record<string, string> = {};
+    for (const row of open) {
+      if (!ticked.has(row.documentId)) continue;
+      const take = Math.max(0, Math.min(left, (row.outstanding as Money).minor));
+      if (take <= 0) continue;
+      next[row.documentId] = toAmountInput(money(take, baseCurrency));
+      left -= take;
+    }
+    // All the ticked advances have is on other invoices: say so, rather than the tap doing nothing.
+    if (ticking && !next[documentId]) {
+      toast.show(tr('books:adjust.nothingLeft'), 'warning', { icon: 'cash-remove' });
+      return;
+    }
+    setAmounts(next);
   };
 
   const apply = async (allocations?: AdjustmentAllocation[]) => {

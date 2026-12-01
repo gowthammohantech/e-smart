@@ -480,8 +480,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // The pickers search the server, so a long customer or item list needn't be on the device.
   const [partyQuery, setPartyQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
-  // A new document picks from active parties only; an existing one keeps showing them all.
-  const partySearch = usePartySearch(isPurchase ? 'supplier' : 'customer', useDebounced(partyQuery), partyOpen, existing ? undefined : 'active');
+  // Pickers list active parties only, for a new document or an existing one: an inactive one is never picked again.
+  const partySearch = usePartySearch(isPurchase ? 'supplier' : 'customer', useDebounced(partyQuery), partyOpen, 'active');
   const itemSearch = useItemSearch(useDebounced(itemQuery), itemOpen && !((isReturn || kind === 'creditNote') && draft.sourceDocumentId));
   const partyOptions = partySearch.data ?? [];
   // Looked up in the store, where the search keeps what it found, for stock and opening-date checks.

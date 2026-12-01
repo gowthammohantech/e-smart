@@ -144,13 +144,13 @@ export function ExpenseForm({ expense, initial }: { expense?: Expense; initial?:
   // Pickers search the server; what they find (and the parties already on the expense) lands in the store.
   const [supplierQuery, setSupplierQuery] = useState('');
   const [customerQuery, setCustomerQuery] = useState('');
-  const supplierSearch = usePartySearch('supplier', useDebounced(supplierQuery), supplierOpen);
+  const supplierSearch = usePartySearch('supplier', useDebounced(supplierQuery), supplierOpen, 'active');
   const addSupplier = useAddParty('supplier', (p) => {
     setSupplierId(p.id);
     setReverseCharge(!!p.reverseCharge);
   });
   const addCustomer = useAddParty('customer', (p) => setCustomerId(p.id));
-  const customerSearch = usePartySearch('customer', useDebounced(customerQuery), customerOpen);
+  const customerSearch = usePartySearch('customer', useDebounced(customerQuery), customerOpen, 'active');
   const supplierRecord = usePartyRecord(supplierId ?? undefined);
   const customerRecord = usePartyRecord(customerId);
   // A saved supplier or customer not in the store yet is on its way: a shimmer, not "Optional" or "Any customer".

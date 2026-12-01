@@ -95,7 +95,7 @@ export function RecordPaymentSheet({ line, onClose }: { line: BankLine | null; o
   const [partyOpen, setPartyOpen] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
   const [partyQuery, setPartyQuery] = useState('');
-  const parties = usePartySearch(into ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen);
+  const parties = usePartySearch(into ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen, 'active');
   // What the money settles: the party's open invoices (or bills), oldest first, ticked until the line's amount runs out.
   const open = useOpenDocuments(partyId, into ? ['invoice', 'debitNote', 'openingInvoice'] : ['purchaseBill', 'supplierDebitNote', 'openingBill']);
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
@@ -236,7 +236,7 @@ export function RecordExpenseSheet({ line, onClose }: { line: BankLine | null; o
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false);
   const [supplierQuery, setSupplierQuery] = useState('');
-  const suppliers = usePartySearch('supplier', useDebounced(supplierQuery), supplierOpen);
+  const suppliers = usePartySearch('supplier', useDebounced(supplierQuery), supplierOpen, 'active');
   const addSupplier = useAddParty('supplier', (p) => {
     setSupplierId(p.id);
     setSupplierName(p.name);

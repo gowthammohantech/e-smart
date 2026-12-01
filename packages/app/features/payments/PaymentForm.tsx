@@ -197,7 +197,7 @@ export function PaymentForm({
   const partyPending = !!partyId && !party && partyRecordQuery.isLoading;
   const [partyQuery, setPartyQuery] = useState('');
   // On Receipts the Received for sheet does its own searching.
-  const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts);
+  const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts, 'active');
   // The services an advance receipt can be for: active items of type service, searched by name, SKU or SAC.
   const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service');
   const services = (serviceSearch.data ?? []).filter((i): i is typeof i & { id: string } => i.type === 'service' && !!i.id);
@@ -352,12 +352,13 @@ export function PaymentForm({
    * Spread `total` over documents oldest first, never more than each one owes.
    * A total smaller than the documents is a partial payment, which is fine.
    */
-  const spread = (total: number, onlyIds?: string[]) => {
+  const spread = (total: number, onlyIds?: string[], adj = adjustments) => {
     let remaining = total;
     const next: Record<string, string> = {};
     outstanding.forEach((o) => {
       if (onlyIds && !onlyIds.includes(o.document.id)) return;
-      const take = Math.max(0, Math.min(remaining, o.outstanding.minor));
+      // What it owes less what settles it without cash (its TDS, a discount, a write-off).
+      const take = Math.max(0, Math.min(remaining, o.outstanding.minor - adjustedOf(o.document.id, adj)));
       // A ticked document stays ticked (at 0.00) while the amount is being typed.
       if (take > 0 || onlyIds) {
         next[o.document.id] = toAmountInput(money(take, currency));
@@ -408,22 +409,29 @@ export function PaymentForm({
   const toggleAllocation = (docId: string, owed: Money) => {
     setTouched(true);
     const next = { ...allocations };
+    const ticking = !(docId in next);
     // The invoice's expected TDS settles that much without cash; the rest is what the cash applies.
-    const tds = !(docId in next) && !adjustedOf(docId) ? expectedTdsOf(docId) : 0;
-    if (tds) setAdjustments((a) => ({ ...a, [docId]: { ...a[docId], tdsDeducted: toAmountInput(money(tds, currency)) } }));
+    const tds = ticking && !adjustedOf(docId) ? expectedTdsOf(docId) : 0;
+    const nextAdjustments = tds ? { ...adjustments, [docId]: { ...adjustments[docId], tdsDeducted: toAmountInput(money(tds, currency)) } } : adjustments;
     const full = money(owed.minor - tds, currency);
-    if (docId in next) {
-      delete next[docId];
-    } else if (amountFollows) {
-      next[docId] = toAmountInput(full);
-    } else {
-      // Apply only what is left of the typed amount.
-      const take = Math.min(full.minor, amount.minor - sumOf(allocations));
-      if (take <= 0) {
+    if (!amountFollows) {
+      // A typed amount is spread again over what is ticked now, oldest first, each up to what it owes: unticking one
+      // moves its share onto the others, ticking one takes what the others leave.
+      const ids = ticking ? [...Object.keys(next), docId] : Object.keys(next).filter((id) => id !== docId);
+      const spreadAgain = spread(amount.minor, ids, nextAdjustments);
+      if (ticking && fromMajor(spreadAgain[docId] || '0', currency).minor <= 0) {
         toast.show(tr('sales:payment.nothingLeftToApply'), 'warning', { icon: 'cash-remove' });
         return;
       }
-      next[docId] = toAmountInput(money(take, currency));
+      if (tds) setAdjustments(nextAdjustments);
+      setAllocations(spreadAgain);
+      return;
+    }
+    if (tds) setAdjustments(nextAdjustments);
+    if (docId in next) {
+      delete next[docId];
+    } else {
+      next[docId] = toAmountInput(full);
     }
     setAllocations(next);
     if (amountFollows) setAmountText(sumOf(next) ? toAmountInput(money(sumOf(next), currency)) : '');

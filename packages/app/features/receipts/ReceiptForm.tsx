@@ -101,7 +101,7 @@ export function ReceiptForm({
   const [uploading, setUploading] = useState(false);
   const [picking, setPicking] = useState<'into' | 'source' | 'party' | null>(null);
   const [partyQuery, setPartyQuery] = useState('');
-  const partySearch = usePartySearch(undefined, useDebounced(partyQuery), picking === 'party');
+  const partySearch = usePartySearch(undefined, useDebounced(partyQuery), picking === 'party', 'active');
   usePartyRecord(partyId);
   const party = useParties().find((p) => p.id === partyId);
 
