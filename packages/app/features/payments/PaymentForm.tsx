@@ -197,7 +197,7 @@ export function PaymentForm({
   const partyPending = !!partyId && !party && partyRecordQuery.isLoading;
   const [partyQuery, setPartyQuery] = useState('');
   // On Receipts the Received for sheet does its own searching.
-  const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts);
+  const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts, 'active');
   // The services an advance receipt can be for: active items of type service, searched by name, SKU or SAC.
   const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service');
   const services = (serviceSearch.data ?? []).filter((i): i is typeof i & { id: string } => i.type === 'service' && !!i.id);

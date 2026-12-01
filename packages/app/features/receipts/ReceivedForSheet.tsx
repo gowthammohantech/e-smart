@@ -85,7 +85,7 @@ export function ReceivedForSheet({
   const shown: Tab = !vouchers ? 'customers' : tabs!.some((x) => x.key === tab) ? tab : 'all';
   const wantCustomers = customers && (shown === 'customers' || shown === 'all');
   const wantSuppliers = suppliers && (shown === 'suppliers' || shown === 'all');
-  const customerSearch = usePartySearch('customer', q, visible && wantCustomers);
+  const customerSearch = usePartySearch('customer', q, visible && wantCustomers, 'active');
   // An inactive contact takes no new entries.
   const supplierSearch = usePartySearch('supplier', q, visible && wantSuppliers, 'active');
 

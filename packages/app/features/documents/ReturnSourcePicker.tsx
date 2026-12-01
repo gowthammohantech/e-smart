@@ -69,7 +69,7 @@ function SourceList({ kind }: { kind: AgainstSource }) {
   const [partyId, setPartyId] = useState<string | undefined>(params.partyId || undefined);
   const [partyOpen, setPartyOpen] = useState(false);
   const [partyQuery, setPartyQuery] = useState('');
-  const partySearch = usePartySearch(purchase ? 'supplier' : 'customer', useDebounced(partyQuery), partyOpen);
+  const partySearch = usePartySearch(purchase ? 'supplier' : 'customer', useDebounced(partyQuery), partyOpen, 'active');
   const addParty = useAddParty(purchase ? 'supplier' : 'customer', (p) => setPartyId(p.id));
   const partyRecord = usePartyRecord(partyId);
   const partyName = partyRecord.data?.name;
