@@ -238,9 +238,34 @@ export function eInvoiceQr(doc: BusinessDocument): string {
   }
 }
 
-/** A cancelled document's stamp across the page, so a copy printed or shared later can't pass for a live one. */
+/**
+ * A cancelled document's stamp, in red at the top middle of the first page (the space between the business and
+ * the title), so a copy printed or shared later can't pass for a live one. Styled inline: each layout keeps its
+ * own stylesheet.
+ */
+const CANCELLED_STAMP_STYLE = [
+  'position: absolute',
+  'top: 64px',
+  'left: 50%',
+  'transform: translateX(-50%) rotate(-8deg)',
+  'z-index: 5',
+  'pointer-events: none',
+  'padding: 4px 18px',
+  'border: 3px solid #C62F26',
+  'border-radius: 8px',
+  'color: #C62F26',
+  'font-size: 26px',
+  'font-weight: 800',
+  'letter-spacing: 4px',
+  'line-height: 1.2',
+  'white-space: nowrap',
+  'opacity: 0.9',
+  '-webkit-print-color-adjust: exact',
+  'print-color-adjust: exact',
+].join('; ');
+
 export function cancelledStamp(doc: BusinessDocument): string {
-  return doc.status === 'cancelled' ? '<div class="cancelled-stamp" aria-hidden="true">CANCELLED</div>' : '';
+  return doc.status === 'cancelled' ? `<div class="cancelled-stamp" style="${CANCELLED_STAMP_STYLE}" aria-hidden="true">CANCELLED</div>` : '';
 }
 
 /** A cancelled IRN must be obvious on the page; printing one silently misleads. */

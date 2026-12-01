@@ -73,8 +73,6 @@ export function baseCss(view: DocView): string {
   .einv-grid { display: flex; gap: 22px; margin-top: 6px; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #EEF1F6; font-size: 0.86em; font-weight: 700; }
   .cancelled-strip { margin-bottom: 8px; padding: 6px 10px; border-radius: 4px; background: rgba(255,59,48,0.10); color: #C62F26; font-weight: 700; }
-  /* Fixed, so the print repeats it on every page; over the content, but clicks and text selection go through. */
-  .cancelled-stamp { position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); z-index: 10; pointer-events: none; padding: 6px 28px; border: 5px solid rgba(198, 47, 38, 0.55); border-radius: 12px; color: rgba(198, 47, 38, 0.55); font-size: 64px; font-weight: 800; letter-spacing: 8px; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .keep, tr, .foot-grid, .sign-grid, .closing, .signs, .cards, .hsn { page-break-inside: avoid; break-inside: avoid; }
   /* The sheet's own margin (@page) frames the printout; the padding is for the on-screen preview. */
   @media print { body { padding: 0; } }
