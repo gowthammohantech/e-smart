@@ -29,7 +29,11 @@ import { monthNames } from '@esmart/core/lib/date';
 import { Errors, hasErrors, required, shownError, validEmail, validGstin, validPostalCode, validTan } from '@esmart/core/lib/validators';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
 import { useGoBack } from '../../../navigation/useGoBack';
-import { LogoSection } from '../../../features/company/LogoSection';
+import { LogoSection, type ImageChange } from '../../../features/company/LogoSection';
+import { LogoError, removeLogo, uploadLogo } from '../../../remote/logo';
+import { removeSignature, uploadSignature } from '../../../remote/signature';
+import { isNetworkError } from '../../../remote/api';
+import { describeError } from '../../../remote/errors';
 import { SignatureSection } from '../../../features/company/SignatureSection';
 import { ArchiveSection } from '../../../features/company/ArchiveSection';
 import { SkeletonGroup, SkeletonText } from '@esmart/ui/components/Skeleton';
@@ -176,11 +180,43 @@ function CompanySettingsForm() {
   const invalid = hasErrors(live);
 
   // Saved only once something on the profile has changed.
-  const changed = useDirty([
+  // A logo or signature picked or removed here: sent only by Save changes, with the rest of the profile.
+  const [logoChange, setLogoChange] = useState<ImageChange>(null);
+  const [signatureChange, setSignatureChange] = useState<ImageChange>(null);
+  const profileChanged = useDirty([
     name, legalName, businessType, email, phone.value, website, line1, city, stateCode, postalCode, taxRegistered, taxId,
     returnFrequency, fyMonth, allowNegativeStock, tan, bankName, accountName, accountNumber, ifsc, bankBranch, upiId, bookAccountId,
     lutNumber, lutValidTill,
   ]);
+  const changed = profileChanged || !!logoChange || !!signatureChange;
+
+  /** Uploads or removes the logo and signature picked here; false, with the reason said, when one doesn't go through. */
+  const saveImages = async (): Promise<boolean> => {
+    if (!company) return false;
+    const errorText = (offline: string) => (err: unknown) => (isNetworkError(err) ? tr(offline) : err instanceof LogoError ? err.message : describeError(err, tr));
+    const send = (work: Promise<void>, texts: { loading: string; success: string; offline: string; icon: 'image-check-outline' | 'signature' | 'image-remove' }) =>
+      toast
+        .promise(work, { loading: tr(texts.loading), success: { text: tr(texts.success), detail: company.name }, error: errorText(texts.offline), icon: texts.icon })
+        .then(
+          () => true,
+          () => false,
+        );
+    if (logoChange) {
+      const ok = await (logoChange.kind === 'upload'
+        ? send(uploadLogo(company.id, logoChange.uri), { loading: 'settings:company.logoUploading', success: 'settings:company.logoUpdated', offline: 'settings:company.logoOffline', icon: 'image-check-outline' })
+        : send(removeLogo(company.id), { loading: 'settings:company.logoRemoving', success: 'settings:company.logoRemoved', offline: 'settings:company.logoOffline', icon: 'image-remove' }));
+      if (!ok) return false;
+      setLogoChange(null);
+    }
+    if (signatureChange) {
+      const ok = await (signatureChange.kind === 'upload'
+        ? send(uploadSignature(company.id, signatureChange.uri), { loading: 'settings:company.signatureUploading', success: 'settings:company.signatureUpdated', offline: 'settings:company.signatureOffline', icon: 'signature' })
+        : send(removeSignature(company.id), { loading: 'settings:company.signatureRemoving', success: 'settings:company.signatureRemoved', offline: 'settings:company.signatureOffline', icon: 'image-remove' }));
+      if (!ok) return false;
+      setSignatureChange(null);
+    }
+    return true;
+  };
 
   const save = async () => {
     if (!changed) return;
@@ -203,7 +239,8 @@ function CompanySettingsForm() {
     }
     if (!company) return;
 
-    const res = await serverSave(() =>
+    // The profile first (it is checked against the version read), then the logo and signature, which move the version on.
+    const res = !profileChanged ? true : await serverSave(() =>
       saveCompany({
         ...company,
         name: name.trim(),
@@ -254,6 +291,8 @@ function CompanySettingsForm() {
       { icon: 'store-check-outline' },
     );
     if (!res) return;
+    // A logo or signature that didn't go through keeps the page open, still marked unsaved, to try again.
+    if (!(await saveImages())) return;
     goBack('/(app)/(tabs)/more');
   };
   useSaveShortcut(() => void save(), !saving && changed);
@@ -525,7 +564,7 @@ function CompanySettingsForm() {
               ratio={[3, 2]}
               left={
                 <FormSection title={tr('contacts:form.businessDetails')}>
-                  <LogoSection />
+                  <LogoSection change={logoChange} onChange={setLogoChange} />
                   <FieldGrid items={[nameField, legalNameField, emailField, phoneField, typeField, websiteField]} />
                 </FormSection>
               }
@@ -550,7 +589,7 @@ function CompanySettingsForm() {
                   />
                 ) : null}
                 {linkedCard}
-                <SignatureSection />
+                <SignatureSection change={signatureChange} onChange={setSignatureChange} />
               </FormSection>
             </View>
             <View onLayout={anchor('tax')}>
@@ -563,7 +602,7 @@ function CompanySettingsForm() {
           </>
         ) : (
           <>
-            <LogoSection />
+            <LogoSection change={logoChange} onChange={setLogoChange} />
             {nameField}
             {legalNameField}
             {emailField}
@@ -600,7 +639,7 @@ function CompanySettingsForm() {
                 {upiField}
               </>
             )}
-            <SignatureSection />
+            <SignatureSection change={signatureChange} onChange={setSignatureChange} />
 
             <View onLayout={anchor('tax')}>{caption(tr('settings:company.taxAndFy'))}</View>
             {countryField}
