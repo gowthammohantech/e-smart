@@ -265,6 +265,21 @@ function daysBetweenDates(fromIso: string, toIso: string): number {
  * first problem: a user fixing one field at a time against a real portal is the
  * slowest possible way to get an invoice reported.
  */
+/**
+ * An invoice issued before the business registered for GST: its lines carry a rate, but it charged no tax. Not an
+ * export or SEZ supply without tax, nor reverse charge, nor a composition dealer's bill of supply, which charge none
+ * on purpose. It isn't a GST invoice: it prints no GSTIN, can't be e-invoiced, and is only cancelled (a new invoice
+ * then charges GST).
+ */
+export function issuedBeforeGst(
+  doc: Pick<BusinessDocument, 'kind' | 'lines' | 'totals' | 'crossBorderTax' | 'reverseCharge'>,
+  company?: { taxRegistration?: { compositionScheme?: boolean } } | null,
+): boolean {
+  if (doc.kind !== 'invoice' || company?.taxRegistration?.compositionScheme) return false;
+  const rated = doc.lines.some((l) => !l.gst?.reimbursement && (l.gst?.supplyType ?? 'taxable') === 'taxable' && l.taxRate > 0);
+  return rated && doc.totals.totalTax.minor === 0 && doc.crossBorderTax !== 'withoutTax' && !doc.reverseCharge;
+}
+
 export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
   const { document: doc, company, buyer, settings, items, now } = ctx;
   const out: ComplianceIssue[] = [];
@@ -323,8 +338,7 @@ export function validateEInvoice(ctx: EInvoiceContext): ComplianceIssue[] {
   // Issued before the business registered for GST: its lines carry a rate, but it charged no tax. The portal
   // would refuse every line (tax not matching rate × value), and it isn't a GST invoice to report: a new one is.
   // Not an export or SEZ supply without tax, nor reverse charge, which charge none on purpose.
-  const rated = doc.lines.some((l) => !l.gst?.reimbursement && (l.gst?.supplyType ?? 'taxable') === 'taxable' && l.taxRate > 0);
-  if (rated && doc.totals.totalTax.minor === 0 && doc.crossBorderTax !== 'withoutTax' && !doc.reverseCharge) {
+  if (issuedBeforeGst({ ...doc, kind: 'invoice' })) {
     out.push(
       issue(
         'GST_NOT_CHARGED',
