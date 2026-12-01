@@ -9,7 +9,7 @@ import { amountInWords } from '../../lib/amountInWords';
 import { unitShortName } from '../../data/masters';
 import { tint } from '../invoiceTemplate';
 import type { DocView } from '../docView';
-import { bankBlock, cancelledStrip, eInvoiceBlock, esc, logoTag, reimbursementTable, cessTable, signatureTag, SUPPLY_NOTE } from '../blocks';
+import { bankBlock, cancelledStamp, cancelledStrip, eInvoiceBlock, esc, logoTag, reimbursementTable, cessTable, signatureTag, SUPPLY_NOTE } from '../blocks';
 import { accentText, baseCss, stepRows, titleOf, buyerBlock, consigneeBlock, footLine, headerFacts, hsnTable, leftFoot, onAccent, pageHtml, sellerBlock, titleNotes } from './common';
 
 export function modernLayout(view: DocView, copyLabel: string): string {
@@ -53,6 +53,7 @@ export function modernLayout(view: DocView, copyLabel: string): string {
 
   const page = `
   ${copyLabel ? `<div class="copy-label">${esc(copyLabel)}</div>` : ''}
+  ${cancelledStamp(doc)}
   ${cancelledStrip(doc)}
   <div class="title">${titleOf(view)}</div>
   ${titleNotes(view)}

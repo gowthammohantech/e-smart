@@ -6,7 +6,7 @@ import { unitShortName } from '../../data/masters';
 import { shownCessRate } from '../../domain/lineCalc';
 import { tint } from '../invoiceTemplate';
 import type { DocView } from '../docView';
-import { addressBlock, bankBlock, cancelledStrip, eInvoiceBlock, esc, logoTag, NOTE_REASON, printedCustomFields, reimbursementTable, cessTable, signatureTag, crossBorderNote, SUPPLY_NOTE } from '../blocks';
+import { addressBlock, bankBlock, cancelledStamp, cancelledStrip, eInvoiceBlock, esc, logoTag, NOTE_REASON, printedCustomFields, reimbursementTable, cessTable, signatureTag, crossBorderNote, SUPPLY_NOTE } from '../blocks';
 import { titleOf } from './common';
 
 /**
@@ -124,6 +124,7 @@ export function standardLayout(view: DocView): string {
 </style>
 </head>
 <body class="${language}">
+  ${cancelledStamp(doc)}
   ${cancelledStrip(doc)}
   <div class="head">
     <div>

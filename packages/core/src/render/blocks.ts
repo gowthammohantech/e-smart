@@ -238,6 +238,11 @@ export function eInvoiceQr(doc: BusinessDocument): string {
   }
 }
 
+/** A cancelled document's stamp across the page, so a copy printed or shared later can't pass for a live one. */
+export function cancelledStamp(doc: BusinessDocument): string {
+  return doc.status === 'cancelled' ? '<div class="cancelled-stamp" aria-hidden="true">CANCELLED</div>' : '';
+}
+
 /** A cancelled IRN must be obvious on the page; printing one silently misleads. */
 export function cancelledStrip(doc: BusinessDocument): string {
   const c = doc.compliance;
