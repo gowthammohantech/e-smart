@@ -77,9 +77,13 @@ exports[`the standard page is unchanged TCS and reverse charge and document disc
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -293,9 +297,13 @@ exports[`the standard page is unchanged bare invoice 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -496,9 +504,13 @@ exports[`the standard page is unchanged cancelled IRN 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   <div class="cancelled-strip">IRN CANCELLED — Data entry mistake on 06 Nov 2026</div>
   <div class="head">
     <div>
@@ -724,9 +736,13 @@ exports[`the standard page is unchanged charges taxed with the lines (from 1 Dec
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -940,9 +956,13 @@ exports[`the standard page is unchanged composition dealer 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -1156,9 +1176,13 @@ exports[`the standard page is unchanged credit note against an invoice 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -1359,9 +1383,13 @@ exports[`the standard page is unchanged draft 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -1575,9 +1603,13 @@ exports[`the standard page is unchanged e-invoice with e-way bill 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -1806,9 +1838,13 @@ exports[`the standard page is unchanged foreign currency 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -2022,9 +2058,13 @@ exports[`the standard page is unchanged full invoice 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -2238,9 +2278,13 @@ exports[`the standard page is unchanged inter-state 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -2454,9 +2498,13 @@ exports[`the standard page is unchanged nil and exempt lines 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -2658,9 +2706,13 @@ exports[`the standard page is unchanged proforma 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -2874,9 +2926,13 @@ exports[`the standard page is unchanged purchase bill (no bank block) 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -3077,9 +3133,13 @@ exports[`the standard page is unchanged reimbursement line 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -3306,9 +3366,13 @@ exports[`the standard page is unchanged reverse charge 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
@@ -3522,9 +3586,13 @@ exports[`the standard page is unchanged tamil 1`] = `
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="ta">
+  
   
   <div class="head">
     <div>
@@ -3753,9 +3821,13 @@ exports[`the standard page is unchanged template: compact, no columns, footer, n
   body.ta .brand, body.ta .doc-title, body.ta .cap, body.ta thead th, body.ta .cancelled-strip { letter-spacing: 0; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 1.5; word-break: break-all; letter-spacing: 0.2px; }
   .cancelled-strip { margin-bottom: 14px; padding: 8px 12px; border-radius: 5px; background: rgba(255,59,48,0.10); color: #C62F26; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+  
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }
 </style>
 </head>
 <body class="en">
+  
   
   <div class="head">
     <div>
