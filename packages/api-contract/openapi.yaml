@@ -6416,6 +6416,7 @@ paths:
                 properties:
                   distanceKm: { type: integer }
                   source: { type: string, enum: [ewb-portal, maps] }
+        '502': { $ref: '#/components/responses/UpstreamError' }
         '503': { $ref: '#/components/responses/FeatureUnavailable' }
   /reference/currencies:
     get:

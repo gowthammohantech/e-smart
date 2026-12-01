@@ -10,6 +10,7 @@ import { createGspRouter, GspConfigError, type GspGateway } from './gsp';
 import { toGstinRecord } from './gsp/taxpayer';
 import type { GspTarget } from './gsp/provider-name';
 import { GspAuthError, GspRequestError } from './gsp/transport';
+import { AdaequareDistance } from './gsp/distance';
 
 /** What the GST public search returns for a GSTIN. */
 export type GstinRecord = {
@@ -360,13 +361,47 @@ class GspGstinProvider implements GstinProvider {
   }
 }
 
-export function createGstinProvider(config: Config, db: Db): GstinProvider {
-  switch (config.GSTIN_PROVIDER) {
-    case 'gsp':
-      return new GspGstinProvider(createGspRouter(config));
-    case 'disabled':
-      return new DisabledGstinProvider();
-    case 'simulator':
-      return new SimulatedGstinProvider(db);
+/**
+ * Road distances from Adaequare (the e-way bill portal's figure between two PIN codes), whichever provider answers
+ * GSTINs and PIN codes. Capped at the e-way bill maximum. A gateway that can't answer is a 502, so the apps leave
+ * the distance for the person to type.
+ */
+class PortalDistanceProvider implements GstinProvider {
+  readonly name: string;
+  constructor(
+    private readonly inner: GstinProvider,
+    private readonly portal: AdaequareDistance,
+  ) {
+    this.name = inner.name;
   }
+  lookup(gstin: string, target?: GspTarget) {
+    return this.inner.lookup(gstin, target);
+  }
+  pincode(pincode: string) {
+    return this.inner.pincode(pincode);
+  }
+  async distance(fromPincode: string, toPincode: string): Promise<RoadDistance> {
+    try {
+      const km = await this.portal.distanceKm(fromPincode, toPincode);
+      return { distanceKm: Math.min(km, EWAY_MAX_DISTANCE_KM), source: 'ewb-portal' };
+    } catch (err) {
+      if (err instanceof GspAuthError || err instanceof GspConfigError) throw featureUnavailable('The distance between these PIN codes isn’t available right now. Enter it yourself.');
+      throw upstream('DISTANCE_LOOKUP_FAILED', 'The distance between these PIN codes couldn’t be worked out right now. Enter it yourself.');
+    }
+  }
+}
+
+export function createGstinProvider(config: Config, db: Db): GstinProvider {
+  const provider = (() => {
+    switch (config.GSTIN_PROVIDER) {
+      case 'gsp':
+        return new GspGstinProvider(createGspRouter(config));
+      case 'disabled':
+        return new DisabledGstinProvider();
+      case 'simulator':
+        return new SimulatedGstinProvider(db);
+    }
+  })();
+  const portal = AdaequareDistance.from(config);
+  return portal ? new PortalDistanceProvider(provider, portal) : provider;
 }

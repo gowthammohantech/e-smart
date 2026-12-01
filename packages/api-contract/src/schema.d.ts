@@ -16748,6 +16748,7 @@ export interface operations {
                     };
                 };
             };
+            502: components["responses"]["UpstreamError"];
             503: components["responses"]["FeatureUnavailable"];
         };
     };
