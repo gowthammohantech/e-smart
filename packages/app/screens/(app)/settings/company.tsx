@@ -28,7 +28,6 @@ import { CURRENCIES } from '@esmart/core/lib/currencies';
 import { monthNames } from '@esmart/core/lib/date';
 import { Errors, hasErrors, required, shownError, validEmail, validGstin, validPostalCode, validTan } from '@esmart/core/lib/validators';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
-import { useGoBack } from '../../../navigation/useGoBack';
 import { LogoSection, type ImageChange } from '../../../features/company/LogoSection';
 import { LogoError, removeLogo, uploadLogo } from '../../../remote/logo';
 import { removeSignature, uploadSignature } from '../../../remote/signature';
@@ -56,7 +55,6 @@ function CompanySettingsForm() {
   const desktop = useIsDesktop();
   const { t: tr } = useTranslation(['nav', 'settings', 'onboarding', 'errors', 'contacts']);
   const months = monthNames();
-  const goBack = useGoBack();
   const { run: serverSave, saving, blocked } = useServerSave();
   const toast = useToast();
 
@@ -183,11 +181,13 @@ function CompanySettingsForm() {
   // A logo or signature picked or removed here: sent only by Save changes, with the rest of the profile.
   const [logoChange, setLogoChange] = useState<ImageChange>(null);
   const [signatureChange, setSignatureChange] = useState<ImageChange>(null);
+  // Counted up on each save: the form counts its changes from what was saved, as it stays open.
+  const [savedTimes, setSavedTimes] = useState(0);
   const profileChanged = useDirty([
     name, legalName, businessType, email, phone.value, website, line1, city, stateCode, postalCode, taxRegistered, taxId,
     returnFrequency, fyMonth, allowNegativeStock, tan, bankName, accountName, accountNumber, ifsc, bankBranch, upiId, bookAccountId,
     lutNumber, lutValidTill,
-  ]);
+  ], null, savedTimes);
   const changed = profileChanged || !!logoChange || !!signatureChange;
 
   /** Uploads or removes the logo and signature picked here; false, with the reason said, when one doesn't go through. */
@@ -291,9 +291,9 @@ function CompanySettingsForm() {
       { icon: 'store-check-outline' },
     );
     if (!res) return;
-    // A logo or signature that didn't go through keeps the page open, still marked unsaved, to try again.
-    if (!(await saveImages())) return;
-    goBack('/(app)/(tabs)/more');
+    if (profileChanged) setSavedTimes((n) => n + 1);
+    // Stays on the profile once saved. A logo or signature that didn't go through stays marked unsaved, to try again.
+    await saveImages();
   };
   useSaveShortcut(() => void save(), !saving && changed);
 
