@@ -667,8 +667,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
     const same = (l: DocumentLine) => (line.itemId ? l.itemId === line.itemId : l.name === line.name);
-    const sold = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
+    const invoiced = sourceDoc.lines.filter(same).reduce((a, l) => a + l.quantity, 0);
     if (!sourceDoc.lines.some(same)) return undefined;
+    // A sales return also takes back what the invoice's debit notes supplied past it, as the server counts it.
+    const supplied =
+      kind === 'salesReturn'
+        ? documents
+            .filter((d) => d.kind === 'debitNote' && d.sourceDocumentId === sourceDoc.id && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
+            .reduce((a, d) => a + Math.max(0, d.lines.filter(same).reduce((q, l) => q + l.quantity, 0) - invoiced), 0)
+        : 0;
+    const sold = invoiced + supplied;
     // What is left to return: what was sold, less what earlier returns against it took back (as the server
     // counts them at finalising: not drafts, requests, or cancelled and rejected ones).
     const returned = documents

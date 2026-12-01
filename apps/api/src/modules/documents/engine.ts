@@ -732,14 +732,35 @@ export async function prepareDocument(
   // A note line that isn't one of the source's items still adjusts tax only at a rate the source charged.
   // A return takes back no more of an item than its invoice or bill carried, on every save (finalising also
   // counts the returns before it).
+  // A sales return also takes back what the invoice's debit notes supplied on top: each one's quantity of an item
+  // past the invoice's (all of it, for an item the invoice didn't carry).
   if ((f.kind === 'salesReturn' || f.kind === 'purchaseReturn') && f.sourceDocumentId && sourceQty.size) {
     const key = (l: DocumentLine) => l.itemId ?? l.name;
+    const returnable = new Map(sourceQty);
+    if (f.kind === 'salesReturn') {
+      const D = schema.documents;
+      const L = schema.documentLines;
+      const debitLines = await db
+        .select({ documentId: L.documentId, itemId: L.itemId, name: L.name, quantity: L.quantity })
+        .from(L)
+        .innerJoin(D, eq(D.id, L.documentId))
+        .where(and(eq(D.sourceDocumentId, f.sourceDocumentId), eq(D.kind, 'debitNote'), notInArray(D.status, ['draft', 'requested', 'cancelled', 'rejected'])));
+      const perNote = new Map<string, Map<string, number>>();
+      for (const l of debitLines) {
+        const note = perNote.get(l.documentId) ?? new Map<string, number>();
+        note.set(l.itemId ?? l.name, (note.get(l.itemId ?? l.name) ?? 0) + Number(l.quantity));
+        perNote.set(l.documentId, note);
+      }
+      for (const note of perNote.values()) {
+        for (const [k, qty] of note) returnable.set(k, (returnable.get(k) ?? 0) + Math.max(0, qty - (sourceQty.get(k) ?? 0)));
+      }
+    }
     const onReturn = new Map<string, number>();
     for (const l of coreLines) onReturn.set(key(l), (onReturn.get(key(l)) ?? 0) + l.quantity);
     coreLines.forEach((l, i) => {
-      const carried = sourceQty.get(key(l));
+      const carried = returnable.get(key(l));
       if (carried !== undefined && onReturn.get(key(l))! > carried + 1e-9) {
-        blocking(`lines[${i}].quantity`, `${l.name}: the ${f.kind === 'salesReturn' ? 'invoice' : 'bill'} carried ${carried}; a return can't take back more than that`);
+        blocking(`lines[${i}].quantity`, `${l.name}: the ${f.kind === 'salesReturn' ? 'invoice and its debit notes' : 'bill'} carried ${carried}; a return can't take back more than that`);
       }
     });
   }

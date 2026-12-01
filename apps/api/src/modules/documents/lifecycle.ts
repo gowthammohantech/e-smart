@@ -553,6 +553,25 @@ async function checkReturnWithinSource(tx: DbOrTx, row: DocRow) {
     return out;
   };
   const sold = total(await tx.select().from(L).where(eq(L.documentId, source.id)));
+  // A sales return also takes back what the invoice's debit notes supplied past it: each note's quantity of an
+  // item over the invoice's (all of it, for an item the invoice didn't carry).
+  if (row.kind === 'salesReturn') {
+    const invoiced = new Map(sold);
+    const debitLines = await tx
+      .select({ documentId: L.documentId, itemId: L.itemId, name: L.name, quantity: L.quantity })
+      .from(L)
+      .innerJoin(D, eq(D.id, L.documentId))
+      .where(and(eq(D.sourceDocumentId, source.id), eq(D.kind, 'debitNote'), LIVE_RETURN));
+    const perNote = new Map<string, Map<string, number>>();
+    for (const l of debitLines) {
+      const note = perNote.get(l.documentId) ?? new Map<string, number>();
+      note.set(keyOf(l), (note.get(keyOf(l)) ?? 0) + Number(l.quantity));
+      perNote.set(l.documentId, note);
+    }
+    for (const note of perNote.values()) {
+      for (const [k, qty] of note) sold.set(k, (sold.get(k) ?? 0) + Math.max(0, qty - (invoiced.get(k) ?? 0)));
+    }
+  }
   const earlier = total(
     await tx
       .select({ itemId: L.itemId, name: L.name, quantity: L.quantity })
