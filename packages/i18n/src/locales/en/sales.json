@@ -308,6 +308,7 @@
     "convertToProforma": "Make a proforma invoice",
     "adjustAdvance": "Adjust advance ({{amount}})",
     "editBlock": {
+      "issuedBeforeGst": "Issued before your business registered for GST: it can only be cancelled. Raise a new invoice, which charges GST.",
       "periodLocked": "Can't edit: the books are closed for this date",
       "hasPayments": "Can't edit: a payment is allocated to it",
       "hasCredit": "Can't edit: a credit note is adjusted against it",

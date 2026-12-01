@@ -8412,7 +8412,7 @@ components:
             editBlock:
               type: string
               readOnly: true
-              enum: [notInvoice, notFinal, periodLocked, hasPayments, hasCredit, hasNotes, eInvoiced, ewayBill, returnFiled, laterStock]
+              enum: [notInvoice, notFinal, issuedBeforeGst, periodLocked, hasPayments, hasCredit, hasNotes, eInvoiced, ewayBill, returnFiled, laterStock]
               description: Why an issued invoice can't be edited in full (editable false)
     CreditApplication:
       type: object

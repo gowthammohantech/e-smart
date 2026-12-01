@@ -758,11 +758,28 @@ export async function syncPaymentState(tx: DbOrTx, actor: AuthUser, companyId: s
 // ------------------------------------------------------------ editing the latest invoice
 
 /** Why a finalised invoice can't be edited in full (RULES 6.23); the app shows it as a hint. */
-export type EditBlock = 'notInvoice' | 'notFinal' | 'periodLocked' | 'hasPayments' | 'hasCredit' | 'hasNotes' | 'eInvoiced' | 'ewayBill' | 'returnFiled' | 'laterStock';
+export type EditBlock = 'notInvoice' | 'notFinal' | 'issuedBeforeGst' | 'periodLocked' | 'hasPayments' | 'hasCredit' | 'hasNotes' | 'eInvoiced' | 'ewayBill' | 'returnFiled' | 'laterStock';
+
+/**
+ * An invoice issued before the business registered for GST (core issuedBeforeGst): a line carries a rate but no tax
+ * was charged, and it isn't an export or SEZ supply without tax, nor reverse charge, nor a composition bill of supply.
+ */
+export async function chargedBeforeGst(tx: DbOrTx, row: DocRow): Promise<boolean> {
+  if (row.kind !== 'invoice' || row.totalTaxMinor !== 0 || row.crossBorderTax === 'withoutTax' || row.reverseCharge) return false;
+  const [company] = await tx.select({ composition: schema.companies.compositionScheme }).from(schema.companies).where(eq(schema.companies.id, row.companyId));
+  if (company?.composition) return false;
+  const L = schema.documentLines;
+  const lines = await tx.select({ taxRate: L.taxRate, gst: L.gst }).from(L).where(eq(L.documentId, row.id));
+  return lines.some((l) => {
+    const gst = l.gst as { reimbursement?: boolean; supplyType?: string } | null;
+    return !gst?.reimbursement && (gst?.supplyType ?? 'taxable') === 'taxable' && Number(l.taxRate) > 0;
+  });
+}
 
 export const EDIT_BLOCK_MESSAGES: Record<EditBlock, string> = {
   notInvoice: 'Only an invoice can be edited after it is issued',
   notFinal: 'Only an issued invoice can be edited this way',
+  issuedBeforeGst: 'It was issued before the business registered for GST: cancel it and raise a new invoice',
   periodLocked: 'The books are closed for its date',
   hasPayments: 'A payment is allocated to it',
   hasCredit: 'A credit note is adjusted against it',
@@ -880,6 +897,7 @@ async function checkExportPortCode(tx: DbOrTx, row: DocRow): Promise<void> {
 export async function canEditLatest(tx: DbOrTx, company: Pick<CompanyRow, 'id' | 'lockedThroughDate' | 'stockCosting'>, row: DocRow): Promise<EditBlock | null> {
   if (row.kind !== 'invoice') return 'notInvoice';
   if (!isFinalized(row.status) || row.status === 'cancelled' || !row.finalizedAt) return 'notFinal';
+  if (await chargedBeforeGst(tx, row)) return 'issuedBeforeGst';
   if (company.lockedThroughDate && row.date <= company.lockedThroughDate) return 'periodLocked';
   const A = schema.paymentAllocations;
   const [paid] = await tx.select({ id: A.paymentId }).from(A).where(eq(A.documentId, row.id)).limit(1);

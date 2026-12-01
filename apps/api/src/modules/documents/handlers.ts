@@ -41,6 +41,7 @@ import {
   CONVERSIONS,
   DERIVED,
   EDIT_BLOCK_MESSAGES,
+  chargedBeforeGst,
   FINAL_STATUS,
   canEditLatest,
   checkCreditHold,
@@ -975,6 +976,10 @@ export const documentsHandlers = defineHandlers({
     const status = effectiveStatus(src, today(ctx.now));
     if (!CONVERSIONS[src.kind].includes(target)) throw conflict('INVALID_CONVERSION', `A ${src.kind} cannot be converted to a ${target}`);
     if (src.kind === 'salesReturn') return creditNoteFromReturn(ctx, src, status);
+    // An invoice issued before the business registered for GST is only cancelled: nothing is made from it.
+    if (await chargedBeforeGst(ctx.db, src)) {
+      throw conflict('ISSUED_BEFORE_GST', `${src.number.trim()} was issued before the business registered for GST: cancel it and raise a new invoice`);
+    }
     // Nothing from a draft or a cancelled document, and an order or quote is carried forward once.
     const made = await madeFromAny(ctx.db, ctx.company.id, [src.id]);
     const block = conversionBlock({ id: src.id, status }, target, made);
