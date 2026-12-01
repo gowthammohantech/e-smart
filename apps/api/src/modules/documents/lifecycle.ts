@@ -801,11 +801,8 @@ export async function chargedBeforeGst(tx: DbOrTx, row: DocRow): Promise<boolean
   const [company] = await tx.select({ composition: schema.companies.compositionScheme }).from(schema.companies).where(eq(schema.companies.id, row.companyId));
   if (company?.composition) return false;
   const L = schema.documentLines;
-  const lines = await tx.select({ taxRate: L.taxRate, gst: L.gst }).from(L).where(eq(L.documentId, row.id));
-  return lines.some((l) => {
-    const gst = l.gst as { reimbursement?: boolean; supplyType?: string } | null;
-    return !gst?.reimbursement && (gst?.supplyType ?? 'taxable') === 'taxable' && Number(l.taxRate) > 0;
-  });
+  const lines = await tx.select({ taxRate: L.taxRate, supplyType: L.supplyType, reimbursement: L.reimbursement }).from(L).where(eq(L.documentId, row.id));
+  return lines.some((l) => !l.reimbursement && l.supplyType === 'taxable' && Number(l.taxRate) > 0);
 }
 
 export const EDIT_BLOCK_MESSAGES: Record<EditBlock, string> = {
