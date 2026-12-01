@@ -32,6 +32,14 @@ export function accentText(hex: string): string {
 }
 
 /** Type, print and statutory-block styles every ready-made layout starts from. */
+/**
+ * For the invoice layouts (not the e-invoice's): no page margin, so the browser has nowhere to print its own date,
+ * title and page address on the sheet; the body's padding is the white border instead.
+ */
+export const NO_BROWSER_HEADERS_CSS = `
+  @page { size: A4; margin: 0; }
+  @media print { body { padding: 10mm !important; } }`;
+
 export function baseCss(view: DocView): string {
   const { tpl } = view;
   return `

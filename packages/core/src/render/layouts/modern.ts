@@ -10,7 +10,7 @@ import { unitShortName } from '../../data/masters';
 import { tint } from '../invoiceTemplate';
 import type { DocView } from '../docView';
 import { bankBlock, cancelledStamp, cancelledStrip, eInvoiceBlock, esc, logoTag, reimbursementTable, cessTable, signatureTag, SUPPLY_NOTE } from '../blocks';
-import { accentText, baseCss, stepRows, titleOf, buyerBlock, consigneeBlock, footLine, headerFacts, hsnTable, leftFoot, onAccent, pageHtml, sellerBlock, titleNotes } from './common';
+import { accentText, baseCss, NO_BROWSER_HEADERS_CSS, stepRows, titleOf, buyerBlock, consigneeBlock, footLine, headerFacts, hsnTable, leftFoot, onAccent, pageHtml, sellerBlock, titleNotes } from './common';
 
 export function modernLayout(view: DocView, copyLabel: string): string {
   const { doc, company, bi, tpl, language } = view;
@@ -94,7 +94,7 @@ export function modernLayout(view: DocView, copyLabel: string): string {
   </div>
   <div class="foot">${footLine(view)}</div>`;
 
-  const css = `${baseCss(view)}
+  const css = `${baseCss(view)}${NO_BROWSER_HEADERS_CSS}
   .copy-label { border-bottom: 2px solid ${accent}; padding-bottom: 2px; font-style: italic; }
   .title { text-align: center; font-size: 1.6em; font-weight: 700; color: ${heading}; margin: 2px 0 6px; letter-spacing: 0.3px; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-bottom: 10px; }
