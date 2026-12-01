@@ -24,7 +24,8 @@ const GRAINS: { value: DashboardPeriod['grain']; key: 'day' | 'weekGrain' | 'mon
  * bucketed, and whether to compare with the period before. One setting for every tab, kept between
  * visits.
  */
-export function PeriodBar({ showGrain = true, showCompare = true }: { showGrain?: boolean; showCompare?: boolean }) {
+// Compare with the period before is off everywhere (useDashboardScope): its chip shows only where asked for.
+export function PeriodBar({ showGrain = true, showCompare = false }: { showGrain?: boolean; showCompare?: boolean }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['reports']);
   const period = useUiStore((s) => s.dashboardPeriod);
