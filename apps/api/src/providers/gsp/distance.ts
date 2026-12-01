@@ -24,10 +24,13 @@ export class AdaequareDistance {
     private readonly clock: () => number,
   ) {}
 
-  /** The sandbox application's pair (else the gateway's default pair); none set leaves distances as they were. */
+  /**
+   * The sandbox application's pair only (TAXATION_ADAEQUARE_SANDBOX_APP_ID / _SECRET): the production app is
+   * refused this route (403 Access Denied). None set leaves distances as they were.
+   */
   static from(config: Config, transport?: GspTransport, clock: () => number = Date.now): AdaequareDistance | null {
-    const clientId = config.TAXATION_ADAEQUARE_SANDBOX_APP_ID || config.TAXATION_ADAEQUARE_APP_ID;
-    const clientSecret = config.TAXATION_ADAEQUARE_SANDBOX_APP_ID ? config.TAXATION_ADAEQUARE_SANDBOX_APP_SECRET : config.TAXATION_ADAEQUARE_APP_SECRET;
+    const clientId = config.TAXATION_ADAEQUARE_SANDBOX_APP_ID;
+    const clientSecret = config.TAXATION_ADAEQUARE_SANDBOX_APP_SECRET;
     if (!clientId || !clientSecret) return null;
     return new AdaequareDistance({ clientId, clientSecret }, transport ?? new FetchGspTransport(undefined, { gateway: 'adaequare', environment: 'production' }), clock);
   }
