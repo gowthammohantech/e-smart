@@ -119,8 +119,10 @@ function uploadImage(slot: Slot) {
     let bytes: Buffer;
     try {
       bytes = await file.toBuffer();
-    } catch {
-      throw invalid('file', `The ${label} must be 5 MB or smaller`, 'FILE_TOO_LARGE');
+    } catch (err) {
+      // Past the multipart limit is a size problem; anything else is the upload breaking off on the way.
+      if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw invalid('file', `The ${label} must be 5 MB or smaller`, 'FILE_TOO_LARGE');
+      throw invalid('file', `The ${label} didn't arrive whole. Try uploading it again`, 'UPLOAD_INCOMPLETE');
     }
     if (bytes.length > MAX_IMAGE_BYTES) throw invalid('file', `The ${label} must be 5 MB or smaller`, 'FILE_TOO_LARGE');
     const kind = sniffImage(bytes);
