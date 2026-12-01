@@ -1,7 +1,7 @@
 import { and, arrayOverlaps, eq, gt, gte, inArray, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { businessDate, creditNoteDeadline, financialYearOf } from '@esmart/core/lib/date';
 import { INVOICE_LIMITS, hasModule, nextInvoicePlan } from '@esmart/core/domain/plan';
-import { CREDIT_KINDS, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, isFinalized, isPayableDocument, noteSourceKinds } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, debitNoteNewSupply, isFinalized, isPayableDocument, noteSourceKinds } from '@esmart/core/domain/documentStates';
 import { CREDIT_HOLD_KINDS, onCreditHold, statusForOutstanding } from '@esmart/core/domain/receivables';
 import { MOVEMENT_SIGN, signedQuantity, stockMapOn } from '@esmart/core/domain/stockLedger';
 import { calculateLine, lineTreatment } from '@esmart/core/domain/lineCalc';
@@ -209,12 +209,24 @@ function checksStock(company: CompanyRow): boolean {
 }
 
 export async function postStock(tx: DbOrTx, company: CompanyRow, row: DocRow, actorId: string): Promise<number> {
-  const type = movementTypeFor(row.kind);
+  // A debit note raised on an invoice supplies goods on top of it: those leave stock as a sale does (a sales
+  // return can take them back). Its rate difference on what was billed moves nothing.
+  const newSupply = row.kind === 'debitNote' && !!row.sourceDocumentId;
+  const type = newSupply ? 'salesIssue' : movementTypeFor(row.kind);
   if (!type) return 0;
   if ((await netPosted(tx, [row.id])).some((r) => Number(r.net) !== 0)) return 0;
   if (await movedUpstream(tx, row)) return 0;
 
-  const lines = await tx.select().from(schema.documentLines).where(eq(schema.documentLines.documentId, row.id));
+  const all = await tx.select().from(schema.documentLines).where(eq(schema.documentLines.documentId, row.id));
+  const lines = newSupply
+    ? debitNoteNewSupply(
+        all.map((l) => ({ ...l, quantity: Number(l.quantity) })),
+        (await tx.select({ itemId: schema.documentLines.itemId, quantity: schema.documentLines.quantity }).from(schema.documentLines).where(eq(schema.documentLines.documentId, row.sourceDocumentId!))).map((l) => ({
+          itemId: l.itemId,
+          quantity: Number(l.quantity),
+        })),
+      ).map(({ row: l, quantity }) => ({ ...l, quantity: String(quantity) }))
+    : all;
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((x): x is string => !!x))];
   if (!itemIds.length) return 0;
   // Locked so two sales finalised at once cannot both spend the same stock.
@@ -641,6 +653,7 @@ async function checkAgainstSource(tx: DbOrTx, row: DocRow) {
   await checkItemCredit(tx, row, source);
   if (family && family.id !== source.id) await checkItemCredit(tx, row, family);
 }
+
 
 /** The debit notes raised on an invoice, live. */
 async function debitNotesOf(tx: DbOrTx, invoiceId: string): Promise<{ id: string; total: number }[]> {
