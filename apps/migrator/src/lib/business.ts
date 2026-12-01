@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, errorMessage } from './api';
 import type { Ctx } from './kit';
 import type { Business } from '../types';
 
@@ -29,4 +29,18 @@ export async function loadBusiness(id: string): Promise<Business> {
     ...(tier?.modules && { modules: tier.modules.filter((m) => !(c.disabledModules ?? []).includes(m)), planName: `the ${tier.name} plan` }),
   };
   return { id, name: c.name, ctx, plan: c.plan };
+}
+
+/**
+ * Tells the server this person's setup is finished, as the last step of setting up a business in the web
+ * and mobile apps does. Without it a business made here still looks half set up there, and the next
+ * sign-in on the web sends the owner through "Set up your business" again. It is only a marker (the
+ * business already has its numbering, tax rates and defaults), so a failure here is noted and never stops the import.
+ */
+export async function markSetUp(): Promise<void> {
+  try {
+    await api().POST('/me/onboarding/complete', {});
+  } catch (err) {
+    console.warn('onboarding', errorMessage(err));
+  }
 }
