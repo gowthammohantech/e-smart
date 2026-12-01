@@ -656,10 +656,10 @@ async function checkAgainstSource(tx: DbOrTx, row: DocRow) {
 }
 
 /**
- * No more of an item is credited than its source carried: across the credit notes against it (this one and the
- * live ones before it), an item's quantity can't pass the invoice's, or the debit note's, quantity of it. The
- * same item on two lines of one note counts together. A line for something the source didn't carry is held by
- * the note's total alone.
+ * No more of an item is credited than its source carried: a credit note's quantity of an item can't pass the
+ * invoice's, or the debit note's, quantity of it, the same item on two lines of the note counted together. Each
+ * note on its own: a price corrected on the same units twice is fair, and the value already credited is held by
+ * checkItemCredit. A line for something the source didn't carry is held by the note's total alone.
  */
 async function checkCreditQuantity(tx: DbOrTx, row: DocRow, source: DocRow) {
   const L = schema.documentLines;
@@ -670,20 +670,12 @@ async function checkCreditQuantity(tx: DbOrTx, row: DocRow, source: DocRow) {
     return out;
   };
   const carried = total(await tx.select({ itemId: L.itemId, name: L.name, quantity: L.quantity }).from(L).where(eq(L.documentId, source.id)));
-  const earlier = total(
-    await tx
-      .select({ itemId: L.itemId, name: L.name, quantity: L.quantity })
-      .from(L)
-      .innerJoin(D, eq(D.id, L.documentId))
-      .where(and(eq(D.sourceDocumentId, source.id), eq(D.kind, 'creditNote'), LIVE_RETURN, ne(D.id, row.id))),
-  );
   const lines = await tx.select({ itemId: L.itemId, name: L.name, quantity: L.quantity, position: L.position }).from(L).where(eq(L.documentId, row.id));
   const issues = [...total(lines)]
-    .filter(([key, qty]) => carried.has(key) && Number((qty + (earlier.get(key) ?? 0)).toFixed(6)) > carried.get(key)!)
+    .filter(([key, qty]) => carried.has(key) && qty > carried.get(key)!)
     .map(([key, qty]) => {
       const line = lines.find((l) => keyOf(l) === key)!;
-      const left = Math.max(Number((carried.get(key)! - (earlier.get(key) ?? 0)).toFixed(6)), 0);
-      return { field: `lines[${line.position - 1}].quantity`, message: `${line.name.trim()}: ${left} left to credit on ${source.number.trim()}, ${qty} on this note`, severity: 'blocking' as const };
+      return { field: `lines[${line.position - 1}].quantity`, message: `${line.name.trim()}: ${source.number.trim()} carried ${carried.get(key)}, ${qty} on this note`, severity: 'blocking' as const };
     });
   if (issues.length) throw unprocessable(issues, 'NOTE_QTY_EXCEEDS_SOURCE');
 }

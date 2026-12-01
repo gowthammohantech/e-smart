@@ -678,8 +678,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         : 0;
     const sold = invoiced + supplied;
     // What is left to return: what was sold, less what earlier returns against it took back (as the server
-    // counts them at finalising: not drafts, requests, or cancelled and rejected ones).
-    const returned = documents
+    // counts them at finalising: not drafts, requests, or cancelled and rejected ones). A credit note is held on
+    // its own to what its source carried: an earlier one on the same units (a price corrected twice) takes nothing.
+    const returned = kind === 'creditNote' ? 0 : documents
       .filter((d) => d.kind === kind && d.sourceDocumentId === sourceDoc.id && d.id !== documentId && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status))
       .flatMap((d) => d.lines)
       .filter(same)
