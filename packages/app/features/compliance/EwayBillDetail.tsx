@@ -46,6 +46,8 @@ import { portalToast } from './portalToast';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
 import { buildEwayBillHtml } from '@esmart/core/render/ewayBillHtml';
 import { deliverPdf, isUserCancel } from '../reports/exportFiles';
+import { usePincodeDistance } from './usePincodeDistance';
+import { distanceHint } from './EwayBillForm';
 
 type Entry =
   | { at: string; kind: 'partB'; label: string; detail: string; icon: 'truck-outline' }
@@ -650,6 +652,8 @@ function ExtendSheet({
   const [transitType, setTransitType] = useState<'inTransit' | 'inMovement'>('inMovement');
   const [place, setPlace] = useState(bill.to.place);
   const [pincode, setPincode] = useState(bill.to.pincode);
+  // Filled in from where the goods are now to the bill's destination, as the portal works it out.
+  const pinDistance = usePincodeDistance(pincode, bill.to.pincode, (km) => setRemaining(String(km)));
 
   return (
     // A drawer on a desktop: the bill stays in view beside the form.
@@ -691,6 +695,7 @@ function ExtendSheet({
           onChangeText={setRemaining}
           keyboardType="number-pad"
           suffix={tr('compliance:ewb.km')}
+          hint={distanceHint(tr, pinDistance, remaining)}
         />
 
         <Segmented

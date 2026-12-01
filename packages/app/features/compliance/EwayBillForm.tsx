@@ -48,6 +48,8 @@ import { TransporterFinder } from './TransporterFinder';
 import { useSaveShortcut } from '../../components/useSaveShortcut';
 import { hasErrors, shownError, validGstin, validPostalCode } from '@esmart/core/lib/validators';
 import { isValidTransporterId } from '@esmart/core/domain/gstin';
+import { usePincodeDistance } from './usePincodeDistance';
+import type { Translate } from '@esmart/core/labels';
 
 /**
  * Everything the e-way bill form holds and does, apart from how it is laid
@@ -112,6 +114,8 @@ export function useEwayBillForm(doc: BusinessDocument) {
   const [transportDocNumber, setTransportDocNumber] = useState('');
   const [transportDocDate, setTransportDocDate] = useState(doc.date);
   const [distanceKm, setDistanceKm] = useState(String(settings.defaultDistanceKm));
+  // Filled in from the two PIN codes as the portal works it out (again when either changes); still the person's to change.
+  const pinDistance = usePincodeDistance(from.pincode, to.pincode, (km) => setDistanceKm(String(km)));
 
   const [busy, setBusy] = useState(false);
   const [savedErrors, setErrors] = useState<Record<string, string>>({});
@@ -244,6 +248,7 @@ export function useEwayBillForm(doc: BusinessDocument) {
     setTransportDocDate,
     distanceKm,
     setDistanceKm,
+    pinDistance,
     preview,
     byRoad,
     busy,
@@ -254,6 +259,17 @@ export function useEwayBillForm(doc: BusinessDocument) {
 }
 
 export type EwayBillFormState = ReturnType<typeof useEwayBillForm>;
+
+/** Under a distance field: that it is being worked out from the PIN codes, or that it was (while it still holds that figure). */
+export function distanceHint(
+  tr: Translate,
+  pin: { km?: number; from: string; to: string; loading: boolean },
+  value: string,
+): string | undefined {
+  if (pin.loading) return tr('compliance:ewb.distanceFinding');
+  if (pin.km !== undefined && value.trim() === String(pin.km)) return tr('compliance:ewb.distanceFromPins', { from: pin.from, to: pin.to });
+  return undefined;
+}
 
 /**
  * Raising an e-way bill (FRD 16).
@@ -295,6 +311,7 @@ export function EwayBillForm({ document: doc }: { document: BusinessDocument }) 
     setTransportDocDate,
     distanceKm,
     setDistanceKm,
+    pinDistance,
     byRoad,
     busy,
     errors,
@@ -446,6 +463,7 @@ export function EwayBillForm({ document: doc }: { document: BusinessDocument }) 
             keyboardType="number-pad"
             suffix={tr('compliance:ewb.km')}
             error={errors.distanceKm}
+            hint={distanceHint(tr, pinDistance, distanceKm)}
           />
 
           {/* The rule, made visible. */}
