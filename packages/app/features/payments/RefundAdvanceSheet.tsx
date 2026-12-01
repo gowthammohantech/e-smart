@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
@@ -38,9 +38,11 @@ export function RefundAdvanceSheet({ receipt, visible, onClose, onSaved }: { rec
   // goes through, with the sheet still open for that moment: checked against the new figures, the refund
   // just made read as more than is left. Fresh each time the sheet opens.
   const [sentLeft, setSentLeft] = useState<Payment['unallocated'] | null>(null);
-  useEffect(() => {
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) setSentLeft(null);
-  }, [visible]);
+  }
   const left = sentLeft ?? receipt.unallocated;
   const [amountText, setAmountText] = useState(() => toAmountInput(left));
   const [date, setDate] = useState(today());

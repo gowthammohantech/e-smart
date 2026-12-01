@@ -193,10 +193,12 @@ function CompanySettingsForm() {
   /** Uploads or removes the logo and signature picked here; false, with the reason said, when one doesn't go through. */
   const saveImages = async (): Promise<boolean> => {
     if (!company) return false;
-    const errorText = (offline: string) => (err: unknown) => (isNetworkError(err) ? tr(offline) : err instanceof LogoError ? err.message : describeError(err, tr));
+    // The toast texts are keys picked below, not literals the typed translator can check.
+    const say = (key: string): string => tr(key as never);
+    const errorText = (offline: string) => (err: unknown) => (isNetworkError(err) ? say(offline) : err instanceof LogoError ? err.message : describeError(err, tr));
     const send = (work: Promise<void>, texts: { loading: string; success: string; offline: string; icon: 'image-check-outline' | 'signature' | 'image-remove' }) =>
       toast
-        .promise(work, { loading: tr(texts.loading), success: { text: tr(texts.success), detail: company.name }, error: errorText(texts.offline), icon: texts.icon })
+        .promise(work, { loading: say(texts.loading), success: { text: say(texts.success), detail: company.name }, error: errorText(texts.offline), icon: texts.icon })
         .then(
           () => true,
           () => false,

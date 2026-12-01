@@ -100,7 +100,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     const byId = new Map<string, Entry>();
     const add = (id: string, date: string, number: string) =>
       byId.set(id, { date, entityType: 'document', entityId: id, number, kind: 'salesReturn', returnReason: salesReturnDocs.find((d) => d.id === id)?.returnReason } as unknown as Entry);
-    for (const d of returnPages.rows) if (live(d.status ?? '')) add(d.id, d.date, d.number);
+    for (const d of returnPages.rows) if (d.id && live(d.status ?? '')) add(d.id, d.date ?? '', d.number ?? '');
     for (const d of salesReturnDocs) if (d.partyId === party.id && live(d.status)) add(d.id, d.date, d.number);
     for (const e of lines) if (e.kind === 'salesReturn' && e.entityId && !byId.has(e.entityId)) byId.set(e.entityId, e);
     return [...byId.values()].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
@@ -341,7 +341,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   // A customer's sales returns sit among the lines on their dates, amount and balance blank: they move nothing.
   const extraReturns = salesReturns.filter((r) => !lines.some((e) => e.entityId === r.entityId));
   const entries = (data?.entries ?? []).reduce<Entry[]>((out, e) => {
-    if (e.entityType !== 'opening') out.push(...extraReturns.filter((r) => r.date < e.date && !out.includes(r)));
+    if (e.entityType !== 'opening') out.push(...extraReturns.filter((r) => (r.date ?? '') < (e.date ?? '') && !out.includes(r)));
     out.push(e);
     return out;
   }, []);
