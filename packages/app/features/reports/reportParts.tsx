@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleProp, View, ViewStyle } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
 import { useBreakpoint, useIsDesktop } from '@esmart/ui/theme/breakpoints';
@@ -205,6 +205,8 @@ export function DataTable({
 }) {
   const t = useTheme();
   const desktop = useIsDesktop();
+  // The card's width on a phone, so a sideways-scrolling table is at least as wide as it.
+  const [boxWidth, setBoxWidth] = useState(0);
   const flexOf = (i: number) => widths?.[i] ?? 1;
   const kindOf = (i: number): ColumnKind => kinds?.[i] ?? (i === 0 ? 'text' : 'num');
   const isNum = (i: number) => kindOf(i) === 'num';
@@ -266,8 +268,15 @@ export function DataTable({
   const numCols = headers.filter((_, i) => isNum(i)).length;
   const width = minWidth ?? (headers.length >= 3 ? 150 + 110 * numCols + 120 * (headers.length - 1 - numCols) : undefined);
   const bodyRows = total ? [...rows, total] : rows;
+  // A table wider than the screen scrolls sideways, and there each column is given its own width, worked out once
+  // from its share: sized by flex inside a sideways scroller, a column took its text's width on iOS, so every row
+  // laid out differently and a long first column (a section's name) could vanish. As wide as the card, at least.
+  const tableWidth = width ? Math.max(width, boxWidth) : undefined;
+  const shares = headers.reduce((a, _, i) => a + flexOf(i), 0);
+  const inner = tableWidth ? tableWidth - 2 * t.spacing.lg - t.spacing.sm * (headers.length - 1) : 0;
+  const sizeOf = (i: number) => (tableWidth ? { width: (inner * flexOf(i)) / shares } : { flex: flexOf(i) });
   const table = (
-    <View style={width ? { minWidth: width } : undefined}>
+    <View style={tableWidth ? { width: tableWidth } : undefined}>
       <View
         style={{
           flexDirection: 'row',
@@ -285,7 +294,7 @@ export function DataTable({
             variant="micro"
             tone="muted"
             weight="700"
-            style={{ flex: flexOf(i), textAlign: isNum(i) ? 'right' : 'left', textTransform: 'uppercase', letterSpacing: 0.5 }}
+            style={{ ...sizeOf(i), textAlign: isNum(i) ? 'right' : 'left', textTransform: 'uppercase', letterSpacing: 0.5 }}
             numberOfLines={width ? 2 : 1}
           >
             {h}
@@ -315,6 +324,7 @@ export function DataTable({
             })}
           >
             {row.map((cell, ci) => {
+              const sub = ci === 0 && !isTotal ? subtitles?.[ri] : undefined;
               const text = (
                 <Text
                   key={ci}
@@ -322,7 +332,7 @@ export function DataTable({
                   weight={bold ? '700' : ci === 0 ? '600' : '500'}
                   tone={isTotal ? undefined : tone?.(ri, ci)}
                   style={{
-                    flex: flexOf(ci),
+                    ...(sub ? null : sizeOf(ci)),
                     textAlign: isNum(ci) ? 'right' : 'left',
                     fontVariant: isNum(ci) ? ['tabular-nums'] : undefined,
                   }}
@@ -331,9 +341,8 @@ export function DataTable({
                   {cell}
                 </Text>
               );
-              const sub = ci === 0 && !isTotal ? subtitles?.[ri] : undefined;
               return sub ? (
-                <View key={ci} style={{ flex: flexOf(ci), gap: 2 }}>
+                <View key={ci} style={{ ...sizeOf(ci), gap: 2 }}>
                   {text}
                   <Text variant="micro" tone="muted" numberOfLines={1}>
                     {sub}
@@ -349,6 +358,7 @@ export function DataTable({
     </View>
   );
   return (
+    <View onLayout={(e) => setBoxWidth(Math.round(e.nativeEvent.layout.width))}>
     <Card padded={false}>
       {width ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
@@ -358,5 +368,6 @@ export function DataTable({
         table
       )}
     </Card>
+    </View>
   );
 }
