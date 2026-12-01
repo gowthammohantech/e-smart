@@ -127,12 +127,18 @@ function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status
   if (q.kind === 'customer' || q.kind === 'supplier') filters.push(inArray(P.kind, [q.kind, 'both']));
   else if (q.kind) filters.push(eq(P.kind, q.kind));
   if (q.status) filters.push(eq(P.status, q.status));
-  // Who may hold something to adjust (Receipt adjustment's picker): money received or paid not yet put on a
-  // document, or a credit note. In SQL, so a party far down the name order is found, not only the first page.
+  // Who holds something to adjust (Receipt adjustment's picker): money received or paid not yet put on a
+  // document, a direct credit note not yet applied in full, or a credit note that took its invoice past what
+  // it was for. Whatever their opening balance: the advance is there to adjust. In SQL, so a party far down
+  // the name order is found, not only the first page.
   if (q.holding === 'credit') {
     filters.push(
       sql`(exists (select 1 from payments pay where pay.party_id = "parties"."id" and pay.unallocated_minor > 0 and pay.refund_of_payment_id is null)
-        or exists (select 1 from documents nd where nd.party_id = "parties"."id" and nd.kind in ('creditNote', 'supplierCreditNote') and nd.status not in ('draft', 'requested', 'cancelled', 'rejected')))`,
+        or exists (select 1 from documents nd where nd.party_id = "parties"."id" and nd.kind in ('creditNote', 'supplierCreditNote') and nd.source_document_id is null
+          and nd.status not in ('draft', 'requested', 'cancelled', 'rejected')
+          and nd.grand_total_minor - coalesce(nd.tds_amount_minor, 0) > coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = nd.id), 0))
+        or exists (select 1 from documents nd join documents src on src.id = nd.source_document_id where nd.party_id = "parties"."id" and nd.kind in ('creditNote', 'supplierCreditNote')
+          and nd.status not in ('draft', 'requested', 'cancelled', 'rejected') and src.amount_paid_minor > src.grand_total_minor))`,
     );
   }
   if (q.q) {

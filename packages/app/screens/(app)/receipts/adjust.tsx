@@ -334,8 +334,9 @@ export default function AdjustAdvances() {
         visible={picking}
         onClose={() => setPicking(false)}
         title={tr('books:adjust.party')}
-        // Only parties holding an advance (or a credit note) to adjust.
-        options={(search.data ?? []).filter((p) => ((p.advance as Money | undefined)?.minor ?? 0) > 0).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.code }))}
+        // The server lists those holding an advance or credit; not filtered on their advance here, which an
+        // opening balance owed takes first and so reads 0 though a receipt is still there to adjust.
+        options={(search.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.code }))}
         onQueryChange={setQuery}
         loading={search.isFetching}
         value={partyId}
