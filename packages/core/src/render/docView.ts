@@ -130,6 +130,11 @@ export function buildDocView({
   const label = language === 'en' || billOfSupply ? kindName.toUpperCase() : kindName;
 
   const bi = bilingual(t, language);
+  // Issued before the business registered for GST: it charged none, so it prints as a plain invoice. No GSTIN,
+  // no tax rate column, taxable value, place of supply or HSN summary; the detailed layout, all tax columns, prints classic.
+  const preGst = issuedBeforeGst(doc, company);
+  const chosenTpl = resolveTemplate(template ?? company?.invoiceTemplate, layout ?? doc.printLayout);
+  const tpl = preGst ? { ...chosenTpl, layout: chosenTpl.layout === 'detailed' ? ('classic' as const) : chosenTpl.layout, showTaxColumn: false, showHsnSummary: false } : chosenTpl;
   const components = flattenTaxComponents(doc.totals.taxLines, doc.currency);
   const chargesTaxed = doc.totals.chargesTaxed ?? taxedCharges(doc);
 
@@ -139,7 +144,7 @@ export function buildDocView({
     doc.totals.lineDiscount.minor > 0 ? row('lineDiscount', esc('Line discounts'), `− ${formatMoney(doc.totals.lineDiscount)}`) : null,
     // Charges taxed with the items (RULES 1.10): part of the taxable value, so shown above it.
     chargesTaxed.minor ? row('chargesTaxed', esc(doc.chargesLabel || (doc.chargesKind ? CHARGES_KIND_PRINT[doc.chargesKind] : 'Freight and other charges')), formatMoney(chargesTaxed)) : null,
-    row('taxable', bi('sales:pdf.taxableValue'), formatMoney(doc.totals.taxableAmount)),
+    preGst ? null : row('taxable', bi('sales:pdf.taxableValue'), formatMoney(doc.totals.taxableAmount)),
     ...components.map((c) => row('tax', esc(c.label), formatMoney(c.amount))),
     doc.totals.documentDiscount.minor > 0 ? row('documentDiscount', esc('Discount on total'), `− ${formatMoney(doc.totals.documentDiscount)}`) : null,
     doc.totals.reimbursements?.minor ? row('reimbursements', esc('Reimbursement of expenses'), formatMoney(doc.totals.reimbursements)) : null,
@@ -166,15 +171,14 @@ export function buildDocView({
     t,
     language,
     bi,
-    tpl: resolveTemplate(template ?? company?.invoiceTemplate, layout ?? doc.printLayout),
+    tpl,
     eInvoiceHeader: !!eInvoiceHeader && hasIrn(doc),
     billOfSupply,
     commercial,
     label,
-    // Issued before the business registered for GST: no GSTIN on it, as it charged none.
-    sellerTaxId: issuedBeforeGst(doc, company) ? undefined : (branch?.gstin ?? company?.taxRegistration?.identifier),
+    sellerTaxId: preGst ? undefined : (branch?.gstin ?? company?.taxRegistration?.identifier),
     branchLabel: branchName ?? branch?.name,
-    pos: INDIAN_STATES.find((s) => s.code === doc.placeOfSupplyStateCode)?.name,
+    pos: preGst ? undefined : INDIAN_STATES.find((s) => s.code === doc.placeOfSupplyStateCode)?.name,
     components,
     chargesTaxed,
     items: doc.lines.filter((l) => !l.gst?.reimbursement),
