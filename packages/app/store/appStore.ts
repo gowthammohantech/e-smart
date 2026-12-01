@@ -51,7 +51,7 @@ import { nowISO, today } from '@esmart/core/lib/date';
 import { uid } from '@esmart/core/lib/id';
 import { calculateDocument } from '@esmart/core/domain/lineCalc';
 import { formatNumber } from '@esmart/core/domain/numbering';
-import { CREDIT_KINDS, NOTE_KINDS, PURCHASE_KINDS, canMerge, conversionBlock, initialStatus, isFinalized, isPayableDocument } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, NOTE_KINDS, PURCHASE_KINDS, canMerge, conversionBlock, debitNoteNewSupply, initialStatus, isFinalized, isPayableDocument } from '@esmart/core/domain/documentStates';
 import { documentAuditSnapshot } from '@esmart/core/domain/auditDiff';
 import { allocateAdvances, creditedTo, settledBy, statusForOutstanding } from '@esmart/core/domain/receivables';
 import { expectedTdsForDocument, tdsForDocument } from './tds';
@@ -497,8 +497,10 @@ export const useAppStore = create<AppState>()(
       /** Post stock movements for a document that has just been finalized. */
       const postStockFor = (doc: BusinessDocument) => {
         const s = get();
+        // A debit note raised on an invoice: its new supply leaves stock as a sale does (as the server posts it).
+        const invoice = doc.kind === 'debitNote' && doc.sourceDocumentId ? s.documents.find((d) => d.id === doc.sourceDocumentId) : undefined;
         const type =
-          doc.kind === 'invoice' || doc.kind === 'delivery'
+          doc.kind === 'invoice' || doc.kind === 'delivery' || invoice
             ? 'salesIssue'
             : doc.kind === 'goodsReceipt' || doc.kind === 'purchaseBill'
               ? 'purchaseReceipt'
@@ -513,7 +515,8 @@ export const useAppStore = create<AppState>()(
         if (already) return;
 
         const moves: StockMovement[] = [];
-        doc.lines.forEach((line) => {
+        const lines = invoice ? debitNoteNewSupply(doc.lines, invoice.lines).map(({ row, quantity }) => ({ ...row, quantity })) : doc.lines;
+        lines.forEach((line) => {
           const item = s.items.find((i) => i.id === line.itemId);
           if (!item || !item.trackInventory) return;
           moves.push({

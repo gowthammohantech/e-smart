@@ -24,6 +24,8 @@ async function september() {
   const back = await t.post(`${m.c}/documents/${ret.body.id}/finalize`, {}, { token: m.token });
   expect(back.body.document.status).toBe('approved');
   const note = await t.post(`${m.c}/documents/${ret.body.id}/convert`, { targetKind: 'creditNote' }, { token: m.token });
+  // A credit note says why it is raised before it is issued.
+  await t.patch(`${m.c}/documents/${note.body.id}`, { ...note.body, noteReason: 'deficiency' }, { token: m.token });
   const credit = await t.post(`${m.c}/documents/${note.body.id}/finalize`, {}, { token: m.token });
   expect(credit.body.document.status).toBe('issued');
   t.setNow('2026-10-05T10:00:00Z');

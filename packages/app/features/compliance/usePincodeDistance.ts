@@ -24,7 +24,9 @@ export function usePincodeDistance(fromPincode: string | undefined, toPincode: s
   // Each new pair's answer is handed over once: typing over it afterwards is the person's to keep.
   const handed = useRef<string | null>(null);
   const onDistanceRef = useRef(onDistance);
-  onDistanceRef.current = onDistance;
+  useEffect(() => {
+    onDistanceRef.current = onDistance;
+  });
   useEffect(() => {
     const key = `${from}-${to}`;
     if (km === undefined || handed.current === key) return;

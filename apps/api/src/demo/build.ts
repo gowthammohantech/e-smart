@@ -546,7 +546,7 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
       // One against a specific invoice (it reduces that invoice)…
       // A rate allowed off one unit of an item the invoice charged: a note from an invoice credits its own
       // lines, never a lump sum, and no more a unit than the invoice charged.
-      const charged = (base as { lines?: { itemId?: string; unitPrice: Money }[] }).lines?.find((l) => l.itemId && sellable.some((it) => it.id === l.itemId));
+      const charged = (base as unknown as { lines?: { itemId?: string; unitPrice: Money }[] }).lines?.find((l) => l.itemId && sellable.some((it) => it.id === l.itemId));
       const item = sellable.find((it) => it.id === charged?.itemId) ?? sellable[0];
       const allowed = Math.max(1, Math.min(Math.round(due(base) * 0.05), Math.floor((charged?.unitPrice.minor ?? 100) / 100)));
       await issue('creditNote', party, day(50), [line(item, 1, { price: allowed })], { sourceDocumentId: base.id, noteReason: 'discount', noteGst: 'withGst', originalNumber: base.number, originalDate: base.date });

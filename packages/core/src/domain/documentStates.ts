@@ -211,6 +211,27 @@ export function noteSourceKinds(kind: DocumentKind): DocumentKind[] {
 }
 
 /**
+ * The goods a debit note raised on an invoice supplies on top of it: each item's quantity past what the invoice
+ * billed (all of it, for an item the invoice didn't carry). The invoice's quantity is taken by the note's rows in
+ * order (its rate difference first), so what is left on a row is new supply. That leaves stock as a sale does,
+ * and is what a sales return can take back on top of the invoice.
+ */
+export function debitNoteNewSupply<T extends { itemId?: string | null; quantity: number }>(rows: T[], invoiced: { itemId?: string | null; quantity: number }[]): { row: T; quantity: number }[] {
+  const billed = new Map<string, number>();
+  for (const l of invoiced) if (l.itemId) billed.set(l.itemId, (billed.get(l.itemId) ?? 0) + l.quantity);
+  const out: { row: T; quantity: number }[] = [];
+  for (const row of rows) {
+    if (!row.itemId) continue;
+    const left = billed.get(row.itemId) ?? 0;
+    const covered = Math.min(left, row.quantity);
+    billed.set(row.itemId, left - covered);
+    const extra = Number((row.quantity - covered).toFixed(6));
+    if (extra > 0) out.push({ row, quantity: extra });
+  }
+  return out;
+}
+
+/**
  * Why nothing of `target` can be made from `source` now, or null when it can.
  * A draft isn't final, so nothing is made from it. And a quote or order is
  * carried forward once: after an order, delivery, invoice, receipt or bill has

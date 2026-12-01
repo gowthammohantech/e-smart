@@ -142,7 +142,7 @@ describe('trackedFetch', () => {
     await outboundContext.run({ source: 'system', requestId: id }, () => trackOperation({ service: 'ses', operation: 'Send email', host: 'email.ap-south-1.amazonaws.com', path: '/v2/email/outbound-emails' }, async () => 'sent'));
     await expect(outboundContext.run({ source: 'system', requestId: id }, () => trackOperation({ service: 'ses', operation: 'Send email', host: 'email.ap-south-1.amazonaws.com', path: '/v2/email/outbound-emails' }, async () => Promise.reject(Object.assign(new Error('Throttled'), { $metadata: { httpStatusCode: 429 } }))))).rejects.toThrow('Throttled');
     const found = await rows((r) => r.requestId === id, 2);
-    expect(found.map((r) => [r.outcome, r.status])).toEqual([['ok', null], ['http_error', 429]]);
+    expect(found.map((r) => [r.outcome, r.status]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([['http_error', 429], ['ok', null]]);
   });
 
   it('drops calls older than the retention', async () => {

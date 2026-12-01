@@ -113,7 +113,10 @@ describe('credit and debit notes', () => {
     const draft = await t.post(`${m.c}/documents/${inv.id}/convert`, { targetKind: 'creditNote' }, { token: m.token });
     expect(draft.status).toBe(201);
     expect(draft.body).toMatchObject({ kind: 'creditNote', status: 'draft', sourceDocumentId: inv.id });
-    const fin = await t.post(`${m.c}/documents/${draft.body.id}/finalize`, {}, { token: m.token, headers: { 'if-match': `"v${draft.body.version}"` } });
+    // A credit note says why it is raised before it is issued.
+    const reasoned = await t.patch(`${m.c}/documents/${draft.body.id}`, { ...draft.body, noteReason: 'discount' }, { token: m.token, headers: { 'if-match': `"v${draft.body.version}"` } });
+    expect(reasoned.status).toBe(200);
+    const fin = await t.post(`${m.c}/documents/${draft.body.id}/finalize`, {}, { token: m.token, headers: { 'if-match': `"v${reasoned.body.version}"` } });
     expect(fin.status).toBe(200);
     const blocked = await t.post(`${m.c}/documents/${inv.id}/status`, { status: 'cancelled' }, { token: m.token });
     expect(blocked.status).toBe(409);

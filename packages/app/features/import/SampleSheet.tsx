@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
 import { Text } from '@esmart/ui/components/Text';
-import { SHOW_SCROLLBAR } from '@esmart/ui/theme/breakpoints';
 
 export type ImportSample = { columns: string[]; row: string[] };
 
@@ -41,7 +40,15 @@ export function SampleSheet({ sample }: { sample: ImportSample }) {
       <Text variant="caption" tone="muted" weight="600">
         {tr('banking:importFlow.sampleTitle')}
       </Text>
-      <ScrollView nativeID={SAMPLE_SHEET_ID} horizontal showsHorizontalScrollIndicator={SHOW_SCROLLBAR} style={{ borderWidth: 0.5, borderColor: t.c.line, borderRadius: t.radius.sm }}>
+      {/* Wider than the screen everywhere: its bar always shows (on Android it stays, rather than fading), so the sideways scroll is seen. */}
+      <ScrollView
+        nativeID={SAMPLE_SHEET_ID}
+        horizontal
+        showsHorizontalScrollIndicator
+        persistentScrollbar
+        nestedScrollEnabled
+        style={{ borderWidth: 0.5, borderColor: t.c.line, borderRadius: t.radius.sm }}
+      >
         <View>
           <View style={{ flexDirection: 'row', borderBottomWidth: 0.5, borderBottomColor: t.c.line }}>{sample.columns.map((c, i) => cell(c, i, true))}</View>
           <View style={{ flexDirection: 'row' }}>{sample.columns.map((_, i) => cell(sample.row[i] ?? '', i, false))}</View>
