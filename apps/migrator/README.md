@@ -30,7 +30,7 @@ A desktop tool (Tauri) that brings a business's existing data into Elixir Books 
 - `src/lib/kit.ts` the shapes every kind of data shares. `entities.ts` (contacts, items and the registry) and `transactions.ts` (the rest) define each kind once: its fields, its template sheet, how rows are read, and how they are sent. The template, the column matching, the review and the report all come from that one definition.
 - Reading rows reuses `packages/core`, so the Migrator and the app agree on every rule.
 - Contacts, items, opening balances and journals go through the API's import endpoints. Documents, payments and expenses go through the ordinary create endpoints, a few at a time. A check ("dry run") for those resolves every contact, item and account without saving.
-- A re-run does not duplicate. The server refuses duplicates it can see; for the rest (`src/lib/ledger.ts`) this computer remembers what it imported.
+- A re-run does not duplicate, from any computer. Contacts, items, opening balances and journals are checked by the server. Sales and purchase invoices (by number and contact), payments and expenses are matched against what is already in the books before anything is created.
 
 ## Run it
 
