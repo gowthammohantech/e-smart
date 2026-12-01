@@ -128,10 +128,13 @@ function CompanySettingsForm() {
   const [stateOpen, setStateOpen] = useState(false);
   const [fyOpen, setFyOpen] = useState(false);
   // Errors from the last save, each gone as soon as its field is changed.
-  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'>({
+  const [errors, setErrors] = useSavedErrors<'name' | 'email' | 'phone' | 'line1' | 'state' | 'city' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'>({
     name,
     email,
     phone: phone.value,
+    line1,
+    state: stateCode,
+    city,
     taxId,
     postalCode,
     tan,
@@ -181,9 +184,14 @@ function CompanySettingsForm() {
 
   const save = async () => {
     if (!changed) return;
-    const next: Errors<'name' | 'email' | 'phone' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'> = {
+    const next: Errors<'name' | 'email' | 'phone' | 'line1' | 'state' | 'city' | 'taxId' | 'postalCode' | 'tan' | 'ifsc' | 'accountNumber' | 'upiId'> = {
       name: required(name, tr('errors:field.businessName')),
       ...live,
+      // The registered address is required, as when the business was set up: it prints on every invoice.
+      line1: required(line1, tr('settings:company.address')),
+      state: required(stateCode, tr('settings:company.state')),
+      city: required(city, tr('settings:company.city')),
+      postalCode: (company?.country === 'IN' ? required(postalCode, 'PIN') : undefined) ?? live.postalCode,
     };
     setErrors(next);
     if (hasErrors(next)) {
@@ -253,11 +261,11 @@ function CompanySettingsForm() {
   // Built once and placed per layout: desktop section cards or the phone's single column.
   const half = desktop ? undefined : { flex: 1 };
   const stateField = (
-    <PickerField label={tr('settings:company.state')} value={INDIAN_STATES.find((s) => s.code === stateCode)?.name} onPress={() => setStateOpen(true)} icon="map-outline" disabled={locks.state || !!gstinState} hint={gstinState ? tr('settings:company.stateFromGstin') : undefined} />
+    <PickerField label={tr('settings:company.state')} value={INDIAN_STATES.find((s) => s.code === stateCode)?.name} onPress={() => setStateOpen(true)} icon="map-outline" disabled={locks.state || !!gstinState} hint={gstinState ? tr('settings:company.stateFromGstin') : undefined} required error={errors.state} />
   );
-  const cityField = <CityField label={tr('settings:company.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={half} />;
+  const cityField = <CityField label={tr('settings:company.city')} value={city} onChange={setCity} stateCode={stateCode} containerStyle={half} required error={errors.city} />;
   const pinField = (
-    <TextField label="PIN" value={postalCode} onChangeText={setPostalCode} keyboardType="number-pad" maxLength={company?.country === 'IN' ? 6 : undefined} error={shownError(postalCode, live.postalCode, errors.postalCode)} containerStyle={half} />
+    <TextField label="PIN" value={postalCode} onChangeText={setPostalCode} keyboardType="number-pad" maxLength={company?.country === 'IN' ? 6 : undefined} error={shownError(postalCode, live.postalCode, errors.postalCode)} containerStyle={half} required={company?.country === 'IN'} />
   );
   const accountNameField = <TextField key="accName" label={tr('settings:company.accountName')} value={accountName} onChangeText={setAccountName} icon="account-outline" placeholder="Elixir Books" />;
   const bankNameField = <TextField key="bank" label={tr('settings:company.bankName')} value={bankName} onChangeText={setBankName} icon="bank-outline" containerStyle={half} />;
@@ -395,7 +403,7 @@ function CompanySettingsForm() {
     <PickerField key="type" label={tr('settings:company.type')} value={tr(`onboarding:businessType.${businessType}` as 'onboarding:businessType.other')} onPress={() => setTypeOpen(true)} icon="storefront-outline" />
   );
   const websiteField = <TextField key="web" label={tr('settings:company.website')} value={website} onChangeText={setWebsite} autoCapitalize="none" icon="web" />;
-  const addressField = <TextField label={tr('settings:company.address')} value={line1} onChangeText={setLine1} icon="map-marker-outline" />;
+  const addressField = <TextField label={tr('settings:company.address')} value={line1} onChangeText={setLine1} icon="map-marker-outline" required error={errors.line1} />;
   const bankHint = (
     <Text variant="caption" tone="muted" style={{ lineHeight: 18, marginTop: desktop ? undefined : -t.spacing.sm }}>
       {tr('settings:company.bankHint')}

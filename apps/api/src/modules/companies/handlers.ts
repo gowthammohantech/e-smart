@@ -137,6 +137,8 @@ export const companiesHandlers = defineHandlers({
     const next = applyProfileLocks(prev as CoreCompany, { ...ctx.body, id: current.id, accountId: current.accountId, plan: current.plan } as CoreCompany, posted);
     const body = next as unknown as Schema<'Company'>;
     await validateCompany(ctx.db, body);
+    // An address given stays given: it prints on every invoice (the profile asks for it, as onboarding does).
+    if (prev.address?.line1?.trim() && !body.address?.line1?.trim()) throw invalid('address.line1', "Enter the business's address");
     const home = gstinHomeState(body);
     if (home && body.address.stateCode !== home.code) {
       // Entries posted keep the state they were computed under, so a GSTIN from another state can't be taken on.
