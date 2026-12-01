@@ -31,5 +31,7 @@ export function usePincodeDistance(fromPincode: string | undefined, toPincode: s
     handed.current = key;
     onDistanceRef.current?.(km);
   }, [km, from, to]);
-  return { km, from, to, loading: ready && query.isFetching };
+  // Asked and no answer: the distance is the person's to type.
+  const failed = ready && !query.isFetching && query.isSuccess && query.data === null;
+  return { km, from, to, loading: ready && query.isFetching, failed };
 }

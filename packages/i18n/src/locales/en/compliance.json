@@ -104,6 +104,7 @@
     "approxDistance": "Approximate distance",
     "distanceFromPins": "Calculated from the PIN codes {{from}} → {{to}}. Change it if the route is longer.",
     "distanceFinding": "Working out the distance from the PIN codes…",
+    "distanceUnknown": "The distance from {{from}} to {{to}} couldn’t be worked out. Enter it yourself.",
     "generate": "Generate e-way bill",
     "legalName": "Legal name",
     "urpHint": "URP if the party is not registered",
