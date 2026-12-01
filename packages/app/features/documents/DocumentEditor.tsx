@@ -684,7 +684,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       .flatMap((d) => d.lines)
       .filter(same)
       .reduce((a, l) => a + l.quantity, 0);
-    return Math.max(0, Number((sold - returned).toFixed(6)));
+    // The same item on another line of this one shares what is left, as the server adds them up.
+    const here = draft.lines.filter((l) => l.id !== line.id && same(l)).reduce((a, l) => a + l.quantity, 0);
+    return Math.max(0, Number((sold - returned - here).toFixed(6)));
   };
   // A note made from an invoice works on the invoice's own quantities and rates, never a lump sum: a credit
   // note goes down from them (no more of an item, nor more per unit, than was charged), a debit note up

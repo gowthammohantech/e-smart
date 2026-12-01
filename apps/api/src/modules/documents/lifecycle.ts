@@ -652,8 +652,41 @@ async function checkAgainstSource(tx: DbOrTx, row: DocRow) {
   }
   await checkItemCredit(tx, row, source);
   if (family && family.id !== source.id) await checkItemCredit(tx, row, family);
+  if (row.kind === 'creditNote') await checkCreditQuantity(tx, row, source);
 }
 
+/**
+ * No more of an item is credited than its source carried: across the credit notes against it (this one and the
+ * live ones before it), an item's quantity can't pass the invoice's, or the debit note's, quantity of it. The
+ * same item on two lines of one note counts together. A line for something the source didn't carry is held by
+ * the note's total alone.
+ */
+async function checkCreditQuantity(tx: DbOrTx, row: DocRow, source: DocRow) {
+  const L = schema.documentLines;
+  const keyOf = (l: { itemId: string | null; name: string }) => l.itemId ?? l.name.trim().toLowerCase();
+  const total = (lines: { itemId: string | null; name: string; quantity: string }[]) => {
+    const out = new Map<string, number>();
+    for (const l of lines) out.set(keyOf(l), (out.get(keyOf(l)) ?? 0) + Number(l.quantity));
+    return out;
+  };
+  const carried = total(await tx.select({ itemId: L.itemId, name: L.name, quantity: L.quantity }).from(L).where(eq(L.documentId, source.id)));
+  const earlier = total(
+    await tx
+      .select({ itemId: L.itemId, name: L.name, quantity: L.quantity })
+      .from(L)
+      .innerJoin(D, eq(D.id, L.documentId))
+      .where(and(eq(D.sourceDocumentId, source.id), eq(D.kind, 'creditNote'), LIVE_RETURN, ne(D.id, row.id))),
+  );
+  const lines = await tx.select({ itemId: L.itemId, name: L.name, quantity: L.quantity, position: L.position }).from(L).where(eq(L.documentId, row.id));
+  const issues = [...total(lines)]
+    .filter(([key, qty]) => carried.has(key) && Number((qty + (earlier.get(key) ?? 0)).toFixed(6)) > carried.get(key)!)
+    .map(([key, qty]) => {
+      const line = lines.find((l) => keyOf(l) === key)!;
+      const left = Math.max(Number((carried.get(key)! - (earlier.get(key) ?? 0)).toFixed(6)), 0);
+      return { field: `lines[${line.position - 1}].quantity`, message: `${line.name.trim()}: ${left} left to credit on ${source.number.trim()}, ${qty} on this note`, severity: 'blocking' as const };
+    });
+  if (issues.length) throw unprocessable(issues, 'NOTE_QTY_EXCEEDS_SOURCE');
+}
 
 /** The debit notes raised on an invoice, live. */
 async function debitNotesOf(tx: DbOrTx, invoiceId: string): Promise<{ id: string; total: number }[]> {
