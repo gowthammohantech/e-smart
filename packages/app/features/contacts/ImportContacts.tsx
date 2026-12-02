@@ -13,7 +13,7 @@ import { useToast } from '@esmart/ui/components/Toast';
 import { FormContainer } from '@esmart/ui/components/Layout';
 import { SHOW_SCROLLBAR } from '@esmart/ui/theme/breakpoints';
 import { guessColumns, parseCsv, partiesFromCsv, type ImportedParty, type ImportField, type ImportKind, type ImportRow } from '@esmart/core/domain/partyImport';
-import { formatMoney } from '@esmart/core/lib/format';
+// import { formatMoney } from '@esmart/core/lib/format'; // for the opening balance column, left out for now
 import { api } from '../../remote/api';
 import { describeError } from '../../remote/errors';
 import { refreshSoon } from '../../remote/refresh';
@@ -55,13 +55,21 @@ function useImportKinds() {
   return { kinds, check };
 }
 /** A sample of the sheet: every column it reads, named as spreadsheets have them (in English in every language), and one record. */
+// Opening Balance and Dr/Cr left out for now, as on the contact form; to bring back later.
+// columns: [..., 'Country', 'Opening Balance', 'Dr/Cr', 'Credit Limit', ...], row: [..., 'India', '12500', 'Dr', '50000', ...]
 const SAMPLE: ImportSample = {
-  columns: ['Name', 'Display Name', 'Code', 'Type', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'Address 2', 'City', 'State', 'PIN Code', 'Country', 'Opening Balance', 'Dr/Cr', 'Credit Limit', 'Credit Days', 'Notes'],
-  row: ['Murugan Traders', 'Murugan', 'CUS-001', 'Customer', '33AAACM1234A1ZF', 'AAACM1234A', 'accounts@murugan.in', '9840012345', '12 Anna Salai', 'Teynampet', 'Chennai', 'Tamil Nadu', '600018', 'India', '12500', 'Dr', '50000', '30', 'Pays by cheque'],
+  columns: ['Name', 'Display Name', 'Code', 'Type', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'Address 2', 'City', 'State', 'PIN Code', 'Country', 'Credit Limit', 'Credit Days', 'Notes'],
+  row: ['Murugan Traders', 'Murugan', 'CUS-001', 'Customer', '33AAACM1234A1ZF', 'AAACM1234A', 'accounts@murugan.in', '9840012345', '12 Anna Salai', 'Teynampet', 'Chennai', 'Tamil Nadu', '600018', 'India', '50000', '30', 'Pays by cheque'],
 };
 const SAMPLE_CSV = [SAMPLE.columns.join(','), SAMPLE.row.join(',')].join('\n');
 
-const PARTY_FIELDS: ImportField[] = ['name', 'displayName', 'code', 'kind', 'taxId', 'pan', 'email', 'phone', 'line1', 'line2', 'city', 'state', 'postalCode', 'country', 'openingBalance', 'openingSide', 'creditLimit', 'paymentTermsDays', 'notes'];
+// 'openingBalance', 'openingSide' left out for now (after 'country'); to bring back later.
+const PARTY_FIELDS: ImportField[] = ['name', 'displayName', 'code', 'kind', 'taxId', 'pan', 'email', 'phone', 'line1', 'line2', 'city', 'state', 'postalCode', 'country', 'creditLimit', 'paymentTermsDays', 'notes'];
+/** A sheet's opening balance and Dr/Cr columns are not read: every imported party starts at zero. */
+function withoutOpening<T extends Partial<Record<ImportField, number>>>(mapping: T): T {
+  const { openingBalance: _balance, openingSide: _side, ...rest } = mapping;
+  return rest as T;
+}
 type PartyRecord = ImportedParty & { row: number };
 
 /**
@@ -89,7 +97,7 @@ function ImportContactsFlow() {
     (rows: string[][], headerRow: number, mapping: ColumnMapping) => {
       const offset = Math.max(headerRow, 0);
       // partiesFromCsv reads the row after its first as data, and its first for custom-field headers.
-      const read = check(partiesFromCsv(rows.slice(offset), mapping as Partial<Record<ImportField, number>>, { kind, currency }, contactFields));
+      const read = check(partiesFromCsv(rows.slice(offset), withoutOpening(mapping as Partial<Record<ImportField, number>>), { kind, currency }, contactFields));
       return {
         records: read.filter((r) => r.party).map((r) => ({ ...r.party!, row: r.line + offset })),
         errors: read.filter((r) => !r.party).map((r) => ({ row: r.line + offset, message: r.problems.join(' · ') })),
@@ -102,7 +110,7 @@ function ImportContactsFlow() {
       { key: 'kind', label: tr('contacts:import.field.kind'), render: (p) => tr(`contacts:kind.${p.kind}`) },
       { key: 'name', label: tr('contacts:import.field.name'), render: (p) => p.name },
       { key: 'details', label: tr('contacts:import.col.details'), render: (p) => [p.taxId, p.phone, p.billingAddress.state].filter(Boolean).join(' · ') },
-      { key: 'balance', label: tr('contacts:import.col.balance'), align: 'right', render: (p) => (p.openingBalance.minor ? formatMoney(p.openingBalance) : '') },
+      // { key: 'balance', label: tr('contacts:import.col.balance'), align: 'right', render: (p) => (p.openingBalance.minor ? formatMoney(p.openingBalance) : '') },
     ],
     [tr],
   );
@@ -184,7 +192,7 @@ function ImportContactsPaste() {
   const parsed = useMemo(() => {
     const rows = parseCsv(text);
     if (rows.length < 2) return { rows: [] as ImportRow[], columns: {} };
-    const columns = guessColumns(rows[0]);
+    const columns = withoutOpening(guessColumns(rows[0]));
     return { rows: check(partiesFromCsv(rows, columns, { kind, currency }, contactFields)), columns };
   }, [text, kind, currency, contactFields, check]);
   const good = parsed.rows.filter((r) => r.party);
