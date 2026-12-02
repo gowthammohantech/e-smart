@@ -55,8 +55,8 @@ import {
   useActiveCompany,
   useTaxCategories,
 } from '../../store/selectors';
-import { describeError } from '../../remote/errors';
-import { adjustAdvancesFor, loadForAdvances, queryClient, useItemSearch, useOpenDocuments, usePartyRecord, usePartySearch, useServerAccountBalances } from '../../remote/queries';
+import { adjustRouteFor } from './paymentActions';
+import { loadForAdvances, queryClient, useItemSearch, useOpenDocuments, usePartyRecord, usePartySearch, useServerAccountBalances } from '../../remote/queries';
 import { useDebounced } from '../../components/useDebounced';
 import { SHOW_SCROLLBAR, useBreakpoint } from '@esmart/ui/theme/breakpoints';
 import { useGoBack } from '../../navigation/useGoBack';
@@ -281,34 +281,9 @@ export function PaymentForm({
     if (partyId) loadForAdvances(activeCompanyId, partyId, direction, []).catch(() => {});
   }, [activeCompanyId, partyId, direction]);
   const advance = availableAdvance(storePayments.filter((p) => p.companyId === activeCompanyId && p.partyId === partyId && p.direction === direction), currency);
-  /** Adjust held advances against every open document, or just `docId`. */
-  const [adjustingAdvance, setAdjustingAdvance] = useState(false);
-  const adjustAdvance = async (docId?: string) => {
-    if (!partyId || adjustingAdvance) return;
-    setTouched(true);
-    let applied: Money[];
-    setAdjustingAdvance(true);
-    try {
-      // The server applies them, notes too, and a service advance's GST.
-      applied = (await adjustAdvancesFor(partyId, direction, docId ? [docId] : undefined)).totals;
-    } catch (err) {
-      toast.show(describeError(err, tr), 'error');
-      return;
-    } finally {
-      setAdjustingAdvance(false);
-    }
-    const next = { ...allocations };
-    if (docId) delete next[docId];
-    const kept = docId ? next : {};
-    setAllocations(kept);
-    if (amountFollows) setAmountText(sumOf(kept) ? toAmountInput(money(sumOf(kept), currency)) : '');
-    toast.show(
-      applied.length
-        ? tr('sales:payment.advanceAdjusted', { amount: applied.map((m) => formatMoney(m)).join(', ') })
-        : tr('sales:payment.advanceNothingToAdjust'),
-      applied.length ? 'success' : 'info',
-      { icon: 'cash-refund', detail: `${party?.name ?? ''}` },
-    );
+  /** Held advances are adjusted on the adjustment page: it opens with the party filled in, nothing chosen on it. */
+  const adjustAdvance = () => {
+    if (partyId) router.push(adjustRouteFor(partyId, direction) as never);
   };
 
   const amount = fromMajor(amountText || '0', currency);
@@ -793,7 +768,7 @@ export function PaymentForm({
           <Text variant="small" weight="600">{tr('sales:payment.advanceAvailable', { amount: formatMoney(advance) })}</Text>
           <Text variant="caption" tone="muted">{tr('sales:payment.advanceAvailableHint')}</Text>
         </View>
-        <Button title={tr('sales:payment.adjustAdvance')} onPress={() => void adjustAdvance()} size="sm" variant="secondary" loading={adjustingAdvance} disabled={adjustingAdvance} />
+        <Button title={tr('sales:payment.adjustAdvance')} onPress={adjustAdvance} size="sm" variant="secondary" />
       </Card>
     ) : null;
 
@@ -955,8 +930,7 @@ export function PaymentForm({
 
             {!noAdvance && advance.minor > 0 ? (
               <Pressable
-                onPress={() => void adjustAdvance(o.document.id)}
-                disabled={adjustingAdvance}
+                onPress={adjustAdvance}
                 accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 33, minHeight: 44, alignSelf: 'flex-start' }}
               >

@@ -1,11 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useToast } from '@esmart/ui/components/Toast';
-import { formatMoney } from '@esmart/core/lib/format';
 import type { Payment } from '@esmart/core/types';
 import { api } from '../../remote/api';
 import { RemoteError, describeError } from '../../remote/errors';
-import { adjustAdvancesFor } from '../../remote/queries';
 import { deliverFile } from '../reports/exportFiles';
 import { useSingleFlight } from '../../components/useSingleFlight';
 
@@ -23,14 +22,13 @@ export async function paymentPdf(companyId: string, id: string): Promise<Uint8Ar
 
 /**
  * The actions a payment's page offers besides edit and delete: its PDF (downloaded in a browser,
- * handed to the share sheet on a phone) and adjusting the advance it left. Each runs one at a time, so a
- * second tap (a second adjustment posted) does nothing while the first runs.
+ * handed to the share sheet on a phone, one at a time) and adjusting the advance it left.
  */
 export function usePaymentActions(payment: Payment | undefined) {
   const { t: tr } = useTranslation(['sales', 'common']);
   const toast = useToast();
+  const router = useRouter();
   const pdf = useSingleFlight();
-  const adjust = useSingleFlight();
 
   const sharePdf = () =>
     payment &&
@@ -53,25 +51,13 @@ export function usePaymentActions(payment: Payment | undefined) {
       }
     });
 
-  const adjustAdvance = () =>
-    payment &&
-    adjust.run(async () => {
-      // On the server: notes too, and a service advance's GST.
-      try {
-        const { totals, applied } = await adjustAdvancesFor(payment.partyId, payment.direction, undefined);
-        // A service advance goes only on an invoice whose every line is a service: none open, none of it moved.
-        if (payment.advanceTax && !applied.some((a) => a.sourceType === 'payment' && a.sourceId === payment.id)) {
-          toast.show(tr('sales:payment.advanceNoServiceInvoice'), 'error');
-          return;
-        }
-        toast.show(
-          totals.length ? tr('sales:payment.advanceAdjusted', { amount: totals.map((m) => formatMoney(m)).join(', ') }) : tr('sales:payment.advanceNothingToAdjust'),
-          totals.length ? 'success' : 'info',
-        );
-      } catch (err) {
-        toast.show(describeError(err, tr), 'error');
-      }
-    });
+  // Not applied here: the adjustment page opens with the party filled in, for the person to choose what goes where.
+  const adjustAdvance = () => payment && router.push(adjustRouteFor(payment.partyId, payment.direction) as never);
 
-  return { sharePdf, adjustAdvance, pdfBusy: pdf.busy, adjusting: adjust.busy };
+  return { sharePdf, adjustAdvance, pdfBusy: pdf.busy };
+}
+
+/** The adjustment page for a party, nothing chosen on it: a payment made is the supplier side. */
+export function adjustRouteFor(partyId: string, direction: Payment['direction']): string {
+  return `/(app)/receipts/adjust?partyId=${partyId}${direction === 'paid' ? '&side=supplier' : ''}`;
 }
