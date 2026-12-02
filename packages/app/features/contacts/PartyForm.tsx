@@ -726,7 +726,8 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       {currencyField}
       {termsField}
       {creditLimitField}
-      {openingBalanceField}
+      {/* Opening balance hidden for now; kept to bring back later. */}
+      {/* {openingBalanceField} */}
       {panField}
       {customerTaxFields}
       {supplierTaxFields}
@@ -787,7 +788,8 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       {currencyField}
       {termsField}
       {creditLimitField}
-      {openingBalanceField}
+      {/* Opening balance hidden for now; kept to bring back later. */}
+      {/* {openingBalanceField} */}
       {panField}
       {customerTaxFields}
       {supplierTaxFields}
