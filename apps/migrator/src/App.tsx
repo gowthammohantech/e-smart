@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { api, errorMessage, tokenStore } from './lib/api';
+import { api, errorMessage, serverUrl, tokenStore } from './lib/api';
 import { loadBusiness } from './lib/business';
 import { useTheme } from './lib/theme';
 import { Icon } from './components/Icon';
+import { DoodleScatter } from './components/Doodles';
 import type { Account, Business, PlanResult, SheetPlan, Step } from './types';
 import { SourceScreen } from './screens/SourceScreen';
 import { AccountScreen } from './screens/AccountScreen';
@@ -11,13 +12,13 @@ import { DataScreen } from './screens/DataScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { DoneScreen } from './screens/DoneScreen';
 
-const STEPS: { id: Step; label: string }[] = [
-  { id: 'source', label: 'Where from' },
-  { id: 'account', label: 'Your account' },
-  { id: 'company', label: 'Business' },
-  { id: 'data', label: 'Your data' },
-  { id: 'review', label: 'Review' },
-  { id: 'done', label: 'Done' },
+const STEPS: { id: Step; label: string; hint: string }[] = [
+  { id: 'source', label: 'Where from', hint: 'Pick your source' },
+  { id: 'account', label: 'Your account', hint: 'Sign in or sign up' },
+  { id: 'company', label: 'Business', hint: 'Where data goes' },
+  { id: 'data', label: 'Your data', hint: 'Template and file' },
+  { id: 'review', label: 'Review', hint: 'Check before import' },
+  { id: 'done', label: 'Done', hint: 'See the result' },
 ];
 
 export function App() {
@@ -47,7 +48,8 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
+      <DoodleScatter />
+      <aside className="rail">
         <div className="brand">
           <span className="logo">EB</span>
           <div>
@@ -55,40 +57,61 @@ export function App() {
             <small>Migrator</small>
           </div>
         </div>
-        <div className="actions">
-          {account && (
-            <>
-              <span className="chip" title={business ? `${account.name || account.email} · ${business.name}` : account.email}>
-                <Icon name="user" size={16} />
-                <span>
-                  {account.name || account.email}
-                  {business ? ` · ${business.name}` : ''}
-                </span>
-              </span>
-              <button className="iconbtn" onClick={signOut} aria-label="Sign out" title="Sign out">
-                <Icon name="logout" size={18} />
-              </button>
-            </>
-          )}
-          <button className="iconbtn" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
-          </button>
-        </div>
-      </header>
-
-      <main className="stage">
         <nav className="progress" aria-label="Progress">
-          {STEPS.map((s, i) => (
-            <span key={s.id} style={{ display: 'contents' }}>
-              {i > 0 && <span className={`pline ${i <= at ? 'done' : ''}`} />}
-              <span className={`pstep ${i === at ? 'on' : ''} ${i < at ? 'done' : ''}`} aria-current={i === at ? 'step' : undefined}>
+          <ol className="steps">
+            {STEPS.map((s, i) => (
+              <li key={s.id} className={`pstep ${i === at ? 'on' : ''} ${i < at ? 'done' : ''}`} aria-current={i === at ? 'step' : undefined}>
                 <b>{i < at ? <Icon name="check" size={14} /> : i + 1}</b>
-                <span>{s.label}</span>
-              </span>
-            </span>
-          ))}
+                <span className="pt">
+                  <strong>{s.label}</strong>
+                  <small>{s.hint}</small>
+                </span>
+              </li>
+            ))}
+          </ol>
         </nav>
+        {business && (
+          <div className="railcard">
+            <span className="k">Importing into</span>
+            <strong title={business.name}>{business.name}</strong>
+          </div>
+        )}
+        <div className="railcard">
+          <span className="k">Server</span>
+          <strong title={serverUrl()} style={{ fontSize: 12.5, fontWeight: 600 }}>
+            {serverUrl()}
+          </strong>
+        </div>
+      </aside>
 
+      <div className="content">
+        <header className="topbar">
+          <div className="actions">
+            {account && (
+              <>
+                <span className="chip" title={business ? `${account.name || account.email} · ${business.name}` : account.email}>
+                  <Icon name="user" size={16} />
+                  <span>
+                    {account.name || account.email}
+                    {business ? ` · ${business.name}` : ''}
+                  </span>
+                </span>
+                <button className="iconbtn" onClick={signOut} aria-label="Sign out" title="Sign out">
+                  <Icon name="logout" size={18} />
+                </button>
+              </>
+            )}
+            <button className="iconbtn" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+            </button>
+          </div>
+        </header>
+
+        <main className="stage">
+          <div className="sr-only" role="status" aria-live="polite">
+            Step {at + 1} of {STEPS.length}: {STEPS[at]?.label}
+          </div>
+          <div className="screen" key={step}>
         {step === 'source' && (
           <SourceScreen
             onPick={() => setStep('account')}
@@ -159,7 +182,9 @@ export function App() {
             }}
           />
         )}
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

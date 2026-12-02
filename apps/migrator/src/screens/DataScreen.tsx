@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Icon, type IconName } from '../components/Icon';
+import { useEffect, useRef, useState } from 'react';
+import { ENTITY_ICON, Icon } from '../components/Icon';
 import { ENTITIES, TEMPLATE_VERSION, templateFileName, type Entity, type Group } from '../lib/entities';
 import { buildTemplate, readFile } from '../lib/sheets';
 import { saveFile } from '../lib/save';
@@ -7,7 +7,6 @@ import { sampleSheets, useDemoTools } from '../lib/demo';
 import { plansFromSheets } from '../lib/plans';
 import type { Business, SheetPlan } from '../types';
 
-const ICON: Record<Entity['id'], IconName> = { contacts: 'users', items: 'box', openings: 'scale', journals: 'journal', sales: 'receipt', purchases: 'cart', payments: 'wallet', expenses: 'tag' };
 const GROUPS: { id: Group; help: string }[] = [
   { id: 'Masters', help: 'The people and things everything else refers to. Bring these first.' },
   { id: 'Opening balances', help: 'Where your books stand on the day you start here.' },
@@ -24,6 +23,18 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
   const demo = useDemoTools();
 
   const allSelected = wanted.size === ENTITIES.length;
+
+  // Ctrl+O (or Cmd+O) opens the file chooser, like most desktop apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        input.current?.click();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const toggle = (id: string) =>
     setWanted((prev) => {
@@ -85,7 +96,13 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
             {GROUPS.map((g) => (
               <div key={g.id} className="group">
                 <div>
-                  <h3>{g.id}</h3>
+                  <div className="gh">
+                    <h3>{g.id}</h3>
+                    {g.id === 'Masters' && <span className="badge brand">Start here</span>}
+                    <span className="badge">
+                      {ENTITIES.filter((e) => e.group === g.id && wanted.has(e.id)).length} of {ENTITIES.filter((e) => e.group === g.id).length} selected
+                    </span>
+                  </div>
                   <span className="muted small">{g.help}</span>
                 </div>
                 <div className="entities">
@@ -93,7 +110,7 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
                     <label key={e.id} className={`entity ${wanted.has(e.id) ? 'on' : ''}`}>
                       <input type="checkbox" checked={wanted.has(e.id)} onChange={() => toggle(e.id)} />
                       <span className="ico">
-                        <Icon name={wanted.has(e.id) ? 'check' : ICON[e.id]} size={18} />
+                        <Icon name={wanted.has(e.id) ? 'check' : ENTITY_ICON[e.id]} size={18} />
                       </span>
                       <span>
                         <strong>{e.title}</strong>
@@ -154,6 +171,9 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
                 <button className="btn primary" onClick={() => input.current?.click()}>
                   Browse for a file
                 </button>
+                <span className="muted small">
+                  or press <kbd className="kbd">Ctrl</kbd> + <kbd className="kbd">O</kbd>
+                </span>
               </>
             )}
             <input

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../lib/api';
-import { loadBusiness } from '../lib/business';
+import { loadBusiness, markSetUp } from '../lib/business';
+import { Icon } from '../components/Icon';
 import type { Business } from '../types';
 import { BusinessForm } from './BusinessForm';
 
@@ -13,12 +14,13 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [q, setQ] = useState('');
 
   const load = () =>
     api()
       .GET('/companies')
       .then((res) => {
-        const rows = ((res.data?.data ?? []) as unknown as Listed[]).map((c) => ({ id: c.id, name: c.name }));
+        const rows = ((res.data?.data ?? []) as unknown as Listed[]).map((c) => ({ id: c.id, name: c.name, role: c.role }));
         setList(rows);
         setPicked((p) => p || rows[0]?.id || '');
       })
@@ -32,14 +34,24 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
     setBusy(true);
     setError('');
     try {
-      onPicked(await loadBusiness(id));
+      const business = await loadBusiness(id);
+      // A business made here before this step existed is still marked as not set up on the server; this settles it.
+      await markSetUp();
+      onPicked(business);
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
     }
   };
 
-  if (!list && !error) return <p className="muted"><span className="spinner" /> Loading your businesses…</p>;
+  if (!list && !error)
+    return (
+      <div className="stack tight" style={{ maxWidth: 560 }} role="status" aria-label="Loading your businesses">
+        <div className="skeleton" />
+        <div className="skeleton" />
+        <div className="skeleton" />
+      </div>
+    );
 
   if (list && (list.length === 0 || creating)) {
     return (
@@ -66,15 +78,27 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
         <h1>Which business is this data for?</h1>
         <p className="lead">Everything you import goes into the business you pick. Check the name before you continue.</p>
       </div>
+      {(list ?? []).length > 5 && (
+        <label className="search">
+          <Icon name="search" size={16} />
+          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your businesses" aria-label="Search your businesses" />
+        </label>
+      )}
       <div className="stack tight" style={{ maxWidth: 560 }}>
-        {(list ?? []).map((c) => (
-          <label key={c.id} className={`pick ${picked === c.id ? 'on' : ''}`}>
-            <input type="radio" name="company" checked={picked === c.id} onChange={() => setPicked(c.id)} />
-            <span>
-              <strong>{c.name}</strong>
-            </span>
-          </label>
-        ))}
+        {(list ?? [])
+          .filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()) || c.id === picked)
+          .map((c) => (
+            <label key={c.id} className={`pick ${picked === c.id ? 'on' : ''}`}>
+              <input type="radio" name="company" checked={picked === c.id} onChange={() => setPicked(c.id)} />
+              <span className="avatar" aria-hidden>
+                {initials(c.name)}
+              </span>
+              <span className="who">
+                <strong>{c.name}</strong>
+                {c.role && <span className="muted small">{c.role}</span>}
+              </span>
+            </label>
+          ))}
       </div>
       {error && <div className="notice bad" role="alert">{error}</div>}
       <div className="row">
@@ -91,3 +115,11 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
     </div>
   );
 }
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('') || '?';

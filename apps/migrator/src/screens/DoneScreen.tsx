@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Icon } from '../components/Icon';
+import { ENTITY_ICON, Icon } from '../components/Icon';
+import { Confetti, useCountUp } from '../components/Motion';
 import { ENTITIES } from '../lib/entities';
 import { buildProblemsFile } from '../lib/sheets';
 import { saveFile } from '../lib/save';
@@ -10,6 +11,7 @@ export function DoneScreen({ business, results, onAnother }: { business: Busines
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const created = results.reduce((n, r) => n + r.sent.created, 0);
+  const shown = useCountUp(created);
   const rows = results.map((r) => ({ r, problems: problemsOf(r.parsed, r.sent) }));
   const skipped = rows.reduce((n, x) => n + x.problems.length, 0);
 
@@ -37,35 +39,43 @@ export function DoneScreen({ business, results, onAnother }: { business: Busines
 
   return (
     <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <h1>{created > 0 ? 'Your data is in' : 'Nothing new was imported'}</h1>
-        <p className="lead">
-          {created > 0 ? (
-            <>
-              We added <strong>{created}</strong> {created === 1 ? 'record' : 'records'} to <strong>{business.name}</strong>. Open Elixir Books Smart to see them.
-            </>
-          ) : (
-            <>Every row was already in {business.name} or needs fixing. See below.</>
-          )}
-        </p>
+      <div className="success">
+        <span className={`tick ${created > 0 ? '' : 'none'}`} aria-hidden>
+          <Icon name={created > 0 ? 'check' : 'info'} size={32} />
+        </span>
+        <div className="hero" style={{ marginBottom: 0, flex: 1, minWidth: 260 }}>
+          <h1>{created > 0 ? 'Your data is in' : 'Nothing new was imported'}</h1>
+          <p className="lead">
+            {created > 0 ? (
+              <>
+                We added <strong>{created}</strong> {created === 1 ? 'record' : 'records'} to <strong>{business.name}</strong>. Open Elixir Books Smart to see them.
+              </>
+            ) : (
+              <>Every row was already in {business.name} or needs fixing. See below.</>
+            )}
+          </p>
+        </div>
+        {created > 0 && <span className="bignum">{shown}</span>}
+        {created > 0 && <Confetti />}
       </div>
 
       <div className="grid">
-        {rows.map(({ r, problems }) => {
+        {rows.map(({ r, problems }, i) => {
           const entity = ENTITIES.find((e) => e.id === r.plan.entity);
           return (
-            <div key={r.plan.id} className="card stack tight">
-              <h2>{entity?.title}</h2>
-              <span className="muted small">From “{r.plan.sheet.name}”</span>
-              <div className="stats">
-                <span className="stat" style={{ background: 'var(--good-soft)', color: 'var(--good)' }}>
-                  {r.sent.created} added
+            <div key={r.plan.id} className="card rescard staggered" style={{ animationDelay: `${150 + i * 70}ms` }}>
+              <div className="top">
+                <span className="ico">
+                  <Icon name={ENTITY_ICON[r.plan.entity] ?? 'file'} size={18} />
                 </span>
-                {problems.length > 0 && (
-                  <span className="stat" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
-                    {problems.length} left out
-                  </span>
-                )}
+                <div>
+                  <h2>{entity?.title}</h2>
+                  <span className="muted small">From “{r.plan.sheet.name}”</span>
+                </div>
+              </div>
+              <div className="stats">
+                <span className="stat good">{r.sent.created} added</span>
+                {problems.length > 0 && <span className="stat warn">{problems.length} left out</span>}
               </div>
             </div>
           );

@@ -4,8 +4,7 @@ import { unitCodeOf } from '@esmart/core/domain/itemImport';
 import { isValidGstin, normalizeGstin } from '@esmart/core/domain/gstin';
 import { fromMajor, money, toMajor, type Money } from '@esmart/core/lib/money';
 import { api, errorMessage } from './api';
-import { importedBefore, remember } from './ledger';
-import { findParty, missingParty, loadAccounts, loadCategories, loadItems, loadParties, loadSupplierBillNumbers, partyKey, type AccountRef, type ItemRef } from './lookups';
+import { findParty, missingParty, loadAccounts, loadCategories, loadItems, loadParties, documentChecker, loadExpenseCounts, loadPaymentCounts, partyKey, takeMatch, type AccountRef, type ItemRef } from './lookups';
 import { col, emptyResult, inChunks, norm, pool, shape, tally, toIsoDate, withoutExamples, type Ctx, type Entity, type Env, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
 
 const get = (row: string[], mapping: Mapping, key: string) => (mapping[key] !== undefined ? (row[mapping[key]!] ?? '').trim() : '');
@@ -237,9 +236,8 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
     async send(values, dryRun, env): Promise<SendResult> {
       const recs = values as DocRecord[];
       const [parties, items] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId)]);
-      const before = importedBefore(env.companyId, cfg.id);
+      const inBooks = await documentChecker(env.companyId, cfg.kind as 'invoice' | 'purchaseBill');
       const status = env.options.save === 'issue' ? 'issued' : 'draft';
-      const supplierNumbers = new Map<string, Set<string>>();
       const itemBy = new Map<string, ItemRef>();
       for (const i of items) {
         itemBy.set(`sku:${norm(i.sku)}`, i);
@@ -252,8 +250,8 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
       for (const [index, rec] of recs.entries()) {
         const key = `${cfg.kind}|${norm(rec.number)}|${partyKey(rec.party || rec.gstin || '')}|${rec.date}`;
         const fail = (message: string): Plan => ({ index, key, outcome: { index, status: 'invalid', message } });
-        if (before.has(key) || seen.has(key)) {
-          plans.push({ index, key, outcome: { index, status: 'duplicate', message: 'Already imported from this computer.' } });
+        if (seen.has(key)) {
+          plans.push({ index, key, outcome: { index, status: 'duplicate', message: `${rec.number} appears twice in this file.` } });
           continue;
         }
         const found = findParty(parties, rec.party, rec.gstin);
@@ -262,13 +260,9 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
           plans.push(fail(missingParty(env, rec.party, rec.gstin, found.problem)));
           continue;
         }
-        if (found.party && cfg.kind === 'purchaseBill') {
-          let numbers = supplierNumbers.get(found.party.id);
-          if (!numbers) supplierNumbers.set(found.party.id, (numbers = await loadSupplierBillNumbers(env.companyId, found.party.id).catch(() => new Set<string>())));
-          if (numbers.has(norm(rec.number))) {
-            plans.push({ index, key, outcome: { index, status: 'duplicate', message: `${found.party.name} already has a bill numbered ${rec.number}.` } });
-            continue;
-          }
+        if (found.party && (await inBooks(found.party.id, rec.number))) {
+          plans.push({ index, key, outcome: { index, status: 'duplicate', message: `${found.party.name} already has ${rec.number} in the books.` } });
+          continue;
         }
         const lines: Record<string, unknown>[] = [];
         let problem = '';
@@ -321,16 +315,13 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
       const results: Outcome[] = plans.map((p) => p.outcome ?? { index: p.index, status: 'created' });
       if (!dryRun) {
         const todo = plans.filter((p) => p.body);
-        const done: string[] = [];
         await pool(todo, 4, async (p) => {
           try {
             await api().POST('/companies/{companyId}/documents', { params: { path: { companyId: env.companyId } }, body: p.body as never });
-            done.push(p.key);
           } catch (err) {
             results[p.index] = { index: p.index, status: 'invalid', message: errorMessage(err) };
           }
         });
-        remember(env.companyId, cfg.id, done);
       }
       return tally(results);
     },
@@ -461,20 +452,20 @@ export const PAYMENTS: Entity = {
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as PaymentRecord[];
     const [parties, accounts] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId)]);
-    const before = importedBefore(env.companyId, 'payments');
+    const dates = recs.map((r) => r.date).sort();
+    const inBooks = dates.length ? await loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : new Map<string, number>();
     const results: Outcome[] = [];
-    const todo: { index: number; key: string; body: Record<string, unknown> }[] = [];
-    const seen = new Set<string>();
+    const todo: { index: number; body: Record<string, unknown> }[] = [];
     for (const [index, rec] of recs.entries()) {
-      const key = `${rec.direction}|${rec.date}|${rec.amount.minor}|${partyKey(rec.party || rec.gstin || '')}|${norm(rec.reference ?? '')}`;
-      if (before.has(key) || seen.has(key)) {
-        results[index] = { index, status: 'duplicate', message: 'Already imported from this computer.' };
-        continue;
-      }
       const found = findParty(parties, rec.party, rec.gstin);
       const pendingParty = env.pending.parties.has(partyKey(rec.party)) || (!!rec.gstin && env.pending.parties.has(normalizeGstin(rec.gstin)));
       if (!found.party && !(dryRun && pendingParty)) {
         results[index] = { index, status: 'invalid', message: missingParty(env, rec.party, rec.gstin, found.problem) };
+        continue;
+      }
+      // Already in the books: the same money, day, contact and reference. Each earlier payment covers one row.
+      if (found.party && takeMatch(inBooks, `${rec.direction}|${rec.date}|${rec.amount.minor}|${found.party.id}|${norm(rec.reference ?? '')}`)) {
+        results[index] = { index, status: 'duplicate', message: 'A payment like this is already in the books.' };
         continue;
       }
       const chosen = pickAccount(accounts, rec.account, rec.method);
@@ -482,11 +473,9 @@ export const PAYMENTS: Entity = {
         results[index] = { index, status: 'invalid', message: chosen.problem };
         continue;
       }
-      seen.add(key);
       results[index] = { index, status: 'created' };
       todo.push({
         index,
-        key,
         body: {
           direction: rec.direction,
           partyId: found.party?.id,
@@ -502,16 +491,13 @@ export const PAYMENTS: Entity = {
       });
     }
     if (!dryRun) {
-      const done: string[] = [];
       await pool(todo, 4, async (t) => {
         try {
           await api().POST('/companies/{companyId}/payments', { params: { path: { companyId: env.companyId } }, body: t.body as never });
-          done.push(t.key);
         } catch (err) {
           results[t.index] = { index: t.index, status: 'invalid', message: errorMessage(err) };
         }
       });
-      remember(env.companyId, 'payments', done);
     }
     return tally(results);
   },
@@ -614,15 +600,18 @@ export const EXPENSES: Entity = {
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as ExpenseRecord[];
     const [parties, accounts, categories] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), loadCategories(env.companyId)]);
-    const before = importedBefore(env.companyId, 'expenses');
+    const dates = recs.map((r) => r.date).sort();
+    const inBooks = dates.length ? await loadExpenseCounts(env.companyId, dates[0], dates[dates.length - 1]) : new Map<string, number>();
     const categoryId = new Map(categories.map((c) => [norm(c.name), c.id]));
     const results: Outcome[] = [];
-    const todo: { index: number; key: string; rec: ExpenseRecord; account: AccountRef; method: string }[] = [];
-    const seen = new Set<string>();
+    const todo: { index: number; rec: ExpenseRecord; account: AccountRef; method: string }[] = [];
     for (const [index, rec] of recs.entries()) {
-      const key = `${rec.date}|${norm(rec.category)}|${rec.amount.minor}|${norm(rec.reference ?? '')}|${norm(rec.notes ?? '')}`;
-      if (before.has(key) || seen.has(key)) {
-        results[index] = { index, status: 'duplicate', message: 'Already imported from this computer.' };
+      // Already in the books: the same day, category, amount, reference and notes (as they would be saved).
+      const unmatched = rec.supplier && !findParty(parties, rec.supplier).party ? `Supplier: ${rec.supplier}` : '';
+      const saved = [rec.notes, unmatched].filter(Boolean).join(' · ');
+      const cat = categoryId.get(norm(rec.category));
+      if (cat && takeMatch(inBooks, `${rec.date}|${cat}|${rec.amount.minor}|${norm(rec.reference ?? '')}|${norm(saved)}`)) {
+        results[index] = { index, status: 'duplicate', message: 'An expense like this is already in the books.' };
         continue;
       }
       const chosen = pickAccount(accounts, rec.account, rec.method);
@@ -630,9 +619,8 @@ export const EXPENSES: Entity = {
         results[index] = { index, status: 'invalid', message: chosen.problem };
         continue;
       }
-      seen.add(key);
       results[index] = { index, status: 'created' };
-      todo.push({ index, key, rec, account: chosen.account, method: chosen.method });
+      todo.push({ index, rec, account: chosen.account, method: chosen.method });
     }
     if (!dryRun) {
       // Categories the business does not have yet, added once each before the expenses that use them.
@@ -646,7 +634,6 @@ export const EXPENSES: Entity = {
           for (const t of todo.filter((x) => norm(x.rec.category) === norm(name))) results[t.index] = { index: t.index, status: 'invalid', message: `The category ${name} could not be added: ${errorMessage(err)}` };
         }
       }
-      const done: string[] = [];
       await pool(
         todo.filter((t) => results[t.index].status === 'created'),
         4,
@@ -671,13 +658,11 @@ export const EXPENSES: Entity = {
                 ...(notes && { notes }),
               } as never,
             });
-            done.push(t.key);
           } catch (err) {
             results[t.index] = { index: t.index, status: 'invalid', message: errorMessage(err) };
           }
         },
       );
-      remember(env.companyId, 'expenses', done);
     }
     return tally(results);
   },

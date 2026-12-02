@@ -42,13 +42,65 @@ export async function loadCategories(companyId: string): Promise<CategoryRef[]> 
   return ((res.data as { data?: CategoryRef[] } | undefined)?.data ?? []).map((c) => ({ id: c.id, name: c.name }));
 }
 
-/** The supplier's own numbers on bills already saved for a supplier: a bill with the same one is the same bill. */
-export async function loadSupplierBillNumbers(companyId: string, partyId: string): Promise<Set<string>> {
-  const rows = await all<{ supplierDocNumber?: string; status?: string }>(
-    async (cursor) =>
-      (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: ['purchaseBill'], partyId, limit: 200, cursor } as never } })).data as Page<{ supplierDocNumber?: string; status?: string }> | undefined,
-  );
-  return new Set(rows.filter((r) => r.status !== 'cancelled' && r.supplierDocNumber).map((r) => norm(r.supplierDocNumber!)));
+/**
+ * Whether the books already hold a document of this kind with this number for this contact. The list does not
+ * show the number a document had where it came from, so a contact that has documents is searched by number
+ * and each hit is opened to compare. A contact with none costs nothing. Cancelled ones don't count.
+ */
+export async function documentChecker(companyId: string, kind: 'invoice' | 'purchaseBill'): Promise<(partyId: string, number: string) => Promise<boolean>> {
+  type Row = { id: string; number?: string; partyId?: string; supplierDocNumber?: string; status?: string };
+  const rows = await all<Row>(async (cursor) => (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: [kind], limit: 200, cursor } as never } })).data as Page<Row> | undefined);
+  const byParty = new Map<string, Row[]>();
+  for (const r of rows) {
+    if (!r.partyId || r.status === 'cancelled' || r.status === 'rejected') continue;
+    byParty.set(r.partyId, [...(byParty.get(r.partyId) ?? []), r]);
+  }
+  return async (partyId, number) => {
+    const mine = byParty.get(partyId);
+    if (!mine?.length) return false;
+    const n = norm(number);
+    if (mine.some((d) => norm(d.number ?? '') === n || (d.supplierDocNumber && norm(d.supplierDocNumber) === n))) return true;
+    const found = (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: [kind], partyId, q: number, limit: 100 } as never } })).data as Page<Row> | undefined;
+    for (const hit of found?.data ?? []) {
+      if (hit.status === 'cancelled' || hit.status === 'rejected') continue;
+      const full = (await api().GET('/companies/{companyId}/documents/{id}', { params: { path: { companyId, id: hit.id } } })).data as { reference?: string } | undefined;
+      if (full?.reference && norm(full.reference) === n) return true;
+    }
+    return false;
+  };
+}
+
+type Counted = Map<string, number>;
+const bump = (m: Counted, key: string) => m.set(key, (m.get(key) ?? 0) + 1);
+
+/** Uses up one earlier match for a key: true while the books still hold one the file's row can be. */
+export function takeMatch(m: Counted, key: string): boolean {
+  const n = m.get(key) ?? 0;
+  if (n <= 0) return false;
+  m.set(key, n - 1);
+  return true;
+}
+
+/**
+ * How many payments the books already hold for each "direction | date | amount | contact | reference", between
+ * two dates. A count, not a yes/no: two real payments alike in every way are two rows, and a file holding both
+ * is only called imported once the books hold both.
+ */
+export async function loadPaymentCounts(companyId: string, from: string, to: string): Promise<Counted> {
+  type Row = { direction: string; partyId: string; date: string; amount: { minor: number }; reference?: string };
+  const rows = await all<Row>(async (cursor) => (await api().GET('/companies/{companyId}/payments', { params: { path: { companyId }, query: { from, to, limit: 200, cursor } as never } })).data as Page<Row> | undefined);
+  const out: Counted = new Map();
+  for (const r of rows) bump(out, `${r.direction}|${r.date}|${r.amount.minor}|${r.partyId}|${norm(r.reference ?? '')}`);
+  return out;
+}
+
+/** The same for expenses: "date | category | amount | reference | notes". */
+export async function loadExpenseCounts(companyId: string, from: string, to: string): Promise<Counted> {
+  type Row = { categoryId: string; date: string; amount: { minor: number }; reference?: string; notes?: string };
+  const rows = await all<Row>(async (cursor) => (await api().GET('/companies/{companyId}/expenses', { params: { path: { companyId }, query: { from, to, limit: 200, cursor } as never } })).data as Page<Row> | undefined);
+  const out: Counted = new Map();
+  for (const r of rows) bump(out, `${r.date}|${r.categoryId}|${r.amount.minor}|${norm(r.reference ?? '')}|${norm(r.notes ?? '')}`);
+  return out;
 }
 
 /** A name or GSTIN in a sheet, found among the business's contacts. A GSTIN wins; a name must match only one. */
