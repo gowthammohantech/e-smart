@@ -20,6 +20,7 @@ import { money } from '../../lib/wire';
 import { rateToBase } from '../documents/engine';
 import { assertOpeningOpen, ledgerKeyUse } from '../books/usage';
 import { businessDate } from '@esmart/core/lib/date';
+import { formatMoney } from '@esmart/core/lib/format';
 
 const P = schema.parties;
 type PartyRow = typeof P.$inferSelect;
@@ -102,8 +103,9 @@ async function withBalance(ctx: Ctx<'getParty'>, row: PartyRow) {
 async function assertCanDeactivate(db: DbOrTx, companyId: string, party: PartyRow, day: string) {
   const D = schema.documents;
   const sides: ('customer' | 'supplier')[] = party.kind === 'both' ? ['customer', 'supplier'] : [party.kind === 'supplier' ? 'supplier' : 'customer'];
-  let owed = 0;
-  for (const side of sides) owed += (await partyBalances(db, companyId, [party], day, side)).get(party.id)?.outstanding ?? 0;
+  // What is due on each side: from them as a customer, to them as a supplier.
+  const due = new Map<'customer' | 'supplier', number>();
+  for (const side of sides) due.set(side, (await partyBalances(db, companyId, [party], day, side)).get(party.id)?.outstanding ?? 0);
   const [holds] = await db
     .select({ id: P.id })
     .from(P)
@@ -124,13 +126,19 @@ async function assertCanDeactivate(db: DbOrTx, companyId: string, party: PartyRo
       ),
     );
   const openCount = open?.n ?? 0;
-  const reasons = [
-    owed > 0 ? 'dues still to settle' : null,
+  // Said the way a person would: what is left on them, then what to do.
+  const amount = (minor: number) => formatMoney({ minor, currency: party.currency.trim() });
+  const fromThem = due.get('customer') ?? 0;
+  const toThem = due.get('supplier') ?? 0;
+  const left = [
+    fromThem > 0 ? `${amount(fromThem)} still to collect` : null,
+    toThem > 0 ? `${amount(toThem)} still to pay them` : null,
     holds ? 'an advance or credit not yet adjusted' : null,
-    openCount ? `${openCount} open document${openCount === 1 ? '' : 's'} (drafts, quotes, orders)` : null,
+    openCount ? `${openCount === 1 ? 'an open document' : `${openCount} open documents`} (a draft, quote or order)` : null,
   ].filter((r): r is string => !!r);
-  if (reasons.length) {
-    throw conflict('PARTY_HAS_OPEN_ITEMS', `${party.name.trim()} can't be made inactive while it has ${reasons.join(', ')}. Settle or close them first`);
+  if (left.length) {
+    const list = left.length === 1 ? left[0] : `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`;
+    throw conflict('PARTY_HAS_OPEN_ITEMS', `${party.name.trim()} has ${list}. Clear ${left.length === 1 ? 'it' : 'these'} first, then make them inactive.`);
   }
 }
 
