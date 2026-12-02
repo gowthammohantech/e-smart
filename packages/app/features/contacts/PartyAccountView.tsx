@@ -193,7 +193,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
       </Text>
       <View style={{ flexDirection: desktop ? 'row' : 'column', gap: desktop ? t.spacing.xl : t.spacing.lg }}>
         <View style={{ flex: 1 }}>
-          {opening.minor !== 0 || desktop ? (
+          {/* Only a party that has an opening balance: a new one has none, the form no longer taking it. */}
+          {opening.minor !== 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: 6 }}>
               <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: t.c.muted }} />
               <Text variant="small" style={{ flex: 1 }}>
@@ -341,6 +342,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
   // A customer's sales returns sit among the lines on their dates, amount and balance blank: they move nothing.
   const extraReturns = salesReturns.filter((r) => !lines.some((e) => e.entityId === r.entityId));
   const entries = (data?.entries ?? []).reduce<Entry[]>((out, e) => {
+    // No opening row for a party without an opening balance.
+    if (e.entityType === 'opening' && opening.minor === 0) return out;
     if (e.entityType !== 'opening') out.push(...extraReturns.filter((r) => (r.date ?? '') < (e.date ?? '') && !out.includes(r)));
     out.push(e);
     return out;

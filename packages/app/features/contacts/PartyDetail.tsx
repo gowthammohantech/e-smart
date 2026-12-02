@@ -401,7 +401,8 @@ export function PartyDetail({ party }: { party: Party }) {
         ...(party.creditLimit && party.creditLimit.minor > 0
           ? [{ label: tr('contacts:form.creditLimit'), value: `${formatMoney(party.creditLimit)} · ${tr(party.creditLimitBlocks ? 'contacts:form.creditLimitBlocksShort' : 'contacts:form.creditLimitWarnsShort')}` }]
           : []),
-        { label: tr('contacts:form.openingBalance'), value: formatMoney(party.openingBalance) },
+        // Only a party that has one: the form no longer takes an opening balance, so a new party has none to show.
+        ...((party.openingBalance?.minor ?? 0) !== 0 ? [{ label: tr('contacts:form.openingBalance'), value: formatMoney(party.openingBalance) }] : []),
         {
           label: tr('contacts:form.billingAddress'),
           value: [party.billingAddress?.line1, party.billingAddress?.city, party.billingAddress?.state, party.billingAddress?.postalCode]
