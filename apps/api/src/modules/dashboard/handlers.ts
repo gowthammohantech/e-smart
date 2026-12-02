@@ -298,7 +298,7 @@ export const dashboardHandlers = defineHandlers({
       metrics.collected(ctx, branches, period),
       ifPrevious(s, (p) => metrics.collected(ctx, branches, p)),
       metrics.salesTrend(ctx, branches, s.buckets),
-      ctx.db.select({ kind: D.kind, n: count() }).from(D).where(and(mine, inArray(D.kind, ['invoice', 'quote', 'salesOrder', 'delivery', 'salesReturn', 'creditNote', 'debitNote']))).groupBy(D.kind),
+      ctx.db.select({ kind: D.kind, n: count() }).from(D).where(and(mine, inArray(D.kind, ['invoice', 'quote', 'proforma', 'salesOrder', 'delivery', 'salesReturn', 'creditNote', 'debitNote']))).groupBy(D.kind),
       ctx.db.select({ n: count() }).from(P).where(and(eq(P.companyId, ctx.company.id), eq(P.direction, 'received'), metrics.inBranches(P.branchId, branches))),
       ctx.db.select({ n: count() }).from(schema.eInvoices).innerJoin(D, eq(D.id, schema.eInvoices.documentId)).where(and(mine, eq(schema.eInvoices.status, 'generated'))),
       ctx.db

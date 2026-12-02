@@ -89,7 +89,7 @@ export function PaymentDetailDesktop() {
   const [refunding, setRefunding] = useState(false);
   // A refund names the receipt it paid back; fetched so its number shows.
   const refundOf = usePaymentRecord(payment?.refundOf).data;
-  const { sharePdf, adjustAdvance, pdfBusy, adjusting } = usePaymentActions(payment);
+  const { sharePdf, adjustAdvance, pdfBusy } = usePaymentActions(payment);
   const stacked = useBreakpoint() === 'tablet';
 
   if (!payment && remote.isLoading) return <LoadingView />;
@@ -286,7 +286,7 @@ export function PaymentDetailDesktop() {
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: t.spacing.sm, marginLeft: 'auto' }}>
                   {isIn ? <Button title={tr('sales:refund.action')} size="sm" variant="ghost" icon="cash-refund" onPress={() => setRefunding(true)} /> : null}
-                  <Button title={tr('sales:payment.adjustAdvance')} size="sm" variant="secondary" loading={adjusting} disabled={adjusting} onPress={() => void adjustAdvance()} />
+                  <Button title={tr('sales:payment.adjustAdvance')} size="sm" variant="secondary" onPress={() => void adjustAdvance()} />
                 </View>
               </Card>
             ) : null}

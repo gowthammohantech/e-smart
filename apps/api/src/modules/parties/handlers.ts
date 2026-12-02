@@ -20,6 +20,7 @@ import { money } from '../../lib/wire';
 import { rateToBase } from '../documents/engine';
 import { assertOpeningOpen, ledgerKeyUse } from '../books/usage';
 import { businessDate } from '@esmart/core/lib/date';
+import { formatMoney } from '@esmart/core/lib/format';
 
 const P = schema.parties;
 type PartyRow = typeof P.$inferSelect;
@@ -93,6 +94,54 @@ async function withBalance(ctx: Ctx<'getParty'>, row: PartyRow) {
 }
 
 /** Documents, payments, expenses, e-way bills or vouchers that point at the party. */
+/**
+ * A party is made inactive only with nothing left open on it: no dues either way (its opening balance
+ * included), no advance or credit not yet adjusted, and no unfinished document (a draft or request, a
+ * quote or proforma awaiting an answer, a confirmed order, goods received but not billed). Inactive, it
+ * leaves the pickers, so what is still open on it would be out of reach.
+ */
+async function assertCanDeactivate(db: DbOrTx, companyId: string, party: PartyRow, day: string) {
+  const D = schema.documents;
+  const sides: ('customer' | 'supplier')[] = party.kind === 'both' ? ['customer', 'supplier'] : [party.kind === 'supplier' ? 'supplier' : 'customer'];
+  // What is due on each side: from them as a customer, to them as a supplier.
+  const due = new Map<'customer' | 'supplier', number>();
+  for (const side of sides) due.set(side, (await partyBalances(db, companyId, [party], day, side)).get(party.id)?.outstanding ?? 0);
+  const [holds] = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(...partyFilters(companyId, { holding: 'credit' }), eq(P.id, party.id)));
+  const [open] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(D)
+    .where(
+      and(
+        eq(D.companyId, companyId),
+        eq(D.partyId, party.id),
+        or(
+          inArray(D.status, ['draft', 'requested']),
+          and(inArray(D.kind, ['quote', 'proforma']), eq(D.status, 'sent')),
+          and(inArray(D.kind, ['salesOrder', 'purchaseOrder']), eq(D.status, 'confirmed')),
+          and(eq(D.kind, 'goodsReceipt'), eq(D.status, 'received')),
+        ),
+      ),
+    );
+  const openCount = open?.n ?? 0;
+  // Said the way a person would: what is left on them, then what to do.
+  const amount = (minor: number) => formatMoney({ minor, currency: party.currency.trim() });
+  const fromThem = due.get('customer') ?? 0;
+  const toThem = due.get('supplier') ?? 0;
+  const left = [
+    fromThem > 0 ? `${amount(fromThem)} still to collect` : null,
+    toThem > 0 ? `${amount(toThem)} still to pay them` : null,
+    holds ? 'an advance or credit not yet adjusted' : null,
+    openCount ? `${openCount === 1 ? 'an open document' : `${openCount} open documents`} (a draft, quote or order)` : null,
+  ].filter((r): r is string => !!r);
+  if (left.length) {
+    const list = left.length === 1 ? left[0] : `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`;
+    throw conflict('PARTY_HAS_OPEN_ITEMS', `${party.name.trim()} has ${list}. Clear ${left.length === 1 ? 'it' : 'these'} first, then make them inactive.`);
+  }
+}
+
 async function usage(db: DbOrTx, companyId: string, partyId: string): Promise<string | null> {
   const checks: [string, SQL][] = [
     ['documents', sql`select 1 from documents where company_id = ${companyId} and party_id = ${partyId} limit 1`],
@@ -295,6 +344,7 @@ export const partiesHandlers = defineHandlers({
         throw unprocessable([{ field: 'openingBalance', message: 'This party’s opening balance comes from its opening invoices or bills; cancel those, or leave this at zero', severity: 'blocking' }], 'OPENING_DOCUMENTS_EXIST');
       }
     }
+    if (ctx.body.status === 'inactive' && current.status !== 'inactive') await assertCanDeactivate(ctx.db, ctx.company.id, current, today(ctx.now));
     const code = ctx.body.code?.trim() || current.code;
     const row = await ctx.db.transaction(async (tx) => {
       if (code !== current.code) {

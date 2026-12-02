@@ -53,6 +53,7 @@ export default function SalesTab() {
   const tiles = useSectionTiles('sales', {
     invoices: count('invoice'),
     quotes: count('quote'),
+    proformas: count('proforma'),
     salesOrders: count('salesOrder'),
     deliveries: count('delivery'),
     salesReturns: count('salesReturn'),

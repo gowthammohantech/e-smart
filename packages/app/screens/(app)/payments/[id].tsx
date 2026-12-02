@@ -57,7 +57,7 @@ export default function PaymentDetail() {
   // A refund names the receipt it paid back; fetched so its number shows.
   const refundOfQuery = usePaymentRecord(payment?.refundOf);
   const refundOf = refundOfQuery.data;
-  const { sharePdf, adjustAdvance, pdfBusy, adjusting } = usePaymentActions(payment);
+  const { sharePdf, adjustAdvance, pdfBusy } = usePaymentActions(payment);
 
   if (!payment && remote.isLoading) return <LoadingView />;
   if (!payment) {
@@ -238,7 +238,7 @@ export default function PaymentDetail() {
             ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: t.spacing.sm }}>
               {isIn ? <Button title={tr('sales:refund.action')} size="sm" variant="ghost" icon="cash-refund" onPress={() => setRefunding(true)} /> : null}
-              <Button title={tr('sales:payment.adjustAdvance')} size="sm" variant="secondary" loading={adjusting} disabled={adjusting} onPress={() => void adjustAdvance()} />
+              <Button title={tr('sales:payment.adjustAdvance')} size="sm" variant="secondary" onPress={() => void adjustAdvance()} />
             </View>
           </Card>
         ) : null}
