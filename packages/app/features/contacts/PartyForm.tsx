@@ -363,10 +363,15 @@ export function PartyForm({ kind: routeKind, party }: { kind: PartyKind; party?:
       creditLimit: creditLimit ? fromMajor(creditLimit, currency) : undefined,
       // Only means something with a limit to be over.
       creditLimitBlocks: sellsTo(kind) && Number(creditLimit) > 0 && creditLimitBlocks ? true : undefined,
-      openingBalance: openingBalance && hasLedger(kind) ? fromMajor(openingBalance, currency) : zero(currency),
-      openingBalanceDate: openingBalance && hasLedger(kind) ? openingDate : undefined,
-      // Said only when it isn't the kind's usual side, so most records stay as they were.
-      openingBalanceSide: openingBalance && hasLedger(kind) && openingSide !== usualSide(kind) ? openingSide : undefined,
+      // The opening balance is hidden on the form for now, and sent as zero: saving a party clears one it had.
+      // Kept to bring back with the field:
+      // openingBalance: openingBalance && hasLedger(kind) ? fromMajor(openingBalance, currency) : zero(currency),
+      // openingBalanceDate: openingBalance && hasLedger(kind) ? openingDate : undefined,
+      // // Said only when it isn't the kind's usual side, so most records stay as they were.
+      // openingBalanceSide: openingBalance && hasLedger(kind) && openingSide !== usualSide(kind) ? openingSide : undefined,
+      openingBalance: zero(currency),
+      openingBalanceDate: undefined,
+      openingBalanceSide: undefined,
       paymentTermsDays: terms,
       customFields,
       notes: notes.trim() || undefined,
