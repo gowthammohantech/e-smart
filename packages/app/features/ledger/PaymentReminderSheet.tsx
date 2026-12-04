@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
+import { useIsDesktop } from '@esmart/ui/theme/breakpoints';
 import { Text } from '@esmart/ui/components/Text';
 import { Card } from '@esmart/ui/components/Card';
 import { Button } from '@esmart/ui/components/Button';
@@ -22,6 +23,11 @@ export function PaymentReminderSheet({ party, rows, onClose }: { party: Party | 
   const { t: tr } = useTranslation(['sales', 'common']);
   const toast = useToast();
   const baseCurrency = useBaseCurrency();
+  const desktop = useIsDesktop();
+  // A phone splits the footer between the two; a desktop dialog keeps each at its own width at the
+  // right. Split there, the footer is only as wide as the two labels, and the wider WhatsApp one was
+  // squeezed into its own padding.
+  const half = desktop ? undefined : { flex: 1 };
 
   const text = party
     ? tr('sales:aging.reminderMessage', {
@@ -48,7 +54,7 @@ export function PaymentReminderSheet({ party, rows, onClose }: { party: Party | 
           <Button
             title={tr('sales:aging.whatsapp')}
             icon="whatsapp"
-            style={{ flex: 1 }}
+            style={half}
             onPress={() => {
               const phone = (party?.phone ?? '').replace(/[^0-9]/g, '');
               onClose();
@@ -62,7 +68,7 @@ export function PaymentReminderSheet({ party, rows, onClose }: { party: Party | 
             title={tr('sales:aging.email')}
             variant="secondary"
             icon="email-outline"
-            style={{ flex: 1 }}
+            style={half}
             onPress={() => {
               onClose();
               Linking.openURL(`mailto:${party?.email ?? ''}?subject=${encodeURIComponent(tr('sales:aging.reminderSubject'))}&body=${encodeURIComponent(text)}`).then(
