@@ -22,7 +22,7 @@ import { StatRow, StatTile } from '@esmart/ui/components/StatTile';
 import type { BusinessDocument, DocStatus, DocumentKind, Party, Payment } from '@esmart/core/types';
 import type { OutstandingDoc } from '@esmart/core/domain/receivables';
 import { formatMoney } from '@esmart/core/lib/format';
-import { formatDate } from '@esmart/core/lib/date';
+import { formatDate, newestFirst } from '@esmart/core/lib/date';
 import { money, type Money } from '@esmart/core/lib/money';
 import { paymentMethodLabel } from '@esmart/core/labels';
 
@@ -109,7 +109,9 @@ export function PartyDetail({ party }: { party: Party }) {
         outstanding: o.outstanding as Money,
         daysOverdue: o.daysOverdue ?? 0,
         bucket: o.bucket,
-      })) as OutstandingDoc[],
+      }))
+      // Newest first, as the documents and receipts tabs are; the server sends them by due date.
+      .sort((a, b) => newestFirst(a.document, b.document)) as OutstandingDoc[],
     [aging],
   );
 
