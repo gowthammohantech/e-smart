@@ -866,6 +866,18 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
           : undefined;
   const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
+  // A credit or debit note's reason is on the phone's first step, and required: Continue stays on the
+  // step until it is picked, marking the field and saying why (rather than a button greyed for no
+  // reason the person can see).
+  const noteReasonMissing = step === 0 && isNote && !draft.noteReason;
+  const advance = () => {
+    if (noteReasonMissing) {
+      setShowFieldErrors(true);
+      toast.show(tr('sales:editor.noteReasonRequired'), 'error');
+      return;
+    }
+    setStep((s) => s + 1);
+  };
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -2293,7 +2305,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               {step < STEPS.length - 1 ? (
                 <Button
                   title={tr('sales:editor.continue')}
-                  onPress={() => setStep((s) => s + 1)}
+                  onPress={advance}
                   disabled={!canAdvance}
                   style={{ flex: 2 }}
                 />
