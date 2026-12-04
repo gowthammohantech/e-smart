@@ -14,6 +14,8 @@ export type ExportOptions = {
   includeAttachments?: boolean;
   /** Tables the company's plan doesn't include (stock without inventory, expenses without expenses): left out of a CSV export. */
   skipTables?: string[];
+  /** Columns of a kept table the plan doesn't include (an item's stock fields without inventory): left out of its CSV. */
+  skipColumns?: Record<string, string[]>;
 };
 
 /** The CSV tables each plan module brings: on a plan without it, they aren't exported. */
@@ -25,6 +27,21 @@ export const MODULE_TABLES: Partial<Record<Module, string[]>> = {
 /** The CSV tables a plan leaves out. A JSON backup keeps every table, so nothing kept from a higher plan is lost. */
 export function tablesOffPlan(plan: PlanTier): string[] {
   return (Object.entries(MODULE_TABLES) as [Module, string[]][]).filter(([m]) => !hasModule(plan, m)).flatMap(([, tables]) => tables);
+}
+
+/** The CSV columns each plan module brings to a table every plan has: items keep stock only with inventory. */
+export const MODULE_COLUMNS: Partial<Record<Module, Record<string, string[]>>> = {
+  inventory: { items: ['track_inventory', 'opening_stock', 'opening_stock_date', 'reorder_level'] },
+};
+
+/** The CSV columns a plan leaves out, by table. A JSON backup keeps them, as it keeps every table. */
+export function columnsOffPlan(plan: PlanTier): Record<string, string[]> {
+  const off: Record<string, string[]> = {};
+  for (const [m, byTable] of Object.entries(MODULE_COLUMNS) as [Module, Record<string, string[]>][]) {
+    if (hasModule(plan, m)) continue;
+    for (const [table, columns] of Object.entries(byTable)) off[table] = [...(off[table] ?? []), ...columns];
+  }
+  return off;
 }
 export type BuiltFile = { body: Buffer; contentType: string; extension: string };
 
@@ -177,7 +194,8 @@ async function csvZip(db: DbOrTx, deps: Deps, companyId: string, opts: ExportOpt
       const pays = new Set((await rowsOf(db, tables.get('payments')!, companyId, opts)).map((p) => p.id));
       rows = rows.filter((r) => pays.has(r.payment_id));
     }
-    files[`${name}.csv`] = strToU8(toCsv(s.columns, rows));
+    const skip = opts.skipColumns?.[name] ?? [];
+    files[`${name}.csv`] = strToU8(toCsv(s.columns.filter((c) => !skip.includes(c)), rows));
   }
   if (opts.includeAttachments && tables.has('attachments')) {
     for (const f of await attachmentFiles(deps, await rowsOf(db, tables.get('attachments')!, companyId))) {
