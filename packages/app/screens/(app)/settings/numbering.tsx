@@ -228,17 +228,21 @@ export default function NumberingSettings() {
           />
           <PickerField label={tr('settings:numbering.resetPolicy')} value={tr(RESET_LABELS[resetPolicy])} onPress={() => setResetOpen(true)} icon="restart" />
         </View>
-      </Sheet>
 
-      <SelectSheet
-        visible={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title={tr('settings:numbering.resetPolicy')}
-        options={(Object.keys(RESET_LABELS) as NumberingSeries['resetPolicy'][]).map((k) => ({ value: k, label: tr(RESET_LABELS[k]) }))}
-        value={resetPolicy}
-        onSelect={(v) => setResetPolicy(v as NumberingSeries['resetPolicy'])}
-        searchable={false}
-      />
+        {/* Inside the edit sheet, not beside it: both are Modals, and iOS presents a Modal from the
+            screen it is mounted in. That screen is already presenting the edit sheet and can't present
+            a second, so a sibling picker never showed on iOS (Android stacks them). Nested, it is
+            presented on top of the edit sheet everywhere. */}
+        <SelectSheet
+          visible={resetOpen}
+          onClose={() => setResetOpen(false)}
+          title={tr('settings:numbering.resetPolicy')}
+          options={(Object.keys(RESET_LABELS) as NumberingSeries['resetPolicy'][]).map((k) => ({ value: k, label: tr(RESET_LABELS[k]) }))}
+          value={resetPolicy}
+          onSelect={(v) => setResetPolicy(v as NumberingSeries['resetPolicy'])}
+          searchable={false}
+        />
+      </Sheet>
     </View>
   );
 }
