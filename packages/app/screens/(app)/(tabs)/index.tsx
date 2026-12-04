@@ -107,7 +107,8 @@ export default function Home() {
     { icon: 'file-document-outline', label: tr('reports:home.attn.draftInvoices'), count: hub?.draftInvoices ?? 0, route: '/(app)/sales/invoices?status=draft', tone: 'warning' },
     { icon: 'file-percent-outline', label: tr('reports:home.attn.openQuotes'), count: hub?.openQuotes ?? 0, route: '/(app)/sales/quotes', tone: 'info' },
     { icon: 'package-variant', label: tr('reports:home.attn.lowStock'), count: hub?.lowStockCount ?? 0, route: '/(app)/inventory/low-stock', tone: 'warning' },
-    { icon: 'shield-alert-outline', label: tr('reports:home.attn.eInvoiceRejected'), count: compliance.eInvoice.failed, route: '/(app)/compliance', tone: 'danger' },
+    // Straight to the Rejected filter; on Free that is the GST tab, with a way back here.
+    { icon: 'shield-alert-outline', label: tr('reports:home.attn.eInvoiceRejected'), count: compliance.eInvoice.failed, route: full ? '/(app)/compliance?einvoice=failed' : '/(app)/(tabs)/gst?tab=eInvoice&einvoice=failed&from=home', tone: 'danger' },
     { icon: 'clock-alert-outline', label: tr('reports:home.attn.ewbExpiring'), count: compliance.expiringSoon, route: '/(app)/compliance?tab=eway', tone: 'warning' },
   ] as AttentionItem[]).filter((a) => a.count > 0 && canOpen(a.route));
   const attentionShown = allAttention ? attention : attention.slice(0, LIST_ROWS);
@@ -328,7 +329,8 @@ export default function Home() {
               caption={compliance.eInvoice.failed ? tr('nav:home.eInvoiceRejected', { count: compliance.eInvoice.failed }) : tr('nav:home.eInvoiceReported')}
               // Both cards name their tab: the GST tab stays mounted and would keep the last one.
               // `from=home`: the GST tab then shows a way back here (a tab has no back of its own).
-              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice&from=home')}
+              // Names its filter too: the Rejected item above may have left the mounted tab on `failed`.
+              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice&einvoice=done&from=home')}
             />
             <StatTile
               label={tr('reports:home.ewayBills')}
