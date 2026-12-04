@@ -866,14 +866,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
           : undefined;
   const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
-  // A credit or debit note's reason is on the phone's first step, and required: Continue stays on the
-  // step until it is picked, marking the field and saying why (rather than a button greyed for no
-  // reason the person can see).
-  const noteReasonMissing = step === 0 && isNote && !draft.noteReason;
+  // A credit or debit note's reason, and a sales return's, are on the phone's first step, and
+  // required: Continue stays on the step until one is picked, marking the field and saying why
+  // (rather than a button greyed for no reason the person can see).
+  const reasonMissing =
+    step !== 0 ? undefined : isNote && !draft.noteReason ? tr('sales:editor.noteReasonRequired') : stockOnly && !draft.returnReason ? tr('sales:return.reasonRequired') : undefined;
   const advance = () => {
-    if (noteReasonMissing) {
+    if (reasonMissing) {
       setShowFieldErrors(true);
-      toast.show(tr('sales:editor.noteReasonRequired'), 'error');
+      toast.show(reasonMissing, 'error');
       return;
     }
     setStep((s) => s + 1);
@@ -1426,6 +1427,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onPress={() => setReturnReasonOpen(true)}
         icon="text-box-outline"
         required
+        error={showFieldErrors && !draft.returnReason ? tr('sales:return.reasonRequired') : undefined}
         hint={tr('sales:return.reasonHint')}
       />
     ) : null;
