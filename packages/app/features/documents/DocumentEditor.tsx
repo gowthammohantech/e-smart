@@ -865,20 +865,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         : missingHsn.length
           ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
           : undefined;
-  const canAdvance = step === 0 ? !!draft.partyId : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
-  // A credit or debit note's reason, and a sales return's, are on the phone's first step, and
-  // required: Continue stays on the step until one is picked, marking the field and saying why
-  // (rather than a button greyed for no reason the person can see).
-  const reasonMissing =
-    step !== 0 ? undefined : isNote && !draft.noteReason ? tr('sales:editor.noteReasonRequired') : stockOnly && !draft.returnReason ? tr('sales:return.reasonRequired') : undefined;
-  const advance = () => {
-    if (reasonMissing) {
-      setShowFieldErrors(true);
-      toast.show(reasonMissing, 'error');
-      return;
-    }
-    setStep((s) => s + 1);
-  };
+  // A credit or debit note's reason, and a sales return's, are on the phone's first step, and required:
+  // Continue stays off until one is picked, as it does until the party is.
+  const reasonMissing = (isNote && !draft.noteReason) || (stockOnly && !draft.returnReason);
+  const canAdvance = step === 0 ? !!draft.partyId && !reasonMissing : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
+  // With the party picked, the reason is the one thing Continue waits on: its field says so, on a
+  // phone's step (a desktop has one page, and says so when it is saved).
+  const markReason = showFieldErrors || (!desktop && step === 0 && !!draft.partyId);
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -1427,7 +1420,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onPress={() => setReturnReasonOpen(true)}
         icon="text-box-outline"
         required
-        error={showFieldErrors && !draft.returnReason ? tr('sales:return.reasonRequired') : undefined}
+        error={markReason && !draft.returnReason ? tr('sales:return.reasonRequired') : undefined}
         hint={tr('sales:return.reasonHint')}
       />
     ) : null;
@@ -1438,7 +1431,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onPress={() => setReasonOpen(true)}
         icon="text-box-outline"
         required
-        error={showFieldErrors && !draft.noteReason ? tr('sales:editor.noteReasonRequired') : undefined}
+        error={markReason && !draft.noteReason ? tr('sales:editor.noteReasonRequired') : undefined}
         hint={tr('sales:editor.noteReasonHint')}
       />
     ) : null;
@@ -2307,7 +2300,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               {step < STEPS.length - 1 ? (
                 <Button
                   title={tr('sales:editor.continue')}
-                  onPress={advance}
+                  onPress={() => setStep((s) => s + 1)}
                   disabled={!canAdvance}
                   style={{ flex: 2 }}
                 />
