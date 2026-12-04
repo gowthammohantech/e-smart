@@ -865,13 +865,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         : missingHsn.length
           ? tr('sales:editor.linesMissingHsn', { count: missingHsn.length, names: missingHsn.map((l) => l.name).join(', ') })
           : undefined;
-  // A credit or debit note's reason, and a sales return's, are on the phone's first step, and required:
-  // Continue stays off until one is picked, as it does until the party is.
+  // A credit or debit note's reason, and a sales return's, are required: on a phone Continue stays off
+  // until one is picked (it is on the first step), as it does until the party is; on a desktop's one
+  // page Finalise and Save & send do. A draft may still be kept without one.
   const reasonMissing = (isNote && !draft.noteReason) || (stockOnly && !draft.returnReason);
   const canAdvance = step === 0 ? !!draft.partyId && !reasonMissing : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
-  // With the party picked, the reason is the one thing Continue waits on: its field says so, on a
-  // phone's step (a desktop has one page, and says so when it is saved).
-  const markReason = showFieldErrors || (!desktop && step === 0 && !!draft.partyId);
+  // With the party picked, the reason is what those buttons wait on: its field says so.
+  const markReason = showFieldErrors || (!!draft.partyId && (desktop || step === 0));
 
   // A new exchange rate restates the lines' rates, the charges and fixed discounts at it, each keeping its value
   // in the base currency. A rate is typed digit by digit, so each is worked from where the prices stood before
@@ -2184,7 +2184,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                           requestFinalize();
                         }}
                         loading={saving}
-                        disabled={saveHeld || !draft.partyId || draft.lines.length === 0}
+                        disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
                       />
                     ) : null}
                     <Button
@@ -2196,7 +2196,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                         requestFinalize();
                       }}
                       loading={saving}
-                      disabled={saveHeld || !draft.partyId || draft.lines.length === 0}
+                      disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
                     />
                   </View>
                   )
