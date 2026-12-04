@@ -327,7 +327,8 @@ export default function Home() {
               loading={!compliance.loaded}
               caption={compliance.eInvoice.failed ? tr('nav:home.eInvoiceRejected', { count: compliance.eInvoice.failed }) : tr('nav:home.eInvoiceReported')}
               // Both cards name their tab: the GST tab stays mounted and would keep the last one.
-              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice')}
+              // `from=home`: the GST tab then shows a way back here (a tab has no back of its own).
+              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice&from=home')}
             />
             <StatTile
               label={tr('reports:home.ewayBills')}
@@ -336,7 +337,7 @@ export default function Home() {
               icon="truck-fast-outline"
               loading={!compliance.loaded}
               caption={compliance.expiringSoon ? tr('nav:home.ewbExpiring', { count: compliance.expiringSoon }) : tr('nav:home.ewbActive')}
-              onPress={() => router.push('/(app)/(tabs)/gst?tab=eway')}
+              onPress={() => router.push('/(app)/(tabs)/gst?tab=eway&from=home')}
             />
           </StatRow>
           )}
