@@ -31,6 +31,7 @@ import type { DocStatus } from '@esmart/core/types';
 import { statusLabel } from '@esmart/core/labels';
 import { PairedBars } from '@esmart/ui/components/charts/PairedBars';
 import { StatusBar } from '@esmart/ui/components/charts/StatusBar';
+import { DonutChart } from '@esmart/ui/components/charts/DonutChart';
 import { seriesColor } from '@esmart/ui/theme/chartColors';
 import { HubState } from '../../../features/dashboard/HubState';
 import { PeriodBar } from '../../../features/dashboard/PeriodBar';
@@ -44,8 +45,6 @@ import { useIsDesktop } from '@esmart/ui/theme/breakpoints';
 
 /** Rows a home list shows before View all, so two boxes side by side stay close in height. */
 const LIST_ROWS = 4;
-/** Accounts the Cash box lists. */
-const CASH_ROWS = 4;
 
 export default function Home() {
   const t = useTheme();
@@ -426,7 +425,7 @@ export default function Home() {
               key: 'cash',
               node: (
                 <>
-                  <SectionHeader title={tr('reports:dash.home.cash')} action={hub.cash.accounts.length > CASH_ROWS ? tr('nav:shell.viewAll') : undefined} onAction={() => router.push('/(app)/settings/accounts' as never)} />
+                  <SectionHeader title={tr('reports:dash.home.cash')} />
                   <Card style={[{ gap: t.spacing.md }, fill]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                       <Text variant="h2" weight="700" tone={hub.cash.total.minor < 0 ? 'bad' : 'default'}>
@@ -434,7 +433,15 @@ export default function Home() {
                       </Text>
                       <Text variant="caption" tone="muted">{tr('reports:dash.home.cashAccounts', { count: hub.cash.accounts.length })}</Text>
                     </View>
-                    {hub.cash.accounts.slice(0, CASH_ROWS).map((a) => (
+                    {/* Every account, each its own colour; hovering (or pressing) a slice names it in the centre. */}
+                    <DonutChart
+                      slices={hub.cash.accounts.map((a) => ({ label: a.name, value: a.balance }))}
+                      maxSlices={Math.max(1, hub.cash.accounts.length)}
+                      valueAs="amount"
+                      centerLabel={tr('reports:dash.home.cash')}
+                    />
+                    {/* A ring can't draw nothing or less than nothing: those accounts are listed, so none goes missing. */}
+                    {hub.cash.accounts.filter((a) => a.balance.minor <= 0).map((a) => (
                       <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                         <Icon name={a.type === 'cash' ? 'cash-multiple' : 'bank'} size={16} color={t.c.muted} />
                         <Text variant="small" style={{ flex: 1 }} numberOfLines={1}>{a.name}</Text>
