@@ -810,6 +810,7 @@
     "budget": "Set a lower monthly budget",
     "budgetHint": "Keep AI use below the plan's allowance. It can't go above it.",
     "ownerOnly": "Only the owner can change the budget.",
+    "demoOnly": "The demo doesn't save changes. Create your free account to set a budget.",
     "budgetLabel": "AI actions a month",
     "budgetInvalid": "Enter a whole number",
     "save": "Save",
