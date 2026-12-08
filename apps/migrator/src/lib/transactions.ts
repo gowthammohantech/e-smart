@@ -755,12 +755,13 @@ export const OPENINGS: Entity = {
       const { data, error } = await api().POST('/companies/{companyId}/documents/openings/import', { params: { path: { companyId: env.companyId } }, body: { rows: chunk as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    }, 500);
+    }, dryRun ? 500 : 50);
     const results = res.results.map((r) => {
       const rec = recs[r.index];
       if (r.status !== 'invalid' || !/^No contact /.test(r.message ?? '')) return r;
       // In the check, a contact this same file is about to add does not exist yet: that is not a problem.
-      if (dryRun && env.pending.parties.has(partyKey(rec.party))) return { ...r, status: 'created' as const, message: undefined };
+      // The party is a GSTIN when the row has a valid one, so a contact this file adds is known by that as well as by its name.
+      if (dryRun && (env.pending.parties.has(partyKey(rec.party)) || env.pending.parties.has(normalizeGstin(rec.party)))) return { ...r, status: 'created' as const, message: undefined };
       return { ...r, message: missingParty(env, rec.party, undefined, r.message) };
     });
     return tally(results);

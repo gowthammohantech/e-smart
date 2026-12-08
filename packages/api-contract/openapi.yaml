@@ -66,6 +66,7 @@ tags:
   - { name: Settings, description: 'Tax, expense categories, payment accounts, currencies, numbering, transporters' }
   - { name: Parties, description: 'Customers and suppliers' }
   - { name: Catalog, description: 'Items (goods and services)' }
+  - { name: Migration, description: "Reading a business's data from the platform it is moving from" }
   - { name: Documents, description: 'Quotes, orders, deliveries, invoices, returns, POs, receipts, bills' }
   - { name: Compliance, description: 'GST e-invoice (IRP) and e-way bills' }
   - { name: Payments, description: 'Payments received and made' }
@@ -1671,6 +1672,65 @@ paths:
                         status: { type: string, enum: [created, duplicate, invalid] }
                         id: { type: string }
                         issues: { type: array, items: { $ref: '#/components/schemas/ComplianceIssue' } }
+
+  # ------------------------------------------------------------------ Migration
+  /companies/{companyId}/migration/{source}/connect:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/MigrationSource' }
+    post:
+      tags: [Migration]
+      operationId: connectMigrationSource
+      summary: Find the person's account in the platform they are moving from
+      description: >-
+        Checks that an account exists in the other platform under this email and returns what can be read from
+        it, each as a short-lived `id` to hand to `extractMigrationSource`. Nothing is read or written yet. The
+        password is accepted but, for now, not checked (the platform's own sign-in is not reachable from here),
+        so this proves only that the email is known. Who may ask is limited to people who can import into the business.
+      x-roles: [owner, admin, accountant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MigrationConnectRequest' }
+      responses:
+        '200':
+          description: The accounts found under that email
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MigrationConnected' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/FeatureUnavailable' }
+  /companies/{companyId}/migration/{source}/extract:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/MigrationSource' }
+    post:
+      tags: [Migration]
+      operationId: extractMigrationSource
+      summary: Read what the business's plan can use from the platform they are moving from
+      description: >-
+        Reads, without changing anything there, the records the company's plan can hold (on Free: customers, items
+        and sales invoices) and returns them as sheets laid out like the Migrator's own templates, so the same
+        review and import steps handle them. Where a kind of record could be saved in more than one way (an
+        invoice as an opening balance or as a normal invoice) each way is a `target` and the person chooses.
+      x-roles: [owner, admin, accountant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MigrationExtractRequest' }
+      responses:
+        '200':
+          description: What was found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MigrationExtract' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/FeatureUnavailable' }
 
   # ------------------------------------------------------------------ Catalog
   /companies/{companyId}/items/import:
@@ -6982,6 +7042,7 @@ components:
     CompanyId: { name: companyId, in: path, required: true, schema: { type: string, example: cmp_vertex } }
     Id: { name: id, in: path, required: true, schema: { type: string } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, format: uuid } }
+    MigrationSource: { name: source, in: path, required: true, description: The platform the data comes from, schema: { type: string, enum: [elixir-books] } }
     AppVersion: { name: X-App-Version, in: header, required: false, description: The app's version (`web` from the web app); older than the server's minimum gets 426, schema: { type: string, example: 1.0.5 } }
     IfMatch: { name: If-Match, in: header, required: false, description: ETag from the last read, schema: { type: string } }
     Q: { name: q, in: query, description: Free-text search, schema: { type: string } }
@@ -8481,6 +8542,87 @@ components:
       properties:
         ok: { type: boolean }
         issues: { type: array, items: { $ref: '#/components/schemas/ComplianceIssue' } }
+    MigrationConnectRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, minLength: 3, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 200, description: 'Accepted, and not yet checked' }
+    MigrationConnected:
+      type: object
+      required: [source, email, accounts]
+      properties:
+        source: { type: string }
+        email: { type: string }
+        accounts:
+          type: array
+          description: What can be read under that email. Hand `id` to `extractMigrationSource`; it lapses after half an hour.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              detail: { type: string }
+    MigrationExtractRequest:
+      type: object
+      required: [connection]
+      properties:
+        connection: { type: string, minLength: 1, maxLength: 2000, description: 'The `id` of an account from `connectMigrationSource`' }
+    MigrationSheet:
+      type: object
+      required: [name, rows]
+      properties:
+        name: { type: string }
+        rows:
+          type: array
+          description: The first row is the header; every row has the same number of cells.
+          items: { type: array, items: { type: string } }
+    MigrationTarget:
+      type: object
+      required: [entity, label, sheet]
+      properties:
+        entity: { type: string, enum: [contacts, items, sales, openings, purchases, payments, expenses, journals], description: 'The Migrator kind of data the sheet is laid out as' }
+        label: { type: string }
+        hint: { type: string }
+        sheet: { $ref: '#/components/schemas/MigrationSheet' }
+    MigrationDataset:
+      type: object
+      required: [id, title, count, targets]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        blurb: { type: string }
+        count: { type: integer, description: 'Records found, not rows: an invoice with three lines is one' }
+        preview:
+          type: object
+          description: A plain list of the records for the person to look over, the same whichever way they are saved. Capped; `count` is the real total.
+          required: [columns, rows]
+          properties:
+            columns: { type: array, items: { type: string } }
+            rows: { type: array, items: { type: array, items: { type: string } } }
+        targets:
+          type: array
+          minItems: 1
+          description: Ways to save it. One means no choice; several mean the person chooses, and the first is the suggestion.
+          items: { $ref: '#/components/schemas/MigrationTarget' }
+    MigrationExtract:
+      type: object
+      required: [source, business, datasets, skipped]
+      properties:
+        source: { type: string }
+        business: { type: string }
+        datasets: { type: array, items: { $ref: '#/components/schemas/MigrationDataset' } }
+        skipped:
+          type: array
+          description: Things found and left out, with the reason
+          items:
+            type: object
+            required: [label, count, reason]
+            properties:
+              label: { type: string }
+              count: { type: integer }
+              reason: { type: string }
     CancelRequest:
       type: object
       required: [reasonCode]

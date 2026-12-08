@@ -4,22 +4,42 @@ import { loadBusiness } from './lib/business';
 import { useTheme } from './lib/theme';
 import { Icon } from './components/Icon';
 import { DoodleScatter } from './components/Doodles';
-import type { Account, Business, PlanResult, SheetPlan, Step } from './types';
+import { BrandWordmark } from './components/Brand';
+import { CONNECTORS } from './lib/connectors';
+import { SOURCES, type Source } from './lib/sources';
+import type { Account, Business, Connection, PlanResult, SheetPlan, Step } from './types';
 import { SourceScreen } from './screens/SourceScreen';
 import { AccountScreen } from './screens/AccountScreen';
 import { CompanyScreen } from './screens/CompanyScreen';
+import { ConnectScreen } from './screens/ConnectScreen';
 import { DataScreen } from './screens/DataScreen';
+import { FindingsScreen } from './screens/FindingsScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { DoneScreen } from './screens/DoneScreen';
 
-const STEPS: { id: Step; label: string; hint: string }[] = [
+type StepInfo = { id: Step; label: string; hint: string };
+
+const STEPS: StepInfo[] = [
   { id: 'source', label: 'Where from', hint: 'Pick your source' },
   { id: 'account', label: 'Your account', hint: 'Sign in or sign up' },
   { id: 'company', label: 'Business', hint: 'Where data goes' },
-  { id: 'data', label: 'Your data', hint: 'Template and file' },
+  { id: 'data', label: 'Your data', hint: 'Bring your data' },
   { id: 'review', label: 'Review', hint: 'Check before import' },
   { id: 'done', label: 'Done', hint: 'See the result' },
 ];
+
+/**
+ * The steps for the chosen source. Before one is chosen they are the same for everyone, and say nothing about any
+ * source. A file has its template and file; a platform read by signing in has one more step, to connect, and then
+ * what was found there.
+ */
+function stepsFor(source: Source | undefined): StepInfo[] {
+  if (!source) return STEPS;
+  if (source.kind === 'connector') {
+    return STEPS.flatMap((s) => (s.id === 'data' ? [{ id: 'connect' as const, label: 'Connect', hint: `Link your ${source.name} account` }, { ...s, hint: 'Choose what to bring' }] : [s]));
+  }
+  return STEPS.map((s) => (s.id === 'data' ? { ...s, hint: 'Template and file' } : s));
+}
 
 export function App() {
   const { theme, toggle } = useTheme();
@@ -28,9 +48,17 @@ export function App() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [plans, setPlans] = useState<SheetPlan[]>([]);
   const [results, setResults] = useState<PlanResult[]>([]);
+  // Nothing is chosen until the person picks a source, and picking again starts clean.
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [connection, setConnection] = useState<Connection | null>(null);
   const [, bump] = useState(0);
 
-  const at = STEPS.findIndex((s) => s.id === step);
+  const source = SOURCES.find((s) => s.id === sourceId);
+  const connector = source?.kind === 'connector' ? CONNECTORS[source.id] : undefined;
+  const steps = stepsFor(step === 'source' ? undefined : source);
+  // Where the person goes once a business is chosen: to connect their old account, or to bring a file.
+  const afterBusiness: Step = connector ? 'connect' : 'data';
+  const at = steps.findIndex((s) => s.id === step);
 
   const signOut = async () => {
     try {
@@ -41,6 +69,7 @@ export function App() {
     tokenStore.set(null);
     setAccount(null);
     setBusiness(null);
+    setConnection(null);
     setPlans([]);
     setResults([]);
     setStep('account');
@@ -51,15 +80,12 @@ export function App() {
       <DoodleScatter />
       <aside className="rail">
         <div className="brand">
-          <span className="logo">EB</span>
-          <div>
-            Elixir Books Smart
-            <small>Migrator</small>
-          </div>
+          <BrandWordmark height={36} />
+          <small className="brand-sub">Smart · Migrator</small>
         </div>
         <nav className="progress" aria-label="Progress">
           <ol className="steps">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <li key={s.id} className={`pstep ${i === at ? 'on' : ''} ${i < at ? 'done' : ''}`} aria-current={i === at ? 'step' : undefined}>
                 <b>{i < at ? <Icon name="check" size={14} /> : i + 1}</b>
                 <span className="pt">
@@ -74,6 +100,14 @@ export function App() {
           <div className="railcard">
             <span className="k">Importing into</span>
             <strong title={business.name}>{business.name}</strong>
+          </div>
+        )}
+        {connection && source && (
+          <div className="railcard">
+            <span className="k">Moving from</span>
+            <strong title={`${source.name} · ${connection.name}`}>
+              {source.name} · {connection.name}
+            </strong>
           </div>
         )}
         <div className="railcard">
@@ -109,31 +143,43 @@ export function App() {
 
         <main className="stage">
           <div className="sr-only" role="status" aria-live="polite">
-            Step {at + 1} of {STEPS.length}: {STEPS[at]?.label}
+            Step {at + 1} of {steps.length}: {steps[at]?.label}
           </div>
           <div className="screen" key={step}>
         {step === 'source' && (
           <SourceScreen
-            onPick={() => setStep('account')}
+            onPick={(id) => {
+              setSourceId(id);
+              setConnection(null);
+              setPlans([]);
+              setStep('account');
+            }}
             onServerChange={() => {
               setAccount(null);
               setBusiness(null);
+              setConnection(null);
               bump((n) => n + 1);
             }}
           />
         )}
         {step === 'account' && (
           <AccountScreen
-            onBack={() => setStep('source')}
+            onBack={() => {
+              setSourceId(null);
+              setConnection(null);
+              setPlans([]);
+              setStep('source');
+            }}
             onSignedIn={(a, businessId) => {
               setAccount(a);
               setBusiness(null);
+              setConnection(null);
               // A business just created here is already the one to use; anyone else picks theirs.
               if (!businessId) return setStep('company');
               loadBusiness(businessId)
                 .then((b) => {
                   setBusiness(b);
-                  setStep('data');
+                  setStep(afterBusiness);
                 })
                 .catch(() => setStep('company'));
             }}
@@ -144,12 +190,38 @@ export function App() {
             preselect={business?.id}
             onBack={() => setStep('account')}
             onPicked={(b) => {
+              // What an old account was read for is read for one business, so another business reads it again.
+              if (b.id !== business?.id) setConnection(null);
               setBusiness(b);
+              setStep(afterBusiness);
+            }}
+          />
+        )}
+        {step === 'connect' && business && connector && (
+          <ConnectScreen
+            def={connector}
+            business={business}
+            onBack={() => setStep('company')}
+            onConnected={(c) => {
+              setConnection(c);
+              setPlans([]);
               setStep('data');
             }}
           />
         )}
-        {step === 'data' && business && (
+        {step === 'data' && business && connector && connection && (
+          <FindingsScreen
+            def={connector}
+            business={business}
+            connection={connection}
+            onBack={() => setStep('connect')}
+            onReady={(p) => {
+              setPlans(p);
+              setStep('review');
+            }}
+          />
+        )}
+        {step === 'data' && business && !connector && (
           <DataScreen
             business={business}
             onBack={() => setStep('company')}
@@ -164,6 +236,7 @@ export function App() {
             business={business}
             plans={plans}
             setPlans={setPlans}
+            from={connector ? source?.name : undefined}
             onBack={() => setStep('data')}
             onDone={(r) => {
               setResults(r);
@@ -175,6 +248,7 @@ export function App() {
           <DoneScreen
             business={business}
             results={results}
+            from={connector ? source?.name : undefined}
             onAnother={() => {
               setPlans([]);
               setResults([]);

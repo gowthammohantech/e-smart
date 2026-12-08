@@ -56,18 +56,16 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
   if (list && (list.length === 0 || creating)) {
     return (
       <div className="stack">
-        <div className="hero">
-          <h1>{list.length === 0 ? 'Set up your business' : 'Add a business'}</h1>
-          <p className="lead">{list.length === 0 ? 'This account has no business yet. Add one to bring your data into.' : 'Create a new business to bring your data into.'}</p>
-        </div>
-        <BusinessForm onCreated={(id) => void open(id)} />
         {creating && (
-          <div>
-            <button className="btn link" onClick={() => setCreating(false)}>
-              ← Choose an existing business
-            </button>
-          </div>
+          <button className="btn link backlink" onClick={() => setCreating(false)}>
+            <Icon name="back" size={16} /> Choose an existing business
+          </button>
         )}
+        <BusinessForm
+          title={list.length === 0 ? 'Set up your business' : 'Add a business'}
+          subtitle={list.length === 0 ? 'This account has no business yet. Add one to bring your data into.' : 'Create a new business to bring your data into.'}
+          onCreated={(id) => void open(id)}
+        />
       </div>
     );
   }

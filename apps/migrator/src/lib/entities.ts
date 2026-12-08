@@ -45,6 +45,12 @@ const ITEM_FIELDS: Field[] = [
   { key: 'description', label: 'Description' },
 ];
 
+/**
+ * A real import adds each row one at a time on the server, so a big batch outruns the request's time and the app
+ * would give up on rows the server then adds anyway. Small batches finish well inside it; a check is quick, so it stays large.
+ */
+const REAL_BATCH = 50;
+
 export const CONTACTS: Entity = {
   id: 'contacts',
   group: 'Masters',
@@ -93,7 +99,7 @@ export const CONTACTS: Entity = {
       const { data, error } = await api().POST('/companies/{companyId}/parties/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    });
+    }, dryRun ? 500 : REAL_BATCH);
   },
   planNeeds: (records, ctx) => needs(ctx, 'purchases', 'Suppliers', (records as { kind: string }[]).filter((r) => r.kind === 'supplier' || r.kind === 'both').length),
   preview: [
@@ -161,7 +167,7 @@ export const ITEMS: Entity = {
       const { data, error } = await api().POST('/companies/{companyId}/items/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    });
+    }, dryRun ? 500 : REAL_BATCH);
   },
   preview: [
     { label: 'SKU', value: (i: { sku: string }) => i.sku },

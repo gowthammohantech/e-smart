@@ -52,7 +52,7 @@ async function makeBusiness(label: string, plan: 'free' | 'business'): Promise<B
   }
   await api().POST('/companies/{companyId}/payment-accounts', {
     params: { path: { companyId: id } },
-    body: { name: 'Matrix Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+    body: { name: 'Matrix Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
   });
   return loadBusiness(id);
 }

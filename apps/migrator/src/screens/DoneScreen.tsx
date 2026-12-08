@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { ENTITY_ICON, Icon } from '../components/Icon';
 import { Confetti, useCountUp } from '../components/Motion';
+import { BrandMark } from '../components/Brand';
 import { ENTITIES } from '../lib/entities';
 import { buildProblemsFile } from '../lib/sheets';
 import { saveFile } from '../lib/save';
+import { WEB_APP_URL, openExternal } from '../lib/links';
 import type { Business, PlanResult } from '../types';
 import { problemsOf } from './ReviewScreen';
 
-export function DoneScreen({ business, results, onAnother }: { business: Business; results: PlanResult[]; onAnother: () => void }) {
+export function DoneScreen({ business, results, from, onAnother }: { business: Business; results: PlanResult[]; /** The platform the data was read from, when it was not a file the person brought. */ from?: string; onAnother: () => void }) {
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const created = results.reduce((n, r) => n + r.sent.created, 0);
@@ -39,56 +41,52 @@ export function DoneScreen({ business, results, onAnother }: { business: Busines
 
   return (
     <div className="stack">
-      <div className="success">
-        <span className={`tick ${created > 0 ? '' : 'none'}`} aria-hidden>
-          <Icon name={created > 0 ? 'check' : 'info'} size={32} />
-        </span>
-        <div className="hero" style={{ marginBottom: 0, flex: 1, minWidth: 260 }}>
-          <h1>{created > 0 ? 'Your data is in' : 'Nothing new was imported'}</h1>
-          <p className="lead">
-            {created > 0 ? (
-              <>
-                We added <strong>{created}</strong> {created === 1 ? 'record' : 'records'} to <strong>{business.name}</strong>. Open Elixir Books Smart to see them.
-              </>
-            ) : (
-              <>Every row was already in {business.name} or needs fixing. See below.</>
-            )}
-          </p>
+      <section className={`celebrate ${created > 0 ? '' : 'none'}`}>
+        <div className="cel-main">
+          {created > 0 ? (
+            <BrandMark size={34} tile />
+          ) : (
+            <span className="tick none" aria-hidden>
+              <Icon name="info" size={28} />
+            </span>
+          )}
+          <div className="stack tight">
+            <h1>{created > 0 ? 'Your data is in' : 'Nothing new was imported'}</h1>
+            <p className="lead">
+              {created > 0 ? (
+                <>
+                  Everything that passed the check is now in <strong>{business.name}</strong>. Open it to see your records.
+                </>
+              ) : (
+                <>Every row was already in {business.name} or needs fixing. See below.</>
+              )}
+            </p>
+          </div>
         </div>
-        {created > 0 && <span className="bignum">{shown}</span>}
+        {created > 0 && (
+          <div className="cel-num" aria-label={`${created} ${created === 1 ? 'record' : 'records'} added`}>
+            <strong>{shown}</strong>
+            <small>{created === 1 ? 'record added' : 'records added'}</small>
+          </div>
+        )}
         {created > 0 && <Confetti />}
-      </div>
-
-      <div className="grid">
-        {rows.map(({ r, problems }, i) => {
-          const entity = ENTITIES.find((e) => e.id === r.plan.entity);
-          return (
-            <div key={r.plan.id} className="card rescard staggered" style={{ animationDelay: `${150 + i * 70}ms` }}>
-              <div className="top">
-                <span className="ico">
-                  <Icon name={ENTITY_ICON[r.plan.entity] ?? 'file'} size={18} />
-                </span>
-                <div>
-                  <h2>{entity?.title}</h2>
-                  <span className="muted small">From “{r.plan.sheet.name}”</span>
-                </div>
-              </div>
-              <div className="stats">
-                <span className="stat good">{r.sent.created} added</span>
-                {problems.length > 0 && <span className="stat warn">{problems.length} left out</span>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      </section>
 
       {skipped > 0 && (
-        <div className="notice warn">
-          <Icon name="alert" size={18} />
-          <span>
-            {skipped} {skipped === 1 ? 'row was' : 'rows were'} left out. Download them with the reason beside each, fix them, and import that file again. What is already in is skipped, so nothing is doubled.
+        <section className="fixcard">
+          <span className="bsec-ico warn">
+            <Icon name="alert" size={20} />
           </span>
-        </div>
+          <div className="stack tight">
+            <strong>
+              {skipped} {skipped === 1 ? 'row was' : 'rows were'} left out
+            </strong>
+            <span className="muted small">Download them with the reason beside each, fix them, and import that file again. What is already in is skipped, so nothing is doubled.</span>
+          </div>
+          <button className="btn primary" onClick={() => void download()}>
+            <Icon name="download" size={18} /> Download rows to fix
+          </button>
+        </section>
       )}
       {saved && (
         <div className="notice good" role="status">
@@ -105,15 +103,44 @@ export function DoneScreen({ business, results, onAnother }: { business: Busines
         </div>
       )}
 
-      <div className="row">
-        {skipped > 0 && (
-          <button className="btn primary big" onClick={() => void download()}>
-            <Icon name="download" size={18} /> Download rows to fix
-          </button>
-        )}
-        <button className={skipped > 0 ? 'btn big' : 'btn primary big'} onClick={onAnother}>
-          Import another file
+      <h3 className="listhead">What came across</h3>
+      <div className="results">
+        {rows.map(({ r, problems }, i) => {
+          const entity = ENTITIES.find((e) => e.id === r.plan.entity);
+          const total = r.sent.created + problems.length;
+          const pct = total ? Math.round((r.sent.created / total) * 100) : 0;
+          return (
+            <div key={r.plan.id} className={`result staggered ${r.sent.created === 0 ? 'zero' : ''}`} style={{ animationDelay: `${150 + i * 70}ms` }}>
+              <div className="result-top">
+                <span className="ico">
+                  <Icon name={ENTITY_ICON[r.plan.entity] ?? 'file'} size={18} />
+                </span>
+                <div className="who">
+                  <strong>{entity?.title}</strong>
+                  <small title={r.plan.sheet.name}>From “{r.plan.sheet.name}”</small>
+                </div>
+              </div>
+              <div className="result-num">
+                <strong>{r.sent.created}</strong>
+                <span>added</span>
+                {problems.length > 0 && <span className="stat warn">{problems.length} left out</span>}
+              </div>
+              <div className="bar" role="img" aria-label={`${pct}% added`}>
+                <i style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="row done-actions">
+        <button className="btn primary big" onClick={() => void openExternal(WEB_APP_URL).catch((err) => setError(`Elixir Books Smart could not be opened. Go to ${WEB_APP_URL} in your browser. (${err instanceof Error ? err.message : String(err)})`))}>
+          Open Elixir Books Smart <Icon name="next" size={18} />
         </button>
+        <button className="btn big" onClick={onAnother}>
+          <Icon name="upload" size={18} /> {from ? `Import more from ${from}` : 'Import another file'}
+        </button>
+        <span className="muted small">Records already in your business are skipped, so nothing is doubled.</span>
       </div>
     </div>
   );

@@ -1,4 +1,7 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+
+/** The Excel library is big, so it loads the first time a file is read or made, not when the app opens. */
+const newWorkbook = async () => new (await import('exceljs')).default.Workbook();
 import { parseCsv } from '@esmart/core/lib/csv';
 
 /** One sheet of a file, as rows of text. The first row is the header. */
@@ -48,7 +51,7 @@ export async function readFile(file: File): Promise<Sheet[]> {
 }
 
 export async function readWorkbook(data: ArrayBuffer | Uint8Array): Promise<Sheet[]> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   try {
     await wb.xlsx.load(data as ArrayBuffer);
   } catch {
@@ -70,7 +73,7 @@ const REQUIRED = 'FFFDECC8';
 
 /** One workbook: an Instructions sheet, then a sheet for each thing to import, with drop-downs where a value has a fixed set. */
 export async function buildTemplate(sheets: TemplateSheet[], version: string): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   wb.creator = 'Elixir Books Smart Migrator';
   wb.created = new Date();
 
@@ -126,7 +129,7 @@ export async function buildTemplate(sheets: TemplateSheet[], version: string): P
 
 /** Rows as an .xlsx: the list of problems a person fixes and imports again. */
 export async function buildProblemsFile(sheets: { name: string; header: string[]; rows: string[][] }[]): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   for (const s of sheets) {
     const ws = wb.addWorksheet(s.name.slice(0, 31));
     ws.addRow(s.header).font = { bold: true };

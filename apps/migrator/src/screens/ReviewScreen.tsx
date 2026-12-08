@@ -38,12 +38,15 @@ export function ReviewScreen({
   business,
   plans,
   setPlans,
+  from,
   onBack,
   onDone,
 }: {
   business: Business;
   plans: SheetPlan[];
   setPlans: (plans: SheetPlan[]) => void;
+  /** The platform the data was read from, when it was not a file the person brought. */
+  from?: string;
   onBack: () => void;
   onDone: (results: PlanResult[]) => void;
 }) {
@@ -122,14 +125,70 @@ export function ReviewScreen({
       ? { tone: 'bad', title: leftOut > 0 ? 'Nothing can be added yet' : 'Everything is already in your business', text: leftOut > 0 ? 'Every row needs a fix first. The reasons are listed below.' : 'There is nothing new to add, so you are done.' }
       : leftOut > 0
         ? { tone: 'warn', title: `${count(willCreate, 'record')} will be added`, text: `${count(leftOut, 'row')} will be left out. You can add the rest now and fix those later.` }
-        : { tone: 'good', title: `All good. ${count(willCreate, 'record')} will be added`, text: 'Everything in your file passed the check.' });
+        : { tone: 'good', title: `All good. ${count(willCreate, 'record')} will be added`, text: from ? `Everything from ${from} passed the check.` : 'Everything in your file passed the check.' });
 
   return (
     <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <h1>{isChecked ? 'Here is the result' : 'Review your data'}</h1>
-        <p className="lead">{isChecked ? 'Nothing is imported until you press Import.' : 'Nothing is imported yet. First we check your data with the server. It only takes a few seconds.'}</p>
-      </div>
+      <header className="data-head">
+        <div className="stack tight">
+          <h1>{isChecked ? 'Here is the result' : 'Review your data'}</h1>
+          <p className="lead">{isChecked ? 'Nothing is imported until you press Import.' : 'Nothing is imported yet. First we check your data with the server. It only takes a few seconds.'}</p>
+        </div>
+        <div className="bizchip">
+          <span className="bsec-ico">
+            <Icon name="building" size={18} />
+          </span>
+          <span className="who">
+            <small>Importing into</small>
+            <strong title={business.name}>{business.name}</strong>
+          </span>
+        </div>
+      </header>
+
+      {active.length > 0 && (
+        <div className="kpis" aria-label="Summary">
+          <div className="kpi">
+            <span className="kico">
+              <Icon name="layers" size={18} />
+            </span>
+            <strong>{active.length}</strong>
+            <small>{active.length === 1 ? 'Sheet' : 'Sheets'}</small>
+          </div>
+          <div className="kpi">
+            <span className="kico">
+              <Icon name="file" size={18} />
+            </span>
+            <strong>{totalRows}</strong>
+            <small>Rows found</small>
+          </div>
+          {isChecked ? (
+            <>
+              <div className="kpi good">
+                <span className="kico">
+                  <Icon name="checkcircle" size={18} />
+                </span>
+                <strong>{willCreate}</strong>
+                <small>Will be added</small>
+              </div>
+              <div className={`kpi ${leftOut > 0 ? 'warn' : ''}`}>
+                <span className="kico">
+                  <Icon name="alert" size={18} />
+                </span>
+                <strong>{leftOut}</strong>
+                <small>Left out</small>
+              </div>
+            </>
+          ) : (
+            <div className={`kpi ${attentionSheets > 0 ? 'warn' : 'good'}`}>
+              <span className="kico">
+                <Icon name={attentionSheets > 0 ? 'alert' : 'checkcircle'} size={18} />
+              </span>
+              <strong>{attentionSheets}</strong>
+              <small>{attentionSheets === 1 ? 'Sheet to look at' : 'Sheets to look at'}</small>
+            </div>
+          )}
+        </div>
+      )}
 
       {plans.some((p) => p.demo) && (
         <div className="notice warn">
@@ -167,8 +226,18 @@ export function ReviewScreen({
       )}
 
       {isChecked && everyProblem.length > 0 && (
-        <section className="card stack">
-          <h2>What was left out</h2>
+        <section className="card stack leftout">
+          <div className="steptitle">
+            <span className="bsec-ico warn">
+              <Icon name="alert" size={18} />
+            </span>
+            <div>
+              <h2>What was left out</h2>
+              <p className="muted small" style={{ margin: '2px 0 0' }}>
+                {count(everyProblem.length, 'row')}. You can import the rest now and fix these later.
+              </p>
+            </div>
+          </div>
           <ul className="issues">
             {everyProblem.slice(0, allProblems ? 200 : 5).map((x, i) => (
               <li key={`${x.sheet}-${x.line}-${i}`}>
@@ -191,6 +260,7 @@ export function ReviewScreen({
       )}
 
       <div className="sheetlist">
+        <h3 className="listhead">{from ? `What we found in ${from}` : 'Sheets in your file'}</h3>
         {sheets.map(({ plan, entity, p, sent, missing, needs, problems, rows, attention }) => {
           const header = plan.sheet.rows[0] ?? [];
           const isOpen = !!open[plan.id];
@@ -214,12 +284,19 @@ export function ReviewScreen({
                   <Icon name={ENTITY_ICON[plan.entity] ?? 'file'} size={20} />
                 </span>
                 <div className="stitle">
-                  <strong>{plan.sheet.name}</strong>
+                  <span className="sname">
+                    <strong>{plan.sheet.name}</strong>
+                    {entity && entity.title.toLowerCase() !== plan.sheet.name.trim().toLowerCase() && <span className="kindtag">{entity.title}</span>}
+                    <span className="rowchip">{count(rows, 'row')}</span>
+                  </span>
                   <span className="muted small">{line}</span>
                 </div>
                 <span className={`state ${state}`}>{state === 'good' ? '✓ Good' : state === 'check' ? '! Check' : 'Skipped'}</span>
                 <button type="button" className={`btn sm ${missing.length > 0 ? 'primary' : ''}`} aria-expanded={isOpen} onClick={() => setOpen({ ...open, [plan.id]: !isOpen })}>
                   {isOpen ? 'Hide details' : missing.length > 0 ? 'Choose columns' : 'Details'}
+                  <span className={`chev2 ${isOpen ? 'up' : ''}`} aria-hidden>
+                    <Icon name="next" size={14} />
+                  </span>
                 </button>
               </div>
 
@@ -366,7 +443,7 @@ export function ReviewScreen({
 
       <div className="sticky-actions">
         <button className="btn" onClick={onBack} disabled={!!busy}>
-          <Icon name="back" size={16} /> Choose another file
+          <Icon name="back" size={16} /> {from ? 'Back to what we found' : 'Choose another file'}
         </button>
         {!isChecked ? (
           <button className="btn primary big" disabled={!sendable.length || !!busy} onClick={() => void run(true)}>

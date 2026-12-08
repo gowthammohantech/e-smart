@@ -49,7 +49,13 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
     setSaved('');
     try {
       const chosen = ENTITIES.filter((e) => wanted.has(e.id));
-      const result = await saveFile(templateFileName(), await buildTemplate(chosen.map((e) => e.template), TEMPLATE_VERSION));
+      const result = await saveFile(
+        templateFileName(),
+        await buildTemplate(
+          chosen.map((e) => e.template),
+          TEMPLATE_VERSION,
+        ),
+      );
       if (result.path) setSaved(result.path);
     } catch (err) {
       setError(`The template could not be saved. ${err instanceof Error ? err.message : String(err)}`);
@@ -73,19 +79,36 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
 
   return (
     <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <h1>Bring in your data</h1>
-        <p className="lead">
-          Importing into <strong>{business.name}</strong>. Pick what you want to bring over and download one template, or choose your own Excel or CSV. If your column names are different, we match them for you and you can fix any we get wrong.
-        </p>
-      </div>
+      <header className="data-head">
+        <div className="stack tight">
+          <h1>Bring in your data</h1>
+          <p className="lead">Download one template for what you want to bring over, or use an Excel or CSV you already have. If your column names are different, we match them for you.</p>
+        </div>
+        <div className="bizchip">
+          <span className="bsec-ico">
+            <Icon name="building" size={18} />
+          </span>
+          <span className="who">
+            <small>Importing into</small>
+            <strong title={business.name}>{business.name}</strong>
+          </span>
+          <button className="btn link small" onClick={onBack}>
+            Change
+          </button>
+        </div>
+      </header>
 
       <div className="cols wide">
-        <section className="card stack">
+        <section className="card stack datacard">
           <div className="card-head">
-            <div>
-              <h2>1. Get the template</h2>
-              <p className="muted small" style={{ margin: '4px 0 0' }}>Tick what you want to bring over. You get one Excel file with a sheet for each.</p>
+            <div className="steptitle">
+              <span className="stepno">1</span>
+              <div>
+                <h2>Get the template</h2>
+                <p className="muted small" style={{ margin: '4px 0 0' }}>
+                  Tick what you want to bring over. You get one Excel file with a sheet for each.
+                </p>
+              </div>
             </div>
             <button className="btn" onClick={() => setWanted(allSelected ? new Set() : new Set(ENTITIES.map((e) => e.id)))}>
               <Icon name="check" size={16} />
@@ -122,12 +145,12 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
               </div>
             ))}
           </div>
-          <div className="row">
+          <div className="row dl-bar">
             <button className="btn primary big" disabled={!wanted.size} onClick={() => void download()}>
               <Icon name="download" size={18} />
               Download template
             </button>
-            <span className="muted small">{wanted.size} selected</span>
+            <span className="muted small">{wanted.size ? `${wanted.size} of ${ENTITIES.length} selected · one .xlsx file` : 'Tick at least one to download'}</span>
           </div>
           {saved && (
             <div className="notice good" role="status">
@@ -139,10 +162,15 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
           )}
         </section>
 
-        <section className="card stack" style={{ position: 'sticky', top: 84 }}>
-          <div>
-            <h2>2. Choose your file</h2>
-            <p className="muted small" style={{ margin: '4px 0 0' }}>The template you filled in, or any Excel (.xlsx) or CSV file you already have, from any software.</p>
+        <section className="card stack datacard" style={{ position: 'sticky', top: 24 }}>
+          <div className="steptitle">
+            <span className="stepno">2</span>
+            <div>
+              <h2>Choose your file</h2>
+              <p className="muted small" style={{ margin: '4px 0 0' }}>
+                The template you filled in, or any Excel or CSV file you already have, from any software.
+              </p>
+            </div>
           </div>
           <div
             className={`drop ${over ? 'over' : ''}`}
@@ -164,12 +192,20 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
             ) : (
               <>
                 <span className="mark">
-                  <Icon name="upload" size={26} />
+                  <Icon name="upload" size={28} />
                 </span>
-                <strong style={{ fontSize: 16 }}>Drop your file here</strong>
-                <span className="muted small">.xlsx or .csv, one or more files</span>
+                <strong style={{ fontSize: 17 }}>Drop your file here</strong>
+                <span className="ftypes">
+                  <span className="ft xlsx">
+                    <Icon name="sheet" size={14} /> .xlsx
+                  </span>
+                  <span className="ft csv">
+                    <Icon name="file" size={14} /> .csv
+                  </span>
+                  <span className="muted small">one or more files</span>
+                </span>
                 <button className="btn primary" onClick={() => input.current?.click()}>
-                  Browse for a file
+                  <Icon name="search" size={16} /> Browse for a file
                 </button>
                 <span className="muted small">
                   or press <kbd className="kbd">Ctrl</kbd> + <kbd className="kbd">O</kbd>
@@ -220,12 +256,6 @@ export function DataScreen({ business, onBack, onUploaded }: { business: Busines
             </div>
           )}
         </section>
-      </div>
-
-      <div>
-        <button className="btn link" onClick={onBack}>
-          <Icon name="back" size={16} /> Change business
-        </button>
       </div>
     </div>
   );

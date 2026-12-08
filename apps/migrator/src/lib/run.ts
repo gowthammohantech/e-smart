@@ -1,6 +1,6 @@
 import { normalizeGstin } from '@esmart/core/domain/gstin';
 import { errorMessage } from './api';
-import { ENTITIES, norm, tally, type Entity, type Env, type Parsed, type SendResult } from './entities';
+import { ENTITIES, emptyResult, norm, tally, type Entity, type Env, type Parsed, type SendResult } from './entities';
 import { partyKey } from './lookups';
 import type { Business, PlanResult, SheetPlan } from '../types';
 
@@ -60,6 +60,8 @@ export function expectedNames(active: Active[]) {
 /**
  * The check (`dryRun`, nothing saved) or the import, sheet by sheet in order. A contact or item that is
  * refused is not counted on by the sheets after it, and the reason is kept so they can say why.
+ * `results` covers every sheet with something to report, including one where every row needs a fix;
+ * `answers` holds the server's reply, so only the sheets that were sent.
  */
 export async function runPlans(args: { business: Business; active: Active[]; dryRun: boolean; onStep?: (message: string) => void }): Promise<{ results: PlanResult[]; answers: Record<string, SendResult> }> {
   const { business, active, dryRun, onStep } = args;
@@ -68,7 +70,13 @@ export async function runPlans(args: { business: Business; active: Active[]; dry
   const rejected = { parties: new Map<string, string>() };
   const results: PlanResult[] = [];
   const answers: Record<string, SendResult> = {};
-  for (const a of sendable) {
+  for (const a of active) {
+    // A sheet with no row good enough to send isn't sent, but its rows still count as left out:
+    // the done screen and the file of rows to fix must list them like any other.
+    if (!sendable.includes(a)) {
+      if (a.parsed.errors.length) results.push({ plan: a.plan, parsed: a.parsed, sent: emptyResult() });
+      continue;
+    }
     onStep?.(`${dryRun ? 'Checking' : 'Importing'} ${a.entity.title.toLowerCase()} (${a.parsed.records.length})…`);
     const env: Env = { companyId: business.id, ctx: business.ctx, pending: expected, rejected, options: a.plan.options };
     const sent = await sendSheet(a.entity, a.parsed.records.map((r) => r.value), dryRun, env);

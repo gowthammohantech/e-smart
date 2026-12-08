@@ -61,7 +61,7 @@ describe.skipIf(!API)('against a live server', () => {
 
     await api().POST('/companies/{companyId}/payment-accounts', {
       params: { path: { companyId: id } },
-      body: { name: 'E2E Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+      body: { name: 'E2E Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
     });
     const business = await loadBusiness(id);
     const accounts = business.ctx.accounts;
@@ -155,7 +155,7 @@ describe.skipIf(!API)('against a live server', () => {
     }
     await api().POST('/companies/{companyId}/payment-accounts', {
       params: { path: { companyId: id } },
-      body: { name: 'Demo Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+      body: { name: 'Demo Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
     });
     const business = await loadBusiness(id);
 

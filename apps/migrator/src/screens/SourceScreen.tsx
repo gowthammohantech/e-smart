@@ -1,52 +1,99 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Icon, type IconName } from '../components/Icon';
+import { BrandMark } from '../components/Brand';
 import { serverUrl, setServerUrl } from '../lib/api';
 import { SOURCES } from '../lib/sources';
 
 const HOW: { t: string; d: string; icon: IconName }[] = [
   { t: 'Sign in', d: 'Use your Elixir Books Smart account, or create one here.', icon: 'user' },
   { t: 'Pick a business', d: 'Choose where the data should land.', icon: 'layers' },
-  { t: 'Add your file', d: 'Use our template or your own Excel or CSV.', icon: 'upload' },
+  { t: 'Add your data', d: 'Use our template or your own file, or connect your old account.', icon: 'upload' },
   { t: 'Review and import', d: 'We check it with you before anything is saved.', icon: 'checkcircle' },
 ];
 
 export function SourceScreen({ onPick, onServerChange }: { onPick: (id: string) => void; onServerChange: () => void }) {
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState(serverUrl());
+  const featured = SOURCES.filter((s) => s.featured);
+  const others = SOURCES.filter((s) => !s.featured);
 
   return (
     <div className="welcome">
       <div className="welcome-hero">
-        <span className="logo xl">EB</span>
+        <BrandMark size={44} tile className="xl" />
         <div className="hero" style={{ marginBottom: 0, flex: 1, minWidth: 260 }}>
           <h1>Where is your data coming from?</h1>
           <p className="lead">Bring your customers, items, invoices and more into Elixir Books Smart without typing them in again. Pick where you are starting from.</p>
         </div>
       </div>
 
-      <div className="sources">
-        {SOURCES.map((s) => (
-          <button key={s.id} className="source" disabled={s.status !== 'available'} onClick={() => onPick(s.id)}>
+      <div className="stack tight">
+        {featured.map((s) => (
+          <button key={s.id} className="source" onClick={() => onPick(s.id)}>
             <span className="mark">
-              <Icon name={s.icon} size={26} />
+              <Icon name={s.icon ?? 'sheet'} size={26} />
             </span>
-            <h2>
-              {s.name}
-              {s.status === 'soon' && <span className="badge">Coming soon</span>}
-            </h2>
-            <p>{s.blurb}</p>
-            {s.status === 'available' && (
-              <>
-                <span className="tickmark" aria-hidden>
-                  <Icon name="check" size={14} />
-                </span>
-                <span className="go">
-                  Start importing <Icon name="next" size={16} />
-                </span>
-              </>
-            )}
+            <span className="body">
+              <h2>
+                {s.name}
+                <span className="badge good">Available now</span>
+              </h2>
+              <p>{s.blurb}</p>
+            </span>
+            <span className="go">
+              Start importing <Icon name="next" size={16} />
+            </span>
           </button>
         ))}
+      </div>
+
+      <div className="stack tight">
+        <div className="row spread">
+          <h3>Switching from other software</h3>
+          <span className="muted small">For a platform marked Coming soon, export to Excel and use the option above.</span>
+        </div>
+        <div className="sources">
+          {others.map((s) => {
+            const open = s.status === 'available';
+            const body = (
+              <>
+                {s.id === 'elixir-books' ? (
+                  <span className="mark sm brandtile">
+                    <BrandMark size={24} />
+                  </span>
+                ) : s.logo ? (
+                  <span className="mark sm brandtile">
+                    <img src={s.logo} alt="" width={26} height={26} />
+                  </span>
+                ) : s.icon ? (
+                  <span className="mark sm">
+                    <Icon name={s.icon} size={20} />
+                  </span>
+                ) : (
+                  <span className="mark sm mono" style={{ '--hue': s.hue ?? 220 } as CSSProperties}>
+                    {s.mono}
+                  </span>
+                )}
+                <span className="body">
+                  <strong>{s.name}</strong>
+                  <small>{s.blurb}</small>
+                </span>
+                <span className={`badge ${open ? 'good' : 'soon'}`}>{open ? 'Available now' : 'Coming soon'}</span>
+              </>
+            );
+            // A platform that is ready is a button like the spreadsheet card; one that is not is only shown.
+            return open ? (
+              <button key={s.id} type="button" className="srcmini ready" onClick={() => onPick(s.id)}>
+                {body}
+              </button>
+            ) : (
+              <div key={s.id} className="srcmini" aria-disabled="true">
+                {body}
+              </div>
+            );
+          })}
+        </div>
+        <p className="muted small trademark">Product names and logos belong to their owners. They are shown only to say where your data can come from.</p>
       </div>
 
       <div className="stack tight">
@@ -68,7 +115,7 @@ export function SourceScreen({ onPick, onServerChange }: { onPick: (id: string) 
 
       <div className="needs" aria-label="What you need">
         <span>
-          <Icon name="check" size={16} /> An Excel (.xlsx) or CSV file
+          <Icon name="check" size={16} /> An Excel (.xlsx) or CSV file, or your old account’s sign-in
         </span>
         <span>
           <Icon name="check" size={16} /> Your Elixir Books Smart sign-in

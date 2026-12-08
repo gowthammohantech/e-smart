@@ -1203,6 +1203,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/migration/{source}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the person's account in the platform they are moving from
+         * @description Checks that an account exists in the other platform under this email and returns what can be read from it, each as a short-lived `id` to hand to `extractMigrationSource`. Nothing is read or written yet. The password is accepted but, for now, not checked (the platform's own sign-in is not reachable from here), so this proves only that the email is known. Who may ask is limited to people who can import into the business.
+         */
+        post: operations["connectMigrationSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/migration/{source}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what the business's plan can use from the platform they are moving from
+         * @description Reads, without changing anything there, the records the company's plan can hold (on Free: customers, items and sales invoices) and returns them as sheets laid out like the Migrator's own templates, so the same review and import steps handle them. Where a kind of record could be saved in more than one way (an invoice as an opening balance or as a normal invoice) each way is a `target` and the person chooses.
+         */
+        post: operations["extractMigrationSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/items/import": {
         parameters: {
             query?: never;
@@ -6492,6 +6540,65 @@ export interface components {
             ok?: boolean;
             issues?: components["schemas"]["ComplianceIssue"][];
         };
+        MigrationConnectRequest: {
+            email: string;
+            /** @description Accepted, and not yet checked */
+            password: string;
+        };
+        MigrationConnected: {
+            source: string;
+            email: string;
+            /** @description What can be read under that email. Hand `id` to `extractMigrationSource`; it lapses after half an hour. */
+            accounts: {
+                id: string;
+                name: string;
+                detail?: string;
+            }[];
+        };
+        MigrationExtractRequest: {
+            /** @description The `id` of an account from `connectMigrationSource` */
+            connection: string;
+        };
+        MigrationSheet: {
+            name: string;
+            /** @description The first row is the header; every row has the same number of cells. */
+            rows: string[][];
+        };
+        MigrationTarget: {
+            /**
+             * @description The Migrator kind of data the sheet is laid out as
+             * @enum {string}
+             */
+            entity: "contacts" | "items" | "sales" | "openings" | "purchases" | "payments" | "expenses" | "journals";
+            label: string;
+            hint?: string;
+            sheet: components["schemas"]["MigrationSheet"];
+        };
+        MigrationDataset: {
+            id: string;
+            title: string;
+            blurb?: string;
+            /** @description Records found, not rows: an invoice with three lines is one */
+            count: number;
+            /** @description A plain list of the records for the person to look over, the same whichever way they are saved. Capped; `count` is the real total. */
+            preview?: {
+                columns: string[];
+                rows: string[][];
+            };
+            /** @description Ways to save it. One means no choice; several mean the person chooses, and the first is the suggestion. */
+            targets: components["schemas"]["MigrationTarget"][];
+        };
+        MigrationExtract: {
+            source: string;
+            business: string;
+            datasets: components["schemas"]["MigrationDataset"][];
+            /** @description Things found and left out, with the reason */
+            skipped: {
+                label: string;
+                count: number;
+                reason: string;
+            }[];
+        };
         CancelRequest: {
             reasonCode: components["schemas"]["CancelReasonCode"];
             remark?: string;
@@ -7949,6 +8056,8 @@ export interface components {
         CompanyId: string;
         Id: string;
         IdempotencyKey: string;
+        /** @description The platform the data comes from */
+        MigrationSource: "elixir-books";
         /** @description The app's version (`web` from the web app); older than the server's minimum gets 426 */
         AppVersion: string;
         /** @description ETag from the last read */
@@ -10447,6 +10556,69 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    connectMigrationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrationConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description The accounts found under that email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationConnected"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["FeatureUnavailable"];
+        };
+    };
+    extractMigrationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrationExtractRequest"];
+            };
+        };
+        responses: {
+            /** @description What was found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationExtract"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["FeatureUnavailable"];
         };
     };
     importItems: {
