@@ -168,6 +168,8 @@
     "noCityMatch": "This city isn’t in the list. Check the spelling, or pick the nearest city.",
     "allStates": "All states",
     "selectDate": "Select date",
+    "openCalendar": "Open calendar",
+    "typeOrPickDate": "Type a date as {{format}}, or pick one from the calendar",
     "select": "Select",
     "date": "Date",
     "notSet": "not set",
