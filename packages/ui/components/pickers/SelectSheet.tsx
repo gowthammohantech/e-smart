@@ -168,6 +168,7 @@ export function SelectSheet({
     setQuery('');
     onQueryChange?.('');
     setPicked([]);
+    setStaleList(null);
     onClose();
   };
 
@@ -199,15 +200,17 @@ export function SelectSheet({
 
   const showSearch = showSearchFor(options.length, searchable, !!onCreate, !!onQueryChange);
 
-  // The row the arrow keys are on; Enter takes it. A desktop shows it, as the mouse's hover does.
-  const [active, setActive] = useState(0);
+  // The row the arrow keys (or the mouse) are on, by its value, not its place: a list searched on the
+  // server arrives after the drawer opens, and reorders as it is typed into. Enter takes it. Null until
+  // something moves it: then the row that is picked stands highlighted, else the first.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const rowRefs = useRef(new Map<string, View>());
   const drawerOpen = visible && !dropdown;
-  // Opening starts the highlight on what is picked, else the first row.
+  // Each opening starts again from what is picked.
   const [wasOpen, setWasOpen] = useState(drawerOpen);
   if (drawerOpen !== wasOpen) {
     setWasOpen(drawerOpen);
-    if (drawerOpen) setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    if (drawerOpen) setActiveKey(null);
   }
   useEffect(() => {
     // On a desktop the cursor starts in the search, so typing and the arrow keys work at once. After
@@ -233,8 +236,35 @@ export function SelectSheet({
   const canCreate = !!onCreate && !!typed && !filtered.some((o) => o.label.toLowerCase() === typed.toLowerCase());
   const createText = createLabel ? createLabel(typed) : tr('common:component.useTyped', { value: typed });
 
-  // Results that arrive from the server can be fewer than the row the arrows were on.
-  const current = Math.max(0, Math.min(active, filtered.length - 1));
+  // A list searched on the server still shows the last results while the new ones are on their way.
+  // The highlight waits for them, rather than jumping to the top of rows about to be replaced: what
+  // was listed when typing began is kept, and the results have come once the list is no longer that.
+  const listed = filtered.map((o) => o.value).join('\u0000');
+  const [staleList, setStaleList] = useState<string | null>(null);
+  // Or a search has finished, whatever it brought back (the same rows, say).
+  const [wasLoading, setWasLoading] = useState(!!loading);
+  const searchDone = wasLoading && !loading;
+  if (!!loading !== wasLoading) setWasLoading(!!loading);
+  if (staleList !== null && !loading && (listed !== staleList || searchDone)) {
+    setStaleList(null);
+    setActiveKey(null);
+  }
+
+  // Nothing moved yet (or the row moved to has gone from the results): the picked row wherever it is
+  // listed, searched for or not, so an edit opens on the customer it already has and finds it again
+  // among the matches; when the list doesn't hold it, the first row.
+  const keyed = activeKey ? filtered.findIndex((o) => o.value === activeKey) : -1;
+  const pickedAt = value ? filtered.findIndex((o) => o.value === value) : -1;
+  const current = keyed >= 0 ? keyed : pickedAt >= 0 ? pickedAt : 0;
+
+  // The picked row in sight as the drawer opens, however far down the list it is; again once a list
+  // searched on the server arrives with it. Not after the arrows or the mouse have moved on.
+  const followed = activeKey === null ? filtered[current]?.value : undefined;
+  useEffect(() => {
+    if (!drawerOpen || !followed) return;
+    const id = setTimeout(() => (rowRefs.current.get(followed) as unknown as { scrollIntoView?: (o: object) => void } | undefined)?.scrollIntoView?.({ block: 'nearest' }), 80);
+    return () => clearTimeout(id);
+  }, [drawerOpen, followed]);
 
   /** A row clicked, or Enter on it: ticked when several are picked, otherwise chosen. */
   const pick = (o: SelectOption) => {
@@ -252,7 +282,7 @@ export function SelectSheet({
   };
 
   const moveTo = (i: number) => {
-    setActive(i);
+    setActiveKey(filtered[i]?.value ?? null);
     // Keeps the row in sight as the arrows walk past the bottom (or top) of the drawer.
     (rowRefs.current.get(filtered[i]?.value) as unknown as { scrollIntoView?: (o: object) => void } | undefined)?.scrollIntoView?.({ block: 'nearest' });
   };
@@ -399,7 +429,10 @@ export function SelectSheet({
                 onChangeText={(q) => {
                   setQuery(q);
                   onQueryChange?.(q);
-                  setActive(0);
+                  // Filtered here, the new rows are already in: to the top. Searched on the server, the
+                  // highlight stays put until the results come (see staleList).
+                  if (onQueryChange) setStaleList((s) => s ?? listed);
+                  else setActiveKey(null);
                 }}
                 onKeyPress={onSearchKey}
                 placeholder={searchPlaceholder ?? tr('common:component.search')}
@@ -414,7 +447,7 @@ export function SelectSheet({
                       key={tb.key}
                       onPress={() => {
                         onTabChange?.(tb.key);
-                        setActive(0);
+                        setActiveKey(null);
                       }}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: active }}
@@ -467,13 +500,13 @@ export function SelectSheet({
               disabled={o.disabled}
               onPress={() => pick(o)}
               // The mouse and the arrows move the same highlight, so only one row is ever lit.
-              {...(WEB ? ({ onMouseEnter: () => setActive(i) } as object) : null)}
+              {...(WEB ? ({ onMouseEnter: () => setActiveKey(o.value) } as object) : null)}
               accessibilityRole={multiple ? 'checkbox' : 'button'}
               accessibilityState={multiple ? { checked, disabled: !!o.disabled || !!o.blocked } : { selected, disabled: !!o.disabled || !!o.blocked }}
               accessibilityLabel={o.label}
               accessibilityHint={o.blocked}
               style={(state) => {
-                const { pressed, hovered } = state as WebPressState;
+                const { pressed } = state as WebPressState;
                 return desktop
                   ? {
                       // A desktop's rows sit inset with rounded corners; the one the arrows (or the mouse)
@@ -488,7 +521,9 @@ export function SelectSheet({
                       marginVertical: 1,
                       minHeight: 44,
                       borderRadius: t.radius.md,
-                      backgroundColor: lit ? t.c.chip : pressed || hovered ? t.c.card2 : 'transparent',
+                      // No hover shade of its own: the mouse moves the highlight (onMouseEnter), so one row
+                      // is lit, never a hovered row beside the one the keys are on.
+                      backgroundColor: lit ? t.c.chip : pressed ? t.c.card2 : 'transparent',
                       opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
                     }
                   : {
