@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View, TextInput } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View, TextInput, type NativeSyntheticEvent, type TextInputKeyPressEventData } from 'react-native';
 import { Icon, type IconName } from '../Icon';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Sheet } from '../Sheet';
 import { SearchBar } from '../SearchBar';
 import { Text, TextTone } from '../Text';
 import { EmptyState } from '../EmptyState';
-import { Button } from '../Button';
+import { Button, onMac } from '../Button';
 import { useToast } from '../Toast';
 import { useKeepScrollWhileOpen } from '../ScrollKeep';
 import { useIsDesktop } from '../../theme/breakpoints';
@@ -37,6 +37,49 @@ function ToastCapture({ intoRef }: { intoRef: React.MutableRefObject<ReturnType<
     intoRef.current = toast;
   }, [intoRef, toast]);
   return null;
+}
+
+const WEB = Platform.OS === 'web';
+
+/** The keys a picker answers to, as key caps with a word each: ↑ ↓ move · Enter select. */
+function KeyHints({ hints }: { hints: { keys: string[]; label: string }[] }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{ flexShrink: 1, maxWidth: '68%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', columnGap: t.spacing.md, rowGap: 4 }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {hints.map((h) => (
+        <View key={h.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          {h.keys.map((k) => (
+            <View
+              key={k}
+              style={{
+                minWidth: 20,
+                height: 20,
+                paddingHorizontal: 5,
+                borderRadius: t.radius.sm,
+                borderWidth: 1,
+                borderBottomWidth: 2,
+                borderColor: t.c.line,
+                backgroundColor: t.c.card2,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text variant="caption" weight="600" tone="muted" style={{ fontSize: 11, lineHeight: 14 }}>
+                {k}
+              </Text>
+            </View>
+          ))}
+          <Text variant="caption" tone="muted" style={{ marginLeft: 2 }}>
+            {h.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** The most options a desktop shows as a dropdown under its field; more get the searchable drawer. */
@@ -125,6 +168,7 @@ export function SelectSheet({
     setQuery('');
     onQueryChange?.('');
     setPicked([]);
+    setStaleList(null);
     onClose();
   };
 
@@ -156,6 +200,27 @@ export function SelectSheet({
 
   const showSearch = showSearchFor(options.length, searchable, !!onCreate, !!onQueryChange);
 
+  // The row the arrow keys (or the mouse) are on, by its value, not its place: a list searched on the
+  // server arrives after the drawer opens, and reorders as it is typed into. Enter takes it. Null until
+  // something moves it: then the row that is picked stands highlighted, else the first.
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const rowRefs = useRef(new Map<string, View>());
+  const drawerOpen = visible && !dropdown;
+  // Each opening starts again from what is picked.
+  const [wasOpen, setWasOpen] = useState(drawerOpen);
+  if (drawerOpen !== wasOpen) {
+    setWasOpen(drawerOpen);
+    if (drawerOpen) setActiveKey(null);
+  }
+  useEffect(() => {
+    // On a desktop the cursor starts in the search, so typing and the arrow keys work at once. After
+    // the drawer's own focus trap has put focus on its first button, not before. A phone keeps its
+    // keyboard down until the search is tapped, so the list isn't hidden behind it.
+    if (!drawerOpen || !desktop || !showSearch) return;
+    const id = setTimeout(() => searchRef.current?.focus(), 60);
+    return () => clearTimeout(id);
+  }, [drawerOpen, desktop, showSearch]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q || onQueryChange) return options;
@@ -170,6 +235,79 @@ export function SelectSheet({
   const typed = query.trim();
   const canCreate = !!onCreate && !!typed && !filtered.some((o) => o.label.toLowerCase() === typed.toLowerCase());
   const createText = createLabel ? createLabel(typed) : tr('common:component.useTyped', { value: typed });
+
+  // A list searched on the server still shows the last results while the new ones are on their way.
+  // The highlight waits for them, rather than jumping to the top of rows about to be replaced: what
+  // was listed when typing began is kept, and the results have come once the list is no longer that.
+  const listed = filtered.map((o) => o.value).join('\u0000');
+  const [staleList, setStaleList] = useState<string | null>(null);
+  // Or a search has finished, whatever it brought back (the same rows, say).
+  const [wasLoading, setWasLoading] = useState(!!loading);
+  const searchDone = wasLoading && !loading;
+  if (!!loading !== wasLoading) setWasLoading(!!loading);
+  if (staleList !== null && !loading && (listed !== staleList || searchDone)) {
+    setStaleList(null);
+    setActiveKey(null);
+  }
+
+  // Nothing moved yet (or the row moved to has gone from the results): the picked row wherever it is
+  // listed, searched for or not, so an edit opens on the customer it already has and finds it again
+  // among the matches; when the list doesn't hold it, the first row.
+  const keyed = activeKey ? filtered.findIndex((o) => o.value === activeKey) : -1;
+  const pickedAt = value ? filtered.findIndex((o) => o.value === value) : -1;
+  const current = keyed >= 0 ? keyed : pickedAt >= 0 ? pickedAt : 0;
+
+  // The picked row in sight as the drawer opens, however far down the list it is; again once a list
+  // searched on the server arrives with it. Not after the arrows or the mouse have moved on.
+  const followed = activeKey === null ? filtered[current]?.value : undefined;
+  useEffect(() => {
+    if (!drawerOpen || !followed) return;
+    const id = setTimeout(() => (rowRefs.current.get(followed) as unknown as { scrollIntoView?: (o: object) => void } | undefined)?.scrollIntoView?.({ block: 'nearest' }), 80);
+    return () => clearTimeout(id);
+  }, [drawerOpen, followed]);
+
+  /** A row clicked, or Enter on it: ticked when several are picked, otherwise chosen. */
+  const pick = (o: SelectOption) => {
+    if (o.disabled) return;
+    if (o.blocked) {
+      sheetToastRef.current?.show(o.blocked, 'error');
+      return;
+    }
+    if (multiple) {
+      setPicked((p) => (p.includes(o.value) ? p.filter((v) => v !== o.value) : [...p, o.value]));
+      return;
+    }
+    onSelect?.(o.value);
+    close();
+  };
+
+  const moveTo = (i: number) => {
+    setActiveKey(filtered[i]?.value ?? null);
+    // Keeps the row in sight as the arrows walk past the bottom (or top) of the drawer.
+    (rowRefs.current.get(filtered[i]?.value) as unknown as { scrollIntoView?: (o: object) => void } | undefined)?.scrollIntoView?.({ block: 'nearest' });
+  };
+
+  const onSearchKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    const { key, ctrlKey, metaKey } = e.nativeEvent as TextInputKeyPressEventData & { ctrlKey?: boolean; metaKey?: boolean };
+    const stop = () => (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      stop();
+      if (filtered.length) moveTo((current + (key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length);
+    } else if (key === 'Enter') {
+      stop();
+      // Several being picked: Enter ticks the row, Ctrl/⌘+Enter adds what is ticked.
+      if (multiple && (ctrlKey || metaKey)) {
+        if (picked.length) {
+          onConfirm?.(picked);
+          close();
+        }
+      } else if (filtered[current]) pick(filtered[current]);
+      else if (canCreate) {
+        onCreate?.(typed);
+        close();
+      }
+    }
+  };
 
   const createRow = canCreate ? (
     <Pressable
@@ -241,6 +379,18 @@ export function SelectSheet({
       onClose={close}
       title={title}
       subtitle={subtitle}
+      // The keys it answers to, beside the title: only where there's a keyboard to press them.
+      titleAside={
+        desktop && WEB && showSearch ? (
+          <KeyHints
+            hints={[
+              { keys: ['↑', '↓'], label: tr('common:component.keyMove') },
+              { keys: ['Enter'], label: tr(multiple ? 'common:component.keyTick' : 'common:component.keySelect') },
+              ...(multiple ? [{ keys: [onMac ? '⌘ + Enter' : 'Ctrl + Enter'], label: tr('common:component.keyAdd') }] : []),
+            ]}
+          />
+        ) : undefined
+      }
       footer={
         multiple ? (
           <View style={desktop ? { flexDirection: 'row-reverse', alignItems: 'center', gap: t.spacing.sm } : { gap: t.spacing.md }}>
@@ -249,6 +399,8 @@ export function SelectSheet({
               icon="check"
               disabled={picked.length === 0}
               fullWidth={!desktop}
+              // Its hover hint; the search box does the listening (onSearchKey).
+              shortcut="Enter"
               onPress={() => {
                 onConfirm?.(picked);
                 close();
@@ -277,7 +429,12 @@ export function SelectSheet({
                 onChangeText={(q) => {
                   setQuery(q);
                   onQueryChange?.(q);
+                  // Filtered here, the new rows are already in: to the top. Searched on the server, the
+                  // highlight stays put until the results come (see staleList).
+                  if (onQueryChange) setStaleList((s) => s ?? listed);
+                  else setActiveKey(null);
                 }}
+                onKeyPress={onSearchKey}
                 placeholder={searchPlaceholder ?? tr('common:component.search')}
               />
             ) : null}
@@ -288,7 +445,10 @@ export function SelectSheet({
                   return (
                     <Pressable
                       key={tb.key}
-                      onPress={() => onTabChange?.(tb.key)}
+                      onPress={() => {
+                        onTabChange?.(tb.key);
+                        setActiveKey(null);
+                      }}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: active }}
                       accessibilityLabel={tb.label}
@@ -325,43 +485,60 @@ export function SelectSheet({
       ) : filtered.length === 0 ? (
         (createRow ?? <EmptyState icon="magnify" title={tr('common:component.noMatches')} message={emptyMessage ?? tr('common:component.noSearchMatch')} compact />)
       ) : (
-        filtered.map((o) => {
+        filtered.map((o, i) => {
           const checked = multiple && picked.includes(o.value);
           const selected = multiple ? checked : o.value === value;
+          // Only a desktop marks it: on a phone, with no arrow keys, a lit first row would read as picked.
+          const lit = desktop && i === current;
           return (
             <Pressable
               key={o.value}
-              disabled={o.disabled}
-              onPress={() => {
-                if (o.blocked) {
-                  sheetToastRef.current?.show(o.blocked, 'error');
-                  return;
-                }
-                if (multiple) {
-                  setPicked((p) => (p.includes(o.value) ? p.filter((v) => v !== o.value) : [...p, o.value]));
-                  return;
-                }
-                onSelect?.(o.value);
-                close();
+              ref={(node) => {
+                if (node) rowRefs.current.set(o.value, node);
+                else rowRefs.current.delete(o.value);
               }}
+              disabled={o.disabled}
+              onPress={() => pick(o)}
+              // The mouse and the arrows move the same highlight, so only one row is ever lit.
+              {...(WEB ? ({ onMouseEnter: () => setActiveKey(o.value) } as object) : null)}
               accessibilityRole={multiple ? 'checkbox' : 'button'}
               accessibilityState={multiple ? { checked, disabled: !!o.disabled || !!o.blocked } : { selected, disabled: !!o.disabled || !!o.blocked }}
               accessibilityLabel={o.label}
               accessibilityHint={o.blocked}
               style={(state) => {
-                const { pressed, hovered } = state as WebPressState;
-                return {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: t.spacing.md,
-                  paddingVertical: desktop ? t.spacing.sm + 2 : t.spacing.md,
-                  paddingHorizontal: t.spacing.lg,
-                  minHeight: desktop ? 44 : 52,
-                  backgroundColor: (pressed || hovered) && !o.blocked && !o.disabled ? t.c.card2 : 'transparent',
-                  opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
-                };
+                const { pressed } = state as WebPressState;
+                return desktop
+                  ? {
+                      // A desktop's rows sit inset with rounded corners; the one the arrows (or the mouse)
+                      // are on takes the brand tint and a bar down its left edge. Its text stays in line
+                      // with the search box above.
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: t.spacing.md,
+                      paddingVertical: t.spacing.sm + 2,
+                      paddingHorizontal: t.spacing.lg - t.spacing.sm,
+                      marginHorizontal: t.spacing.sm,
+                      marginVertical: 1,
+                      minHeight: 44,
+                      borderRadius: t.radius.md,
+                      // No hover shade of its own: the mouse moves the highlight (onMouseEnter), so one row
+                      // is lit, never a hovered row beside the one the keys are on.
+                      backgroundColor: lit ? t.c.chip : pressed ? t.c.card2 : 'transparent',
+                      opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
+                    }
+                  : {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: t.spacing.md,
+                      paddingVertical: t.spacing.md,
+                      paddingHorizontal: t.spacing.lg,
+                      minHeight: 52,
+                      backgroundColor: pressed && !o.blocked && !o.disabled ? t.c.card2 : 'transparent',
+                      opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
+                    };
               }}
             >
+              {lit ? <View style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: t.c.primary }} /> : null}
               {multiple ? (
                 <Icon
                   name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'}

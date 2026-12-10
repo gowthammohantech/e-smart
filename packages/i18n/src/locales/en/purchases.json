@@ -12,6 +12,7 @@
     "noBills": "No purchase bills yet",
     "recordBill": "Record a bill",
     "bill": "Bill",
+    "createBill": "Create Bill",
     "openBills_one": "{{count}} open bill",
     "openBills_other": "{{count}} open bills",
     "paymentsOut": "Payments out"

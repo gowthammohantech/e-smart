@@ -26,9 +26,10 @@ import { useSectionLabel } from '../navigation/sectionLabel';
 
 /**
  * Tab-level header: company/branch switcher on the left, connection state or
- * server speed, global search and notifications on the right.
+ * server speed, global search and notifications on the right. `onBack` gives a tab a way back to
+ * where it was opened from (the GST tab, opened from a Home tile), labelled `backLabel` on a desktop.
  */
-export function AppHeader({ title, subtitle }: { title?: string; subtitle?: string }) {
+export function AppHeader({ title, subtitle, onBack, backLabel }: { title?: string; subtitle?: string; onBack?: () => void; backLabel?: string }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common', 'nav', 'onboarding']);
   const sectionLabel = useSectionLabel();
@@ -64,6 +65,8 @@ export function AppHeader({ title, subtitle }: { title?: string; subtitle?: stri
       <PageHeader
         title={title ?? sectionLabel(tabForPath(pathname))}
         subtitle={subtitle}
+        onBack={onBack}
+        backLabel={backLabel}
       />
     );
   }
@@ -71,8 +74,8 @@ export function AppHeader({ title, subtitle }: { title?: string; subtitle?: stri
   // Customers and Reports have no slot in the phone's tab bar; they are opened
   // from More, so (like every other page opened from More) they get a way back.
   const tab = tabForPath(pathname);
-  const showBack = tab === 'parties' || tab === 'reports';
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/more' as never));
+  const showBack = !!onBack || tab === 'parties' || tab === 'reports';
+  const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/(app)/(tabs)/more' as never)));
 
   const iconButton = (
     icon: IconName,

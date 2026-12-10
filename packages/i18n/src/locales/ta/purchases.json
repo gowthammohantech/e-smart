@@ -12,6 +12,7 @@
     "noBills": "இதுவரை கொள்முதல் பில் இல்லை",
     "recordBill": "பில்லைப் பதிவுசெய்",
     "bill": "பில்",
+    "createBill": "பில்லை உருவாக்கு",
     "openBills_one": "{{count}} நிலுவை பில்",
     "openBills_other": "{{count}} நிலுவை பில்கள்",
     "paymentsOut": "வெளிச்செல்லும் கட்டணங்கள்"

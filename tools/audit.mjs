@@ -1,6 +1,6 @@
 // npm run audit: fails on any high or critical advisory in production dependencies, except those
 // listed below. Each allowance says why and when it goes; review the list at every Expo SDK upgrade.
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 
 /**
  * Installed paths whose advisories are accepted for now. Only fixable by a major Expo SDK upgrade
@@ -13,11 +13,17 @@ const ALLOWED = [
   'node_modules/expo-router',
   'node_modules/query-string', // via expo-router
   'node_modules/decode-uri-component', // via query-string
+  // GHSA-2756-j7rr-9464 (unzipper Zip Slip, fixed in 0.12.4): exceljs 4.4.0, the latest, still pins
+  // unzipper ^0.10. The bug is in extracting to disk; exceljs only stream-parses (unzip.Parse) in its
+  // streaming reader, which we don't use. Goes when exceljs moves to unzipper 0.12.4+.
+  'node_modules/exceljs',
+  'node_modules/unzipper',
 ];
 
 let report;
 try {
-  report = execFileSync('npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // Through the shell, so Windows finds npm.cmd.
+  report = execSync('npm audit --omit=dev --json', { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 } catch (err) {
   // npm audit exits non-zero when it finds anything; the JSON is still on stdout.
   report = err.stdout;

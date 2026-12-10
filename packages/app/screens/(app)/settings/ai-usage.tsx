@@ -8,7 +8,6 @@ import { Card } from "@esmart/ui/components/Card";
 import { SwitchField, TextField } from "@esmart/ui/components/Field";
 import { Text } from "@esmart/ui/components/Text";
 import { FormActions } from "@esmart/ui/components/ActionBar";
-import { LixiAccessCard } from "../../../features/company/LixiAccessCard";
 import { LoadFailed } from "../../../features/company/LoadFailed";
 import { useSaveShortcut } from "../../../components/useSaveShortcut";
 import { SHOW_SCROLLBAR, useIsDesktop } from "@esmart/ui/theme/breakpoints";
@@ -35,6 +34,9 @@ function AiUsageScreenBody() {
   const { t: tr } = useTranslation(["settings"]);
   const company = useActiveCompany();
   const owner = useCurrentUser()?.role === "owner";
+  // The demo saves nothing (the server refuses it), so the budget is shown but can't be changed there.
+  const demo = useAppStore((s) => !!s.session.demo);
+  const canEdit = owner && !demo;
   const saveCompany = useAppStore((s) => s.saveCompany);
   const { run: serverSave, saving } = useServerSave();
   const usage = useAiUsage();
@@ -61,9 +63,14 @@ function AiUsageScreenBody() {
       { icon: "robot-outline" },
     );
     if (res) setLastSaved(budgetValue);
+    else {
+      // Refused or not sent: the store has the saved budget back, so the switch and the amount go back to it too.
+      setCapped(company.aiMonthlyLimit != null);
+      setBudget(company.aiMonthlyLimit != null ? String(company.aiMonthlyLimit) : "");
+    }
     await usage.refetch();
   };
-  useSaveShortcut(() => void save(), owner && !badBudget && !saving && changed);
+  useSaveShortcut(() => void save(), canEdit && !badBudget && !saving && changed);
 
   return (
     <KeyboardAvoidingView
@@ -137,13 +144,15 @@ function AiUsageScreenBody() {
           <SwitchField
             label={tr("settings:aiUsage.budget")}
             description={tr(
-              owner
-                ? "settings:aiUsage.budgetHint"
-                : "settings:aiUsage.ownerOnly",
+              demo
+                ? "settings:aiUsage.demoOnly"
+                : owner
+                  ? "settings:aiUsage.budgetHint"
+                  : "settings:aiUsage.ownerOnly",
             )}
             value={capped}
             onValueChange={setCapped}
-            disabled={!owner}
+            disabled={!canEdit}
           />
           {capped ? (
             <TextField
@@ -151,7 +160,7 @@ function AiUsageScreenBody() {
               value={budget}
               onChangeText={(v) => setBudget(v.replace(/[^0-9]/g, ""))}
               keyboardType="number-pad"
-              editable={owner}
+              editable={canEdit}
               error={
                 badBudget ? tr("settings:aiUsage.budgetInvalid") : undefined
               }
@@ -159,11 +168,9 @@ function AiUsageScreenBody() {
           ) : null}
         </Card>
         </View>
-        {/* How Lixi opens on this device: switches that save as they flip. */}
-        <LixiAccessCard />
       </ScrollView>
       {/* The budget is typed, so it is saved from the bar under the form. */}
-      {owner ? (
+      {canEdit ? (
         <FormActions>
           <Button
             shortcut="S"

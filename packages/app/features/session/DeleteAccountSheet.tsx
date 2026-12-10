@@ -14,7 +14,6 @@ import { remoteSession, useRemoteMeta } from '../../remote';
 import { describeError } from '../../remote/errors';
 import { useAppStore } from '../../store/appStore';
 import { useCurrentUser } from '../../store/selectors';
-import { useOnboardingStore } from '../../store/onboardingStore';
 import { canDeleteAccount } from './deleteAccountRules';
 
 /**
@@ -73,7 +72,6 @@ export function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onC
       await remoteSession.deleteAccount(
         byPhone && otp ? { confirm: 'DELETE', otpRequestId: otp.requestId, otpCode: code.trim() } : { confirm: 'DELETE', password },
       );
-      useOnboardingStore.getState().reset();
       onClose();
       router.replace('/(auth)/welcome');
       toast.show(tr('settings:deleteAccount.done'), 'info', { icon: 'account-remove-outline' });

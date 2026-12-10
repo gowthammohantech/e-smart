@@ -28,19 +28,41 @@ import { useAppStore } from '../../store/appStore';
 import { useCustomFields } from '../customFields/CustomFieldsSection';
 
 type Outcome = { index: number; status: 'created' | 'duplicate' | 'invalid'; issues?: { message?: string }[] };
-/** A sample of the sheet: every column it reads, named as spreadsheets have them (in English in every language), and one record; the business's own item fields after them. */
-const itemSample = (custom: CustomField[]): ImportSample => ({
-  columns: ['Name', 'SKU', 'Type', 'Unit', 'Sale Price', 'Purchase Price', 'GST %', 'HSN', 'Barcode', 'Opening Stock', 'Reorder Level', 'Description', ...custom.map((f) => f.label)],
-  row: ['Ball Bearing 6203', 'BRG-6203', 'Goods', 'Nos', '250', '180', '18', '84821011', '8901234567890', '40', '10', 'Deep groove ball bearing', ...custom.map(() => '')],
+/** Every column the sheet reads, in order: its field, its header as spreadsheets have it (in English in every language), and a sample value. */
+const ITEM_COLUMNS: [field: ItemImportField, header: string, sample: string][] = [
+  ['name', 'Name', 'Ball Bearing 6203'],
+  ['sku', 'SKU', 'BRG-6203'],
+  ['type', 'Type', 'Goods'],
+  ['unit', 'Unit', 'Nos'],
+  ['salePrice', 'Sale Price', '250'],
+  ['purchasePrice', 'Purchase Price', '180'],
+  ['taxRate', 'GST %', '18'],
+  ['hsnCode', 'HSN', '84821011'],
+  ['barcode', 'Barcode', '8901234567890'],
+  ['openingStock', 'Opening Stock', '40'],
+  ['reorderLevel', 'Reorder Level', '10'],
+  ['description', 'Description', 'Deep groove ball bearing'],
+];
+/**
+ * Stock columns, read only where the plan keeps stock (the inventory module: Smart Pro and Business).
+ * On Free and Smart Basic items keep no stock, as the item form shows no stock fields, so the import
+ * neither asks for them nor offers them in its sample.
+ */
+const STOCK_FIELDS: readonly ItemImportField[] = ['openingStock', 'reorderLevel'];
+const columnsFor = (tracksStock: boolean) => ITEM_COLUMNS.filter(([field]) => tracksStock || !STOCK_FIELDS.includes(field));
+const itemFields = (tracksStock: boolean): ItemImportField[] => columnsFor(tracksStock).map(([field]) => field);
+
+/** A sample of the sheet: every column it reads and one record; the business's own item fields after them. */
+const itemSample = (custom: CustomField[], tracksStock: boolean): ImportSample => ({
+  columns: [...columnsFor(tracksStock).map(([, header]) => header), ...custom.map((f) => f.label)],
+  row: [...columnsFor(tracksStock).map(([, , sample]) => sample), ...custom.map(() => '')],
 });
-const sampleCsv = (custom: CustomField[]) => {
-  const s = itemSample(custom);
+const sampleCsv = (custom: CustomField[], tracksStock: boolean) => {
+  const s = itemSample(custom, tracksStock);
   return [s.columns.join(','), s.row.join(',')].join('\n');
 };
 /** The hint, with the columns the business's own fields are read from. */
 const withCustomHint = (hint: string, custom: CustomField[], line: (labels: string) => string) => (custom.length ? `${hint} ${line(custom.map((f) => f.label).join(', '))}` : hint);
-
-const ITEM_FIELDS: ItemImportField[] = ['name', 'sku', 'type', 'unit', 'salePrice', 'purchasePrice', 'taxRate', 'hsnCode', 'barcode', 'openingStock', 'reorderLevel', 'description'];
 type ItemRecord = ImportedItem & { row: number };
 
 /**
@@ -63,7 +85,7 @@ function ImportItemsFlow() {
   // Which of the business's own fields the file has a column for (by header), kept for the request.
   const customColumns = useRef<Record<string, number>>({});
 
-  const fields = useMemo(() => ITEM_FIELDS.map((key) => ({ key, label: tr(`inventory:import.field.${key}`), required: key === 'name' })), [tr]);
+  const fields = useMemo(() => itemFields(tracksStock).map((key) => ({ key, label: tr(`inventory:import.field.${key}`), required: key === 'name' })), [tr, tracksStock]);
   const detect = useCallback((rows: string[][]) => ({ headerRow: 0, mapping: guessItemColumns(rows[0] ?? []) }), []);
   const toRecords = useCallback(
     (rows: string[][], headerRow: number, mapping: ColumnMapping) => {
@@ -91,11 +113,12 @@ function ImportItemsFlow() {
       { key: 'name', label: tr('common:table.name'), render: (i) => i.name },
       { key: 'unit', label: tr('common:table.unit'), render: (i) => i.unit },
       { key: 'tax', label: tr('inventory:import.col.tax'), render: (i) => formatPercent(taxRate(i.taxCategoryId)) },
-      { key: 'stock', label: tr('inventory:import.col.stock'), align: 'right', render: (i) => (i.openingStock ? `${i.openingStock} ${i.unit}` : '') },
+      ...(tracksStock ? [{ key: 'stock', label: tr('inventory:import.col.stock'), align: 'right' as const, render: (i: ItemRecord) => (i.openingStock ? `${i.openingStock} ${i.unit}` : '') }] : []),
       { key: 'price', label: tr('inventory:import.col.price'), align: 'right', render: (i) => formatMoney(i.salePrice) },
     ],
-    [tr, taxRate],
+    [tr, taxRate, tracksStock],
   );
+  const hint = tr(tracksStock ? 'inventory:import.hint' : 'inventory:import.hintNoStock');
 
   const send = async (records: ItemRecord[], dryRun: boolean) => {
     const { data, error } = await api.POST('/companies/{companyId}/items/import', {
@@ -109,14 +132,14 @@ function ImportItemsFlow() {
   return (
     <ImportFlow<ItemRecord>
       title={tr('inventory:import.title')}
-      hint={withCustomHint(tr('inventory:import.hint'), customFields, (labels) => tr('inventory:import.customColumns', { labels }))}
+      hint={withCustomHint(hint, customFields, (labels) => tr('inventory:import.customColumns', { labels }))}
       accept={['.csv']}
       fields={fields}
       detect={detect}
       toRecords={toRecords}
       columns={columns}
       maxRecords={1000}
-      sample={itemSample(customFields)}
+      sample={itemSample(customFields, tracksStock)}
       onDryRun={async (records) => {
         const res = await send(records, true);
         return {
@@ -210,7 +233,7 @@ function ImportItemsPaste() {
     <FormContainer>
       <ScrollView contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg, paddingBottom: t.spacing.xxxl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={SHOW_SCROLLBAR}>
         <Text variant="small" tone="muted">
-          {withCustomHint(tr('inventory:import.hint'), customFields, (labels) => tr('inventory:import.customColumns', { labels }))}
+          {withCustomHint(tr(tracksStock ? 'inventory:import.hint' : 'inventory:import.hintNoStock'), customFields, (labels) => tr('inventory:import.customColumns', { labels }))}
         </Text>
         {Platform.OS === 'web' ? (
           <Button
@@ -224,8 +247,8 @@ function ImportItemsPaste() {
             }
           />
         ) : null}
-        <SampleSheet sample={itemSample(customFields)} />
-        <TextField label={tr('inventory:import.paste')} value={text} onChangeText={changeText} placeholder={sampleCsv(customFields)} multiline autoCapitalize="none" />
+        <SampleSheet sample={itemSample(customFields, tracksStock)} />
+        <TextField label={tr('inventory:import.paste')} value={text} onChangeText={changeText} placeholder={sampleCsv(customFields, tracksStock)} multiline autoCapitalize="none" />
 
         {noName ? (
           <Text variant="caption" tone="bad">

@@ -50,6 +50,7 @@ export function LineGrid({
   onUpdate,
   onRemove,
   onEdit,
+  onChangeItem,
   maxQuantity,
   minQuantity,
   maxRateMinor,
@@ -62,6 +63,10 @@ export function LineGrid({
   billedRate,
   quantityLocked,
   taxLocked,
+  blankRows = [],
+  onPickBlank,
+  onRemoveBlank,
+  focusBlank,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -73,6 +78,8 @@ export function LineGrid({
   onRemove: (id: string) => void;
   /** Opens the full editor for a line. */
   onEdit: (line: DocumentLine) => void;
+  /** A catalogue line's item, picked again: its name is a dropdown that opens the item picker. Unset, the name is plain text. */
+  onChangeItem?: (line: DocumentLine) => void;
   /** A return or credit note can't take back more than its source line carried. */
   maxQuantity?: (line: DocumentLine) => number | undefined;
   /** A debit note's invoice item never goes below what the invoice carried. */
@@ -97,6 +104,17 @@ export function LineGrid({
   quantityLocked?: (line: DocumentLine) => boolean;
   /** Lines whose tax is fixed (a debit note's invoice item, charged as the invoice charged it). */
   taxLocked?: (line: DocumentLine) => boolean;
+  /**
+   * Empty lines under the others, by id: an item dropdown and nothing else until an item is picked
+   * in it, when the line it makes takes the row. They aren't lines of the document, so they count
+   * in no total and aren't saved.
+   */
+  blankRows?: string[];
+  /** An empty line's dropdown, opened: the item picker, to fill it. */
+  onPickBlank?: (id: string) => void;
+  onRemoveBlank?: (id: string) => void;
+  /** An empty line just added: its dropdown takes the cursor, so Enter opens the picker. */
+  focusBlank?: { id: string; at: number } | null;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
@@ -150,6 +168,12 @@ export function LineGrid({
       el?.select?.();
     }, 350);
   }, [focusLine, lines, gridId]);
+  const blankFocusedAt = useRef(0);
+  useEffect(() => {
+    if (!focusBlank || focusBlank.at === blankFocusedAt.current || !blankRows.includes(focusBlank.id)) return;
+    blankFocusedAt.current = focusBlank.at;
+    (globalThis.document?.getElementById(`${gridId}-blank-${focusBlank.id}`) as HTMLElement | null)?.focus();
+  }, [focusBlank, blankRows, gridId]);
 
   const onEnter = (row: number, col: Col) => {
     // Enter moves down the column; on the last line it stays put (Add item opens the picker, not Enter).
@@ -216,8 +240,10 @@ export function LineGrid({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: 44,
-              borderBottomWidth: row < lines.length - 1 ? 1 : 0,
+              // Room above and below, so a line's item and the HSN under it don't sit on the rules.
+              minHeight: 52,
+              paddingVertical: 8,
+              borderBottomWidth: row < lines.length - 1 || blankRows.length > 0 ? 1 : 0,
               borderBottomColor: t.c.line,
             }}
           >
@@ -226,9 +252,11 @@ export function LineGrid({
                 {n}
               </Text>
             </View>
-            <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4 }}>
+            <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4, gap: 4 }}>
               {/* A catalogue line takes its name from the item, as in the line editor; only a one-off line types one. */}
-              {line.itemId || readOnly ? (
+              {line.itemId && !readOnly && onChangeItem ? (
+                <ItemCell name={line.name} label={label(tr('sales:line.itemOrService'))} hint={tr('sales:editor.changeItem')} onPress={() => onChangeItem(line)} />
+              ) : line.itemId || readOnly ? (
                 <Text
                   variant="small"
                   numberOfLines={1}
@@ -296,7 +324,8 @@ export function LineGrid({
                 onEnter={() => onEnter(row, 'qty')}
               />
               </View>
-              {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. */}
+              {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. Mouse
+                  only: out of the Tab order, so Tab goes from the quantity straight to the rate. */}
               <View style={{ gap: 1 }}>
                 {([['chevron-up', 1, 'sales:grid.increaseQuantity'], ['chevron-down', -1, 'sales:grid.decreaseQuantity']] as const).map(([icon, delta, key]) => {
                   const dec = unitDecimals(line.unit);
@@ -306,6 +335,9 @@ export function LineGrid({
                     <Pressable
                       key={icon}
                       disabled={blocked}
+                      // tabIndex, not focusable: react-native-web's Pressable sets its own tab index, which
+                      // overrides focusable; only a tabIndex given to it is kept.
+                      tabIndex={-1}
                       onPress={() => (next <= 0 ? onRemove(line.id) : onUpdate(line.id, { quantity: bounded(next) }))}
                       accessibilityRole="button"
                       accessibilityLabel={label(tr(key))}
@@ -505,6 +537,63 @@ export function LineGrid({
         );
       })}
 
+      {blankRows.map((id, i) => {
+        const n = lines.length + i + 1;
+        return (
+          <View
+            key={id}
+            role="row"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              minHeight: 52,
+              paddingVertical: 8,
+              borderBottomWidth: i < blankRows.length - 1 ? 1 : 0,
+              borderBottomColor: t.c.line,
+            }}
+          >
+            <View role="cell" style={{ width: W.no, paddingHorizontal: 8 }}>
+              <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
+                {n}
+              </Text>
+            </View>
+            <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4 }}>
+              <ItemCell
+                id={`${gridId}-blank-${id}`}
+                name=""
+                placeholder={tr('sales:editor.pickItem')}
+                label={tr('sales:grid.cellLabel', { column: tr('sales:line.itemOrService'), n })}
+                hint={tr('sales:editor.pickItem')}
+                onPress={() => onPickBlank?.(id)}
+              />
+            </View>
+            {/* The other cells wait for the item: its quantity, rate and tax come with it. */}
+            <View style={{ width: stockOnly ? W.qty + W.condition : W.qty + (billedRate ? 2 * RATE_PAIR : W.rate) + W.discount + W.tax + W.amount }} />
+            <View role="cell" style={{ width: W.actions, alignItems: 'center' }}>
+              <Pressable
+                onPress={() => onRemoveBlank?.(id)}
+                accessibilityRole="button"
+                accessibilityLabel={tr('sales:grid.removeRow', { n })}
+                {...({ title: tr('sales:grid.removeRow', { n }) } as object)}
+                style={(state) => [
+                  {
+                    width: 30,
+                    height: 30,
+                    borderRadius: t.radius.sm,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: (state as WebPressState).hovered ? t.c.card2 : 'transparent',
+                  },
+                  focusRing(t, (state as WebPressState).focused),
+                ]}
+              >
+                <Icon name="close" size={18} color={t.c.muted} />
+              </Pressable>
+            </View>
+          </View>
+        );
+      })}
+
     </View>
     </ScrollView>
       <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.c.line, backgroundColor: t.c.card2 }}>
@@ -571,6 +660,54 @@ function ReadCell({ text, label, align = 'left' }: { text: string; label: string
     <Text variant="small" numberOfLines={1} accessibilityLabel={`${label}: ${text}`} style={{ paddingHorizontal: 7, lineHeight: 32, textAlign: align, fontVariant: ['tabular-nums'], flex: 1 }}>
       {text}
     </Text>
+  );
+}
+
+/**
+ * A catalogue line's item as a dropdown: tinted and underlined like the cells typed into beside it,
+ * with ▾ to say it opens a list. Clicked (or Enter / Space on it), the item picker opens to swap it.
+ * An empty line's has no name yet: it shows `placeholder`, and its pick fills the line.
+ */
+function ItemCell({ id, name, placeholder, label, hint, onPress }: { id?: string; name: string; placeholder?: string; label: string; hint: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      {...({ id } as object)}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={name ? `${label}: ${name}` : label}
+      accessibilityHint={hint}
+      {...({ title: hint } as object)}
+      style={(state) => {
+        const { hovered, pressed, focused } = state as WebPressState;
+        const lit = hovered || pressed || focused;
+        return [
+          {
+            height: 32,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingLeft: 6,
+            paddingRight: 4,
+            borderRadius: t.radius.sm,
+            borderWidth: 1,
+            borderColor: lit ? t.c.primary : 'transparent',
+            borderBottomColor: lit ? t.c.primary : t.c.lineStrong,
+            backgroundColor: lit ? t.c.paper : t.c.card2,
+          } as const,
+          focusRing(t, focused),
+        ];
+      }}
+    >
+      {(state) => (
+        <>
+          <Text variant="small" tone={name ? undefined : 'muted'} numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+            {name || placeholder}
+          </Text>
+          <Icon name="chevron-down" size={16} color={(state as WebPressState).hovered ? t.c.primary : t.c.muted} />
+        </>
+      )}
+    </Pressable>
   );
 }
 

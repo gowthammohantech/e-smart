@@ -72,8 +72,16 @@ export function RecurrenceSheet({ doc, visible, onClose }: { doc: BusinessDocume
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={tr('sales:recurring.title')} subtitle={doc.number}>
-      <View style={{ gap: t.spacing.lg, paddingBottom: t.spacing.lg }}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={tr('sales:recurring.title')}
+      subtitle={doc.number}
+      // The sheet's own footer bar, as the other sheets have it: padded, full width on a phone, at the right on a desktop.
+      footer={<Button title={tr('sales:recurring.save')} onPress={() => void save()} loading={saving} disabled={saving || !changed} fullWidth={!desktop} />}
+    >
+      {/* Padded on every side, in line with the title: the body of a Sheet has no padding of its own. */}
+      <View style={{ padding: t.spacing.lg, gap: t.spacing.lg }}>
         <Text variant="small" tone="muted">
           {tr('sales:recurring.hint')}
         </Text>
@@ -89,8 +97,6 @@ export function RecurrenceSheet({ doc, visible, onClose }: { doc: BusinessDocume
             {tr('sales:recurring.next', { date: formatDate(doc.nextRecurrenceDate) })}
           </Text>
         ) : null}
-        {/* A desktop dialog's button sits at the right at its own width. */}
-        <Button title={tr('sales:recurring.save')} onPress={() => void save()} loading={saving} disabled={saving || !changed} fullWidth={!desktop} style={desktop ? { alignSelf: 'flex-end' } : undefined} />
       </View>
     </Sheet>
   );

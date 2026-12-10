@@ -1,3 +1,4 @@
+import '../src/screenScale';
 import '../src/fonts';
 import '../src/caretOnTab';
 import '../src/hideScrollbars';

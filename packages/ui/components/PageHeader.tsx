@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from '../theme/ThemeProvider';
 import type { WebPressState } from '../theme/interaction';
+import { unzoomRect } from '../theme/uiScale';
 import { Text } from './Text';
 import { Button } from './Button';
 
@@ -103,7 +104,8 @@ function HeaderActionButton({ action }: { action: PageAction }) {
   // measure would hand back a promise and flash the button's spinner.
   const press = () => {
     const box = (node as unknown as HTMLElement | null)?.getBoundingClientRect?.();
-    return action.onPress(box ? { x: box.left, y: box.top, width: box.width, height: box.height } : undefined);
+    // In page units: a big screen draws the page zoomed, and the box comes back in screen pixels.
+    return action.onPress(box ? unzoomRect(box) : undefined);
   };
   return (
     <View ref={setNode} collapsable={false}>

@@ -89,8 +89,9 @@ export default function ItemList() {
     exportRows(
       tr('nav:title.itemsAndServices'),
       {
-        headers: [tr('common:table.name'), tr('common:table.sku'), tr('common:table.hsn'), tr('common:table.unit'), ...(hasInventory ? [tr('common:table.onHand')] : []), tr('common:table.price')],
-        rows: chosen(keys).map((i) => [i.name, i.sku, i.hsnCode ?? '', i.unit, ...(hasInventory ? [i.trackInventory ? (stock[i.id] ?? 0) : ''] : []), i.salePrice.minor / 100]),
+        // The table's own columns: no SKU without the retail fields (Free), no On hand without inventory (Free, Basic).
+        headers: [tr('common:table.name'), ...(hasPos ? [tr('common:table.sku')] : []), tr('common:table.hsn'), tr('common:table.unit'), ...(hasInventory ? [tr('common:table.onHand')] : []), tr('common:table.price')],
+        rows: chosen(keys).map((i) => [i.name, ...(hasPos ? [i.sku] : []), i.hsnCode ?? '', i.unit, ...(hasInventory ? [i.trackInventory ? (stock[i.id] ?? 0) : ''] : []), i.salePrice.minor / 100]),
       },
       tr('common:table.exportCancelled'),
     );

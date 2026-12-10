@@ -13,7 +13,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | SAL-001 | Phone wizard | Owner | 📱 | **Sales › Invoices › +** | 4 steps: **Who → What → Tax & terms → Review**; **Save draft** in the header on steps 1–3 | happy |
-| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save draft**, **Save & send**, **Issue invoice** | happy |
+| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save draft** and **Save invoice**; **Save & send** sits fixed at the bottom right and stays there as the form scrolls | happy |
 | SAL-003 | Pick a customer | | | **Who** → search "Sunrise" → pick | Customer set; badge "30d terms"; due date = date + 30; hint "Sunrise Retail is on 30-day terms." | happy |
 | SAL-004 | Add a customer inline | | | Picker → **Add new customer** → save | Contact form opens; after saving it becomes the document's customer | happy |
 | SAL-005 | Default due date | | | Customer without terms | **Due date** = date + 30 days | happy |
@@ -66,7 +66,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-050 | Issue an invoice | Owner | Draft with the reference line | **Issue invoice** → confirm | "Finalise this invoice?" with "A permanent number will be assigned…" → "Invoice finalised" with **Edit this invoice**; number `INV/<FY>/NNNN`; status **Issued**; stock of BRG-6203 at MUM drops by 10 | happy |
+| SAL-050 | Issue an invoice | Owner | Draft with the reference line | **Save invoice** → confirm | "Finalise this invoice?" with "A permanent number will be assigned…" → "Invoice finalised" with **Edit this invoice**; number `INV/<FY>/NNNN`; status **Issued**; stock of BRG-6203 at MUM drops by 10 | happy |
 | SAL-051 | Keyboard shortcuts | | 🖥 | Ctrl/⌘+S; then Ctrl/⌘+Enter | Ctrl+S saves the draft; Ctrl+Enter opens the issue confirmation (not while a sheet is open) | happy |
 | SAL-052 | Line without a name | | | One-off line, name blank | "Enter a name for this line" | validation |
 | SAL-053 | Zero-rate line | | | Rate 0 | "Rate and amount must be more than 0. Fix: <name>" | validation |
@@ -77,7 +77,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-058 | Out-of-stock item | | Item at 0 | Try to pick it | Blocked in the picker: "<item> is out of stock at this branch. Add stock, or turn on “Allow negative stock” in company settings." | validation |
 | SAL-059 | Negative stock allowed | | Turn on **Allow negative stock** | Repeat SAL-057 | Issues; stock goes negative | edge |
 | SAL-060 | Stock checked at the document's branch | | Stock only at PUN | Invoice at MUM | Blocked at MUM; allowed when the branch is PUN | edge |
-| SAL-061 | Credit limit | | Mehta Hardware credit limit ₹10,000 | Invoice pushing their exposure over ₹10,000 → **Issue invoice** | Warning already on **Review**; "Credit limit exceeded": "Mehta Hardware has a credit limit of ₹10,000.00. With this invoice they would owe ₹…" → **Continue anyway** → confirm → issues | validation |
+| SAL-061 | Credit limit | | Mehta Hardware credit limit ₹10,000 | Invoice pushing their exposure over ₹10,000 → **Save invoice** | Warning already on **Review**; "Credit limit exceeded": "Mehta Hardware has a credit limit of ₹10,000.00. With this invoice they would owe ₹…" → **Continue anyway** → confirm → issues | validation |
 | SAL-062 | Date before the source | | Invoice converted from a quote dated 10th | Set the invoice date to the 9th | "Can't be before <date>, the date of Quotation QT/…"; draft save refused too | validation |
 | SAL-063 | Number never reused | | Invoice 0040 cancelled | Issue a new invoice | Gets 0041, not 0040 | edge |
 | SAL-064 | Issued non-invoice can't be edited | | Issued quotation | Tap **Edit** | Toast "An issued quotation can't be changed. Duplicate it to start again, or cancel it." (invoices: see SAL-140) | edge |
@@ -85,7 +85,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-066 | No connection | | Draft open; network off | Look at the editor; try **Save draft** | Header shows "No internet connection"; save and issue buttons disabled; if the network drops mid-save: "Not saved: can't reach the server. Try again when online."; nothing saved, no number used | edge |
 | SAL-068 | Edited elsewhere | | Same draft open in two sessions | Save in session A, then save a different change in session B | B's save is refused with a toast; B's screen shows the server's copy (A's change) | edge |
 | SAL-067 | Locked period | Owner | Books closed through a date | Save a document dated on or before the lock | 409 `PERIOD_LOCKED` "The books are closed through …" | edge |
-| SAL-069 | Double tap on Issue | | Draft | Tap **Issue invoice** in the confirmation twice quickly | One invoice, one number; the button stays busy until the invoice opens | edge |
+| SAL-069 | Double tap on Issue | | Draft | Tap **Save invoice** in the confirmation twice quickly | One invoice, one number; the button stays busy until the invoice opens | edge |
 | SAL-170 | Due date before the date | | | Set **Due date** before the invoice date | "Can't be before the document date, <date>"; the date picker doesn't offer earlier days | validation |
 | SAL-171 | Before the opening stock date | | Item with opening stock dated 1 Apr | Invoice dated 31 Mar with that item | Item blocked in the picker ("…opening stock is dated …"); date field "Can't be before 1 Apr…, the opening stock date of <item>" | validation |
 

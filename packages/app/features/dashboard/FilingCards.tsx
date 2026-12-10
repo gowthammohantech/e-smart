@@ -8,6 +8,8 @@ import { Text } from '@esmart/ui/components/Text';
 import { Badge } from '@esmart/ui/components/Badge';
 import { Icon } from '@esmart/ui/components/Icon';
 import { SectionHeader } from '@esmart/ui/components/Screen';
+import { PairedRows, usePairFill } from '@esmart/ui/components/Layout';
+import { useIsXL } from '@esmart/ui/theme/breakpoints';
 import { Skeleton, SkeletonGroup } from '@esmart/ui/components/Skeleton';
 import { businessDate, formatDate } from '@esmart/core/lib/date';
 import { formatMoney } from '@esmart/core/lib/format';
@@ -29,6 +31,11 @@ export function FilingCards({ branchId }: { branchId?: string }) {
   const canOpen = useCanOpen();
   const q = useFilingsHub(branchId);
   const data = q.data;
+  // A big monitor or a TV sets the cards side by side, each as tall as the tallest; anything
+  // smaller stacks them across the page.
+  const xl = useIsXL();
+  const pairFill = usePairFill();
+  const fill = xl ? pairFill : undefined;
 
   if (!data) {
     // A failure here leaves the rest of the page alone: the calendar is a side card.
@@ -55,10 +62,10 @@ export function FilingCards({ branchId }: { branchId?: string }) {
   const itc = data.itc;
   const tds = data.tdsDue;
 
-  return (
+  const calendar = (
     <>
       <SectionHeader title={tr('reports:dash.filings.title')} action={canOpen('/(app)/gst/returns') ? tr('reports:dash.filings.openReturns') : undefined} onAction={() => router.push('/(app)/gst/returns')} />
-      <Card padded={false}>
+      <Card padded={false} style={fill}>
         {shown.length === 0 ? (
           <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
             {tr('reports:dash.filings.none')}
@@ -84,65 +91,83 @@ export function FilingCards({ branchId }: { branchId?: string }) {
           ))
         )}
       </Card>
+    </>
+  );
 
-      {itc ? (
-        <>
-          <SectionHeader title={tr('reports:dash.filings.itc')} action={tr('reports:dash.filings.fetch')} onAction={() => router.push(`/(app)/gst/gstr2b?period=${itc.period}`)} />
-          <Card onPress={() => router.push(`/(app)/gst/gstr2b?period=${itc.period}`)} style={{ gap: t.spacing.md }}>
-            {itc.fetched ? (
-              <>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <View style={{ gap: 3 }}>
-                    <Text variant="caption" tone="muted">{tr('reports:dash.filings.claimable')}</Text>
-                    <Text variant="h3" weight="700">{formatMoney(itc.claimableTax!)}</Text>
-                  </View>
-                  <Text variant="caption" tone="muted">{tr('reports:dash.filings.itcFor', { period: gstPeriodLabel(itc.period) })}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
-                  <Badge label={`${tr('reports:dash.filings.matched')} ${itc.matched ?? 0}`} tone="success" size="sm" />
-                  {itc.mismatched ? <Badge label={`${tr('reports:dash.filings.mismatched')} ${itc.mismatched}`} tone="warning" size="sm" /> : null}
-                  {itc.missingInBooks ? <Badge label={`${tr('reports:dash.filings.missingInBooks')} ${itc.missingInBooks}`} tone="danger" size="sm" /> : null}
-                  {itc.missingIn2b ? <Badge label={`${tr('reports:dash.filings.missingIn2b')} ${itc.missingIn2b}`} tone="danger" size="sm" /> : null}
-                </View>
-                {itc.missingIn2b && itc.missingIn2bTax ? (
-                  <Text variant="small" tone="warn">{tr('reports:dash.filings.atRisk', { amount: formatMoney(itc.missingIn2bTax) })}</Text>
-                ) : null}
-              </>
-            ) : (
-              <Text variant="small" tone="muted">{tr('reports:dash.filings.itcNotFetched', { period: gstPeriodLabel(itc.period) })}</Text>
-            )}
-          </Card>
-        </>
-      ) : null}
+  const credit = itc ? (
+    <>
+      <SectionHeader title={tr('reports:dash.filings.itc')} action={tr('reports:dash.filings.fetch')} onAction={() => router.push(`/(app)/gst/gstr2b?period=${itc.period}`)} />
+      <Card onPress={() => router.push(`/(app)/gst/gstr2b?period=${itc.period}`)} style={[{ gap: t.spacing.md }, fill]}>
+        {itc.fetched ? (
+          <>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ gap: 3 }}>
+                <Text variant="caption" tone="muted">{tr('reports:dash.filings.claimable')}</Text>
+                <Text variant="h3" weight="700">{formatMoney(itc.claimableTax!)}</Text>
+              </View>
+              <Text variant="caption" tone="muted">{tr('reports:dash.filings.itcFor', { period: gstPeriodLabel(itc.period) })}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
+              <Badge label={`${tr('reports:dash.filings.matched')} ${itc.matched ?? 0}`} tone="success" size="sm" />
+              {itc.mismatched ? <Badge label={`${tr('reports:dash.filings.mismatched')} ${itc.mismatched}`} tone="warning" size="sm" /> : null}
+              {itc.missingInBooks ? <Badge label={`${tr('reports:dash.filings.missingInBooks')} ${itc.missingInBooks}`} tone="danger" size="sm" /> : null}
+              {itc.missingIn2b ? <Badge label={`${tr('reports:dash.filings.missingIn2b')} ${itc.missingIn2b}`} tone="danger" size="sm" /> : null}
+            </View>
+            {itc.missingIn2b && itc.missingIn2bTax ? (
+              <Text variant="small" tone="warn">{tr('reports:dash.filings.atRisk', { amount: formatMoney(itc.missingIn2bTax) })}</Text>
+            ) : null}
+          </>
+        ) : (
+          <Text variant="small" tone="muted">{tr('reports:dash.filings.itcNotFetched', { period: gstPeriodLabel(itc.period) })}</Text>
+        )}
+      </Card>
+    </>
+  ) : null;
 
-      {tds ? (
-        <>
-          <SectionHeader title={tr('reports:dash.filings.tds')} action={tr('common:action.seeAll')} onAction={() => router.push('/(app)/reports/tds-payable')} />
-          <Card padded={false}>
-            {tds.rows.length === 0 ? (
-              <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
-                {tr('reports:dash.filings.tdsNone')}
-              </Text>
-            ) : (
-              <>
-                <Pressable onPress={() => router.push('/(app)/reports/tds-payable')} accessibilityRole="button" style={{ padding: t.spacing.lg, gap: 3, borderBottomWidth: 0.5, borderBottomColor: t.c.line }}>
-                  <Text variant="h3" weight="700">{formatMoney(tds.total)}</Text>
-                  {tds.overdue.minor > 0 ? <Text variant="small" tone="bad">{tr('reports:dash.filings.tdsOverdue', { amount: formatMoney(tds.overdue) })}</Text> : null}
-                </Pressable>
-                {tds.rows.slice(0, 4).map((r, i, arr) => (
-                  <View key={`${r.section}-${r.month}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md, borderBottomWidth: i < arr.length - 1 ? 0.5 : 0, borderBottomColor: t.c.line }}>
-                    <Text variant="small" style={{ flex: 1 }} numberOfLines={1}>
-                      {tr('reports:dash.filings.tdsRow', { section: r.section || '—', month: formatDate(`${r.month}-01`, 'MMM yyyy') })}
-                    </Text>
-                    <Text variant="caption" tone={r.overdue ? 'bad' : 'muted'}>{tr('reports:dash.filings.due', { date: formatDate(r.dueDate, 'd MMM') })}</Text>
-                    <Text variant="small" weight="600">{formatMoney(r.balance)}</Text>
-                  </View>
-                ))}
-              </>
-            )}
-          </Card>
-        </>
-      ) : null}
+  const tdsDue = tds ? (
+    <>
+      <SectionHeader title={tr('reports:dash.filings.tds')} action={tr('common:action.seeAll')} onAction={() => router.push('/(app)/reports/tds-payable')} />
+      <Card padded={false} style={fill}>
+        {tds.rows.length === 0 ? (
+          <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
+            {tr('reports:dash.filings.tdsNone')}
+          </Text>
+        ) : (
+          <>
+            <Pressable onPress={() => router.push('/(app)/reports/tds-payable')} accessibilityRole="button" style={{ padding: t.spacing.lg, gap: 3, borderBottomWidth: 0.5, borderBottomColor: t.c.line }}>
+              <Text variant="h3" weight="700">{formatMoney(tds.total)}</Text>
+              {tds.overdue.minor > 0 ? <Text variant="small" tone="bad">{tr('reports:dash.filings.tdsOverdue', { amount: formatMoney(tds.overdue) })}</Text> : null}
+            </Pressable>
+            {tds.rows.slice(0, 4).map((r, i, arr) => (
+              <View key={`${r.section}-${r.month}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md, borderBottomWidth: i < arr.length - 1 ? 0.5 : 0, borderBottomColor: t.c.line }}>
+                <Text variant="small" style={{ flex: 1 }} numberOfLines={1}>
+                  {tr('reports:dash.filings.tdsRow', { section: r.section || '—', month: formatDate(`${r.month}-01`, 'MMM yyyy') })}
+                </Text>
+                <Text variant="caption" tone={r.overdue ? 'bad' : 'muted'}>{tr('reports:dash.filings.due', { date: formatDate(r.dueDate, 'd MMM') })}</Text>
+                <Text variant="small" weight="600">{formatMoney(r.balance)}</Text>
+              </View>
+            ))}
+          </>
+        )}
+      </Card>
+    </>
+  ) : null;
+
+  if (xl)
+    return (
+      <PairedRows
+        blocks={[
+          { key: 'calendar', node: calendar },
+          { key: 'credit', node: credit },
+          { key: 'tds', node: tdsDue },
+        ]}
+      />
+    );
+  return (
+    <>
+      {calendar}
+      {credit}
+      {tdsDue}
     </>
   );
 }
