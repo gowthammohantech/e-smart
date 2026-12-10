@@ -1,6 +1,6 @@
 // npm run audit: fails on any high or critical advisory in production dependencies, except those
 // listed below. Each allowance says why and when it goes; review the list at every Expo SDK upgrade.
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 
 /**
  * Installed paths whose advisories are accepted for now. Only fixable by a major Expo SDK upgrade
@@ -17,7 +17,8 @@ const ALLOWED = [
 
 let report;
 try {
-  report = execFileSync('npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // Through the shell, so Windows finds npm.cmd.
+  report = execSync('npm audit --omit=dev --json', { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 } catch (err) {
   // npm audit exits non-zero when it finds anything; the JSON is still on stdout.
   report = err.stdout;
