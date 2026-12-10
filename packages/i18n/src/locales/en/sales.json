@@ -133,7 +133,7 @@
     "taxExclusive": "Before tax",
     "taxInclusive": "Tax included",
     "taxMixed": "Some lines include tax and some don’t. Pick one to set them all.",
-    "saveAndSend": "Save & send",
+    "saveAndSend": "Save & Send",
     "saveAndSendHint": "Finalise, then email it to the customer",
     "bankCard": "Paid into",
     "bankNone": "No bank account on your invoices yet.",

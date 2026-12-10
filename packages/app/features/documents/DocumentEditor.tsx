@@ -2173,20 +2173,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                     <Button shortcut="S" title={tr('sales:editor.saveDraft')} variant="ghost" onPress={() => void save(false)} loading={saving} disabled={saveHeld || nothingToSave || !draft.partyId} />
-                    {canSend && !onSaved ? (
-                      <Button
-                        title={tr('sales:editor.saveAndSend')}
-                        tooltip={tr('sales:editor.saveAndSendHint')}
-                        icon="email-fast-outline"
-                        variant="secondary"
-                        onPress={() => {
-                          setSendAfter(true);
-                          requestFinalize();
-                        }}
-                        loading={saving}
-                        disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
-                      />
-                    ) : null}
                     <Button
                       shortcut="Enter"
                       title={finaliseLabel}
@@ -2204,7 +2190,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               }}
             />
             <ScrollView
-              contentContainerStyle={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.xxxl }}
+              // Room at the end so the last of the summary can scroll clear of Save & send.
+              contentContainerStyle={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.xxxl * 2 }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={SHOW_SCROLLBAR}
             >
@@ -2233,6 +2220,24 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 side={renderReview()}
               />
             </ScrollView>
+            {/* Save & send floats at the bottom right while the form scrolls under it: the button
+                alone, no bar across the page, so nothing on the left is covered. */}
+            {!editingIssued && canSend && !onSaved ? (
+              <View style={[{ position: 'absolute', right: t.spacing.lg, bottom: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.c.paper }, t.shadow.fab]}>
+                <Button
+                  title={tr('sales:editor.saveAndSend')}
+                  tooltip={tr('sales:editor.saveAndSendHint')}
+                  icon="email-fast-outline"
+                  variant="secondary"
+                  onPress={() => {
+                    setSendAfter(true);
+                    requestFinalize();
+                  }}
+                  loading={saving}
+                  disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
+                />
+              </View>
+            ) : null}
           </>
         ) : (
           <>

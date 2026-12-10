@@ -13,7 +13,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | SAL-001 | Phone wizard | Owner | 📱 | **Sales › Invoices › +** | 4 steps: **Who → What → Tax & terms → Review**; **Save draft** in the header on steps 1–3 | happy |
-| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save draft**, **Save & send**, **Issue invoice** | happy |
+| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save draft** and **Issue invoice**; **Save & send** sits fixed at the bottom right and stays there as the form scrolls | happy |
 | SAL-003 | Pick a customer | | | **Who** → search "Sunrise" → pick | Customer set; badge "30d terms"; due date = date + 30; hint "Sunrise Retail is on 30-day terms." | happy |
 | SAL-004 | Add a customer inline | | | Picker → **Add new customer** → save | Contact form opens; after saving it becomes the document's customer | happy |
 | SAL-005 | Default due date | | | Customer without terms | **Due date** = date + 30 days | happy |
