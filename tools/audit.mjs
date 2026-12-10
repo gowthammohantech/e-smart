@@ -13,6 +13,11 @@ const ALLOWED = [
   'node_modules/expo-router',
   'node_modules/query-string', // via expo-router
   'node_modules/decode-uri-component', // via query-string
+  // GHSA-2756-j7rr-9464 (unzipper Zip Slip, fixed in 0.12.4): exceljs 4.4.0, the latest, still pins
+  // unzipper ^0.10. The bug is in extracting to disk; exceljs only stream-parses (unzip.Parse) in its
+  // streaming reader, which we don't use. Goes when exceljs moves to unzipper 0.12.4+.
+  'node_modules/exceljs',
+  'node_modules/unzipper',
 ];
 
 let report;
