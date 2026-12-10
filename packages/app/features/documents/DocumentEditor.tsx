@@ -479,6 +479,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const [itemOpen, setItemOpen] = useState(false);
   // The line whose item is being swapped: the item picker opens for one item, to put in its place.
   const [swapLineId, setSwapLineId] = useState<string | null>(null);
+  // The grid's empty lines (Add item puts one under the others), and the one whose dropdown opened the picker.
+  const [blankRows, setBlankRows] = useState<string[]>([]);
+  const [blankPickId, setBlankPickId] = useState<string | null>(null);
+  const [focusBlank, setFocusBlank] = useState<{ id: string; at: number } | null>(null);
   // The pickers search the server, so a long customer or item list needn't be on the device.
   const [partyQuery, setPartyQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
@@ -1607,10 +1611,19 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
       {crossBorderBlock}
-      {/* With no lines yet, the empty state's own button is the one way to add; two would repeat.
+      {/* Add item and Select items are always both here on the grid, lines or none. Elsewhere, with no lines
+          yet, the empty state's own button is the one way to add; two would repeat.
           A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
-      {draft.lines.length > 0 && !noAddItems ? (
-        <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
+      {(blankLines || draft.lines.length > 0) && !noAddItems ? (
+        blankLines ? (
+          // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
+          <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+            <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
+            <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
+          </View>
+        ) : (
+          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
+        )
       ) : null}
       {fromReturn ? (
         <Text variant="caption" tone="muted">
@@ -1648,14 +1661,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </View>
       ) : null}
 
-      {draft.lines.length === 0 ? (
+      {draft.lines.length + shownBlanks.length === 0 ? (
         <Card padded={false}>
           <EmptyState
             icon="tag-outline"
             title={tr('sales:editor.noLines')}
             message={tr('sales:editor.noLinesBody')}
-            actionLabel={noAddItems ? undefined : tr('sales:editor.addItem')}
-            onAction={noAddItems ? undefined : () => setItemOpen(true)}
+            actionLabel={noAddItems || blankLines ? undefined : tr('sales:editor.addItem')}
+            onAction={noAddItems || blankLines ? undefined : () => setItemOpen(true)}
             compact
           />
         </Card>
@@ -1691,6 +1704,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           billedRate={debitSplits ? (line) => invoiceLineOf(line)?.unitPrice : undefined}
           quantityLocked={quantityLocked}
           taxLocked={taxLocked}
+          blankRows={shownBlanks}
+          onPickBlank={(id) => {
+            setBlankPickId(id);
+            setItemOpen(true);
+          }}
+          onRemoveBlank={removeBlankRow}
+          focusBlank={focusBlank}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -2191,6 +2211,46 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     setFocusLine((prev) => ({ id: old.id, at: (prev?.at ?? 0) + 1 }));
   };
 
+  /**
+   * On the desktop grid, Add item puts an empty line under the others, whose dropdown opens the picker
+   * for one item; Select items opens it straight away to tick several. Only where items come from the
+   * catalogue: a return, a note against its invoice or a stock-only return picks from what it answers to.
+   */
+  const blankLines = desktop && !noAddItems && !(sourceDoc || debitSplits || fromReturn || stockOnly);
+  const shownBlanks = blankLines ? blankRows : [];
+  const addBlankRow = () => {
+    const id = uid('blank');
+    setBlankRows((b) => [...b, id]);
+    setFocusBlank((prev) => ({ id, at: (prev?.at ?? 0) + 1 }));
+  };
+  const removeBlankRow = (id: string) => setBlankRows((b) => b.filter((x) => x !== id));
+  const blankPick = blankPickId && shownBlanks.includes(blankPickId) ? blankPickId : null;
+  /**
+   * An empty line's item, picked: the line it makes is added as a picked item is, and takes the cursor
+   * in its quantity. With no empty line left, a new one goes under it, ready for the next item. An item
+   * already on the document isn't put on twice: that line takes the cursor, and the empty line stays.
+   */
+  const fillBlank = (blankId: string, itemId: string) => {
+    const item = items.find((i) => i.id === itemId);
+    if (!item) return;
+    const other = draft.lines.find((l) => l.itemId === itemId);
+    if (other) {
+      toast.show(tr('sales:editor.itemAlreadyOn', { name: item.name, n: draft.lines.indexOf(other) + 1 }));
+      setFocusLine((prev) => ({ id: other.id, at: (prev?.at ?? 0) + 1 }));
+      return;
+    }
+    const made = lineFromItem(item, isPurchase, taxCategories);
+    const line = { ...made, quantity: Math.max(made.quantity, minNoteQty(made) ?? 0) };
+    const priced = { ...line, unitPrice: reprice(line.unitPrice, draft.currency, 1, draft.exchangeRate) };
+    const added = newLineInclusive(noteStart(priced), draft);
+    addLine(added);
+    setBlankRows((b) => {
+      const rest = b.filter((x) => x !== blankId);
+      return rest.length ? rest : [uid('blank')];
+    });
+    setFocusLine((prev) => ({ id: added.id, at: (prev?.at ?? 0) + 1 }));
+  };
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -2448,6 +2508,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onClose={() => {
             setItemOpen(false);
             setSwapLineId(null);
+            setBlankPickId(null);
           }}
           title={swapLine ? tr('sales:editor.changeItem') : tr('sales:editor.addItem')}
           subtitle={sourceDoc ? tr('sales:editor.returnFrom', { number: sourceDoc.number }) : undefined}
@@ -2492,10 +2553,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }
           tab={itemTab}
           onTabChange={(key) => setItemTab(key as 'all' | 'goods' | 'service')}
-          // Swapping a line's item picks one, which takes the line's place; adding ticks several.
-          multiple={!swapLine}
+          // Swapping a line's item, or filling an empty line, picks one; adding ticks several.
+          multiple={!swapLine && !blankPick}
           value={swapLine?.itemId}
-          onSelect={swapLine ? (id) => swapItem(swapLine.id, id) : undefined}
+          onSelect={swapLine ? (id) => swapItem(swapLine.id, id) : blankPick ? (id) => fillBlank(blankPick, id) : undefined}
           confirmLabel={(count) => tr('sales:editor.addItems', { count })}
           onConfirm={(ids) => {
             // The first of what was picked takes the cursor, in its quantity: 1, 2, 3 picked puts it on 1;

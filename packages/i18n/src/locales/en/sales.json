@@ -42,7 +42,9 @@
     "placeOfSupply": "Place of supply",
     "currency": "Currency",
     "rateStored": "The rate is stored on the document so it stays reproducible.",
-    "addItem": "Add item",
+    "addItem": "Add Item",
+    "selectItems": "Select Items",
+    "pickItem": "Select an item",
     "changeItem": "Change item",
     "itemAlreadyOn": "{{name}} is already on line {{n}}",
     "itemTab": {
@@ -759,7 +761,8 @@
     "discountMode": "Discount as {{mode}}, line {{n}}. Change",
     "enterHint": "Enter moves down a column; on the last line it stays put.",
     "increaseQuantity": "Increase quantity",
-    "decreaseQuantity": "Decrease quantity"
+    "decreaseQuantity": "Decrease quantity",
+    "removeRow": "Remove empty line {{n}}"
   },
   "recurring": {
     "title": "Repeat this invoice",
