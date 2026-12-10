@@ -49,13 +49,15 @@ export const MENU: MenuSection[] = [
     icon: 'trending-up',
     activeIcon: 'trending-up',
     sidebarGroup: 'transactions',
+    // In the order a sale runs (CONVERSIONS): quotation → proforma → sales order → delivery challan →
+    // invoice, then the drafts waiting for approval. After it, what adjusts an invoice: return → credit note, debit note.
     pages: [
-      { key: 'invoices', labelKey: 'nav:title.invoices', icon: 'file-document-outline', route: '/sales/invoices', group: 'documents', createRoute: '/sales/invoices/new' },
       { key: 'quotes', labelKey: 'nav:title.quotations', icon: 'file-percent-outline', route: '/sales/quotes', group: 'documents', createRoute: '/sales/quotes/new' },
       { key: 'proformas', labelKey: 'nav:title.proformas', icon: 'file-document-outline', route: '/sales/proformas', group: 'documents', createRoute: '/sales/proformas/new' },
-      { key: 'approvals', labelKey: 'nav:title.approvals', icon: 'check-decagram-outline', route: '/sales/approvals', group: 'documents' },
       { key: 'salesOrders', labelKey: 'nav:title.salesOrders', icon: 'clipboard-list-outline', route: '/sales/orders', group: 'documents', createRoute: '/sales/orders/new' },
       { key: 'deliveries', labelKey: 'nav:title.deliveryNotes', icon: 'truck-outline', route: '/sales/deliveries', group: 'documents', createRoute: '/sales/deliveries/new' },
+      { key: 'invoices', labelKey: 'nav:title.invoices', icon: 'file-document-outline', route: '/sales/invoices', group: 'documents', createRoute: '/sales/invoices/new' },
+      { key: 'approvals', labelKey: 'nav:title.approvals', icon: 'check-decagram-outline', route: '/sales/approvals', group: 'documents' },
       { key: 'salesReturns', labelKey: 'nav:title.salesReturns', icon: 'keyboard-return', route: '/sales/returns', group: 'adjustments', createRoute: '/sales/returns/new' },
       { key: 'creditNotes', labelKey: 'nav:title.creditNotes', icon: 'file-document-minus-outline', route: '/sales/credit-notes', group: 'adjustments', createRoute: '/sales/credit-notes/new' },
       { key: 'debitNotes', labelKey: 'nav:title.debitNotes', icon: 'file-document-plus-outline', route: '/sales/debit-notes', group: 'adjustments', createRoute: '/sales/debit-notes/new' },
