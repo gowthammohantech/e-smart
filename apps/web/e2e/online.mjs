@@ -37,7 +37,7 @@ await signIn(page);
   await apiOffline(ctx, true);
   // The app finds out from NetInfo or from its own next request.
   await fillCustomer(page, name);
-  await page.getByText('Add customer', { exact: true }).last().click().catch(() => {});
+  await page.getByText('Add Customer', { exact: true }).last().click().catch(() => {});
   const banner = await page.getByText('No internet connection').first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
   r.check('no connection: the header says so', banner);
   await apiOffline(ctx, false);
