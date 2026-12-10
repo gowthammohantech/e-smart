@@ -38,7 +38,7 @@ type Props = {
 };
 
 // A Mac's browser names the key ⌘; every other one, Ctrl.
-const onMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+export const onMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 
 export function Button({
   title,
