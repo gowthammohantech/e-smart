@@ -215,12 +215,12 @@
     "netAmount": "Net amount"
   },
   "quickAction": {
-    "newInvoice": "New invoice",
-    "newQuote": "New quote",
-    "receivePayment": "Record receipt",
-    "addExpense": "Add expense",
-    "addCustomer": "Add customer",
-    "addItem": "Add item"
+    "newInvoice": "New Invoice",
+    "newQuote": "New Quote",
+    "receivePayment": "Record Receipt",
+    "addExpense": "Add Expense",
+    "addCustomer": "Add Customer",
+    "addItem": "Add Item"
   },
   "editorStep": {
     "party": "Who",

@@ -251,9 +251,9 @@
   "home": {
     "emptyTitle": "Let's get you started",
     "emptyBody": "Raise your first invoice and this dashboard fills in — sales, collections, what you're owed and where the money goes.",
-    "greetMorning": "Good morning, {{name}}",
-    "greetAfternoon": "Good afternoon, {{name}}",
-    "greetEvening": "Good evening, {{name}}",
+    "greetMorning": "Good Morning, {{name}}",
+    "greetAfternoon": "Good Afternoon, {{name}}",
+    "greetEvening": "Good Evening, {{name}}",
     "there": "there",
     "subtitle": "Here's how the business is doing this month.",
     "eInvoiceRejected_one": "{{count}} rejected",
