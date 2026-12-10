@@ -43,6 +43,8 @@
     "currency": "Currency",
     "rateStored": "The rate is stored on the document so it stays reproducible.",
     "addItem": "Add item",
+    "changeItem": "Change item",
+    "itemAlreadyOn": "{{name}} is already on line {{n}}",
     "itemTab": {
       "all": "All",
       "products": "Products",

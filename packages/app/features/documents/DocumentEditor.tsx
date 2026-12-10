@@ -477,6 +477,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const [step, setStep] = useState(seed?.step ?? 0);
   const [partyOpen, setPartyOpen] = useState(false);
   const [itemOpen, setItemOpen] = useState(false);
+  // The line whose item is being swapped: the item picker opens for one item, to put in its place.
+  const [swapLineId, setSwapLineId] = useState<string | null>(null);
   // The pickers search the server, so a long customer or item list needn't be on the device.
   const [partyQuery, setPartyQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
@@ -1667,6 +1669,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onUpdate={updateDocLine}
           onRemove={removeLine}
           onEdit={setEditingLine}
+          // A line's item can be swapped from the catalogue; not on a return, a note made from its
+          // invoice or a debit note's invoice items, whose lines answer to the document they came from.
+          onChangeItem={
+            sourceDoc || debitSplits || fromReturn || stockOnly
+              ? undefined
+              : (line) => {
+                  setSwapLineId(line.id);
+                  setItemOpen(true);
+                }
+          }
           maxQuantity={(line) => maxReturnQty(line)}
           minQuantity={(line) => minNoteQty(line)}
           maxRateMinor={(line) => maxNoteRate(line)}
@@ -2156,6 +2168,29 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     </View>
   );
 
+  const swapLine = swapLineId ? draft.lines.find((l) => l.id === swapLineId) : undefined;
+  /**
+   * A line's item swapped for another from the catalogue: the new item's name, HSN, unit, rate and tax,
+   * priced in the document's currency as an added line is; the quantity typed stays. An item already on
+   * another line isn't put on twice: that line takes the cursor instead.
+   */
+  const swapItem = (lineId: string, itemId: string) => {
+    const old = draft.lines.find((l) => l.id === lineId);
+    const item = items.find((i) => i.id === itemId);
+    if (!old || !item || old.itemId === itemId) return;
+    const other = draft.lines.find((l) => l.itemId === itemId);
+    if (other) {
+      toast.show(tr('sales:editor.itemAlreadyOn', { name: item.name, n: draft.lines.indexOf(other) + 1 }));
+      setFocusLine((prev) => ({ id: other.id, at: (prev?.at ?? 0) + 1 }));
+      return;
+    }
+    const made = lineFromItem(item, isPurchase, taxCategories);
+    const priced = { ...made, unitPrice: reprice(made.unitPrice, draft.currency, 1, draft.exchangeRate) };
+    const next = { ...newLineInclusive(noteStart(priced), draft), id: old.id, quantity: old.quantity || made.quantity };
+    setDraft((d) => ({ ...d, lines: d.lines.map((l) => (l.id === old.id ? next : l)) }));
+    setFocusLine((prev) => ({ id: old.id, at: (prev?.at ?? 0) + 1 }));
+  };
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -2410,8 +2445,11 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
         <SelectSheet
           visible={itemOpen}
-          onClose={() => setItemOpen(false)}
-          title={tr('sales:editor.addItem')}
+          onClose={() => {
+            setItemOpen(false);
+            setSwapLineId(null);
+          }}
+          title={swapLine ? tr('sales:editor.changeItem') : tr('sales:editor.addItem')}
           subtitle={sourceDoc ? tr('sales:editor.returnFrom', { number: sourceDoc.number }) : undefined}
           options={
             sourceDoc
@@ -2454,7 +2492,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }
           tab={itemTab}
           onTabChange={(key) => setItemTab(key as 'all' | 'goods' | 'service')}
-          multiple
+          // Swapping a line's item picks one, which takes the line's place; adding ticks several.
+          multiple={!swapLine}
+          value={swapLine?.itemId}
+          onSelect={swapLine ? (id) => swapItem(swapLine.id, id) : undefined}
           confirmLabel={(count) => tr('sales:editor.addItems', { count })}
           onConfirm={(ids) => {
             // The first of what was picked takes the cursor, in its quantity: 1, 2, 3 picked puts it on 1;
@@ -2517,7 +2558,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
           searchPlaceholder={tr('sales:editor.searchItems')}
           footer={
-            sourceDoc ? undefined : (
+            sourceDoc || swapLine ? undefined : (
               <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
                 <Button
                   title={tr('sales:editor.oneOffLine')}

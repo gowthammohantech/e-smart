@@ -50,6 +50,7 @@ export function LineGrid({
   onUpdate,
   onRemove,
   onEdit,
+  onChangeItem,
   maxQuantity,
   minQuantity,
   maxRateMinor,
@@ -73,6 +74,8 @@ export function LineGrid({
   onRemove: (id: string) => void;
   /** Opens the full editor for a line. */
   onEdit: (line: DocumentLine) => void;
+  /** A catalogue line's item, picked again: its name is a dropdown that opens the item picker. Unset, the name is plain text. */
+  onChangeItem?: (line: DocumentLine) => void;
   /** A return or credit note can't take back more than its source line carried. */
   maxQuantity?: (line: DocumentLine) => number | undefined;
   /** A debit note's invoice item never goes below what the invoice carried. */
@@ -228,7 +231,9 @@ export function LineGrid({
             </View>
             <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4 }}>
               {/* A catalogue line takes its name from the item, as in the line editor; only a one-off line types one. */}
-              {line.itemId || readOnly ? (
+              {line.itemId && !readOnly && onChangeItem ? (
+                <ItemCell name={line.name} label={label(tr('sales:line.itemOrService'))} hint={tr('sales:editor.changeItem')} onPress={() => onChangeItem(line)} />
+              ) : line.itemId || readOnly ? (
                 <Text
                   variant="small"
                   numberOfLines={1}
@@ -571,6 +576,52 @@ function ReadCell({ text, label, align = 'left' }: { text: string; label: string
     <Text variant="small" numberOfLines={1} accessibilityLabel={`${label}: ${text}`} style={{ paddingHorizontal: 7, lineHeight: 32, textAlign: align, fontVariant: ['tabular-nums'], flex: 1 }}>
       {text}
     </Text>
+  );
+}
+
+/**
+ * A catalogue line's item as a dropdown: tinted and underlined like the cells typed into beside it,
+ * with ▾ to say it opens a list. Clicked (or Enter / Space on it), the item picker opens to swap it.
+ */
+function ItemCell({ name, label, hint, onPress }: { name: string; label: string; hint: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${name}`}
+      accessibilityHint={hint}
+      {...({ title: hint } as object)}
+      style={(state) => {
+        const { hovered, pressed, focused } = state as WebPressState;
+        const lit = hovered || pressed || focused;
+        return [
+          {
+            height: 32,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingLeft: 6,
+            paddingRight: 4,
+            borderRadius: t.radius.sm,
+            borderWidth: 1,
+            borderColor: lit ? t.c.primary : 'transparent',
+            borderBottomColor: lit ? t.c.primary : t.c.lineStrong,
+            backgroundColor: lit ? t.c.paper : t.c.card2,
+          } as const,
+          focusRing(t, focused),
+        ];
+      }}
+    >
+      {(state) => (
+        <>
+          <Text variant="small" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+            {name}
+          </Text>
+          <Icon name="chevron-down" size={16} color={(state as WebPressState).hovered ? t.c.primary : t.c.muted} />
+        </>
+      )}
+    </Pressable>
   );
 }
 
