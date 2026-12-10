@@ -11,7 +11,7 @@
     "recentInvoices": "சமீபத்திய விலைப்பட்டியல்கள்",
     "noInvoices": "இதுவரை விலைப்பட்டியல் இல்லை",
     "newInvoice": "புதிய விலைப்பட்டியல்",
-    "invoice": "விலைப்பட்டியல்",
+    "createInvoice": "விலைப்பட்டியலை உருவாக்கு",
     "openInvoices_one": "{{count}} நிலுவை விலைப்பட்டியல்",
     "openInvoices_other": "{{count}} நிலுவை விலைப்பட்டியல்கள்",
     "invoiceCount_one": "{{count}} விலைப்பட்டியல்",

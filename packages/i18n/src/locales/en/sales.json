@@ -11,7 +11,7 @@
     "recentInvoices": "Recent invoices",
     "noInvoices": "No invoices yet",
     "newInvoice": "New invoice",
-    "invoice": "Invoice",
+    "createInvoice": "Create Invoice",
     "openInvoices_one": "{{count}} open invoice",
     "openInvoices_other": "{{count}} open invoices",
     "invoiceCount_one": "{{count}} invoice",

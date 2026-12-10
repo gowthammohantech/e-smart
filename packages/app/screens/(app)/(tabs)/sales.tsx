@@ -201,7 +201,7 @@ export default function SalesTab() {
         </HubState>
       </ScrollView>
 
-      <Fab icon="plus" label={tr('sales:hub.invoice')} onPress={() => router.push('/(app)/sales/invoices/new')} />
+      <Fab icon="plus" label={tr('sales:hub.createInvoice')} onPress={() => router.push('/(app)/sales/invoices/new')} />
     </View>
   );
 }
