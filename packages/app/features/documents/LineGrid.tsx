@@ -301,7 +301,8 @@ export function LineGrid({
                 onEnter={() => onEnter(row, 'qty')}
               />
               </View>
-              {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. */}
+              {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. Mouse
+                  only: out of the Tab order, so Tab goes from the quantity straight to the rate. */}
               <View style={{ gap: 1 }}>
                 {([['chevron-up', 1, 'sales:grid.increaseQuantity'], ['chevron-down', -1, 'sales:grid.decreaseQuantity']] as const).map(([icon, delta, key]) => {
                   const dec = unitDecimals(line.unit);
@@ -311,6 +312,9 @@ export function LineGrid({
                     <Pressable
                       key={icon}
                       disabled={blocked}
+                      // tabIndex, not focusable: react-native-web's Pressable sets its own tab index, which
+                      // overrides focusable; only a tabIndex given to it is kept.
+                      tabIndex={-1}
                       onPress={() => (next <= 0 ? onRemove(line.id) : onUpdate(line.id, { quantity: bounded(next) }))}
                       accessibilityRole="button"
                       accessibilityLabel={label(tr(key))}
