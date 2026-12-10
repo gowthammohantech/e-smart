@@ -68,10 +68,12 @@ export const MENU: MenuSection[] = [
     icon: 'cart-outline',
     activeIcon: 'cart',
     sidebarGroup: 'transactions',
+    // In the order a purchase runs (CONVERSIONS): purchase order → goods receipt → bill. After it, what
+    // adjusts a bill: return, supplier credit note, supplier debit note; then scanning one in.
     pages: [
-      { key: 'bills', labelKey: 'nav:title.purchaseBills', icon: 'file-document-outline', route: '/purchases/bills', group: 'documents', createRoute: '/purchases/bills/new' },
       { key: 'purchaseOrders', labelKey: 'nav:title.purchaseOrders', icon: 'clipboard-list-outline', route: '/purchases/orders', group: 'documents', createRoute: '/purchases/orders/new' },
       { key: 'goodsReceipts', labelKey: 'nav:title.goodsReceipts', icon: 'package-down', route: '/purchases/receipts', group: 'documents', createRoute: '/purchases/receipts/new' },
+      { key: 'bills', labelKey: 'nav:title.purchaseBills', icon: 'file-document-outline', route: '/purchases/bills', group: 'documents', createRoute: '/purchases/bills/new' },
       { key: 'purchaseReturns', labelKey: 'nav:title.purchaseReturns', icon: 'package-up', route: '/purchases/returns', group: 'adjustments', createRoute: '/purchases/returns/new' },
       { key: 'supplierCreditNotes', labelKey: 'nav:title.supplierCreditNotes', icon: 'file-document-minus-outline', route: '/purchases/credit-notes', group: 'adjustments', createRoute: '/purchases/credit-notes/new' },
       { key: 'supplierDebitNotes', labelKey: 'nav:title.supplierDebitNotes', icon: 'file-document-plus-outline', route: '/purchases/debit-notes', group: 'adjustments', createRoute: '/purchases/debit-notes/new' },
