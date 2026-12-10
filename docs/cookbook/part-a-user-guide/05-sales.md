@@ -83,13 +83,13 @@ The app is online only. Saving, finalising, sharing and every other action needs
 7. **Review:** check the number the invoice will get, the tax badge (**CGST + SGST**, **IGST**, **Zero-rated** or **No tax**), and the totals:
    - Subtotal → line discounts → **Taxable value** → tax → discount on total → other charges → TCS → round off → **Total**.
    - If the invoice takes the customer past their credit limit, a warning shows here already.
-8. Tap **Save draft** to finish later, **Issue invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
+8. Tap **Save draft** to finish later, **Save invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
    - **Finalise this invoice?** asks you to confirm: *A permanent number will be assigned and the invoice can no longer be edited freely.*
    - 📱 **Save draft** is also in the header on every step before Review.
    - 🖥 **Ctrl/⌘+S** saves the draft and **Ctrl/⌘+Enter** opens the issue confirmation.
    - Leaving with unsaved changes asks you first.
 
-**What happens on Issue invoice**
+**What happens on Save invoice**
 - The invoice gets its permanent number, for example `INV/2026-27/0042`. It is never reused, even if you cancel the invoice.
 - The toast *Invoice finalised* offers **Edit this invoice** (see 5.16).
 - The status becomes **Issued**, and the amount shows in **Receivables**.
@@ -206,7 +206,7 @@ Open any document from its list.
 - 📱 The screen shows the header, what is outstanding, the lines, totals, payments, compliance and notes. The bar at the foot has **Actions** and the main action.
 - 🖥 The page has **Details** and **Preview** tabs. **Edit**, **Actions** and the main action sit in the page header.
 
-The main action is **Issue invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
+The main action is **Save invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
 
 ### 5.7 Convert to the next step
 

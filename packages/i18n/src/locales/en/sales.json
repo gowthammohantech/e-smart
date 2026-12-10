@@ -175,7 +175,7 @@
     },
     "saveChanges": "Save changes",
     "finaliseAction": {
-      "invoice": "Issue invoice",
+      "invoice": "Save invoice",
       "quote": "Mark as sent",
       "proforma": "Mark as sent",
       "salesOrder": "Confirm order",
