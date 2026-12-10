@@ -219,7 +219,9 @@ export function LineGrid({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: 44,
+              // Room above and below, so a line's item and the HSN under it don't sit on the rules.
+              minHeight: 52,
+              paddingVertical: 8,
               borderBottomWidth: row < lines.length - 1 ? 1 : 0,
               borderBottomColor: t.c.line,
             }}
@@ -229,7 +231,7 @@ export function LineGrid({
                 {n}
               </Text>
             </View>
-            <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4 }}>
+            <View role="cell" style={{ flex: 1, minWidth: ITEM_MIN, paddingHorizontal: 4, gap: 4 }}>
               {/* A catalogue line takes its name from the item, as in the line editor; only a one-off line types one. */}
               {line.itemId && !readOnly && onChangeItem ? (
                 <ItemCell name={line.name} label={label(tr('sales:line.itemOrService'))} hint={tr('sales:editor.changeItem')} onPress={() => onChangeItem(line)} />
