@@ -344,7 +344,7 @@ export default function Home() {
           )}
         </StatGrid>
 
-        {/* Two boxes to a row on a desktop, the pair always the same height; a long list shows its first rows and View all. */}
+        {/* Two boxes to a row on a desktop, three on a big monitor or TV, a row always the same height; a long list shows its first rows and View all. */}
         <PairedRows
           blocks={[
             {

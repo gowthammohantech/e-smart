@@ -9,10 +9,13 @@ import { TopBar } from '../../src/shell/TopBar';
 import { LixiPanel } from '../../src/shell/LixiPanel';
 import { SettingsNav } from '../../src/shell/SettingsNav';
 import { MAIN_ID, SkipLink } from '../../src/shell/SkipLink';
-import { CONTENT_MAX_WIDTH, useBreakpoint, useIsDesktop } from '../../src/layout';
+import { CONTENT_MAX_WIDTH, XL_CONTENT_MAX_WIDTH, useBreakpoint, useIsDesktop, useIsXL } from '../../src/layout';
 import { PageSurface } from '@esmart/ui/components/Doodles';
 import { hubBackOptions } from '@esmart/app/navigation/HubBackButton';
 import { SwitchingOverlay } from '@esmart/app/components/SwitchingOverlay';
+
+/** The page's margin either side on a big screen: a little more than a laptop's, for the room it has. */
+const XL_MARGIN = 48;
 
 /**
  * The signed-in shell for the browser. On a desktop: the sidebar on the
@@ -28,6 +31,10 @@ export default function WebAppLayout() {
   // Settings pages get their own list of pages beside them; the page itself takes the rest of the
   // column (the main sidebar folds there, so there is room for each page to lay itself out).
   const inSettings = pathname.startsWith('/settings');
+  // A big monitor or a TV: the column opens out to fill the screen, less a wider margin. Settings
+  // keep the laptop's column: a page of fields reads no better wider.
+  const xl = useIsXL() && !inSettings;
+  const contentMax = xl ? XL_CONTENT_MAX_WIDTH : CONTENT_MAX_WIDTH;
   usePlanGuard();
 
   const stack = (
@@ -82,7 +89,7 @@ export default function WebAppLayout() {
         <Sidebar />
         <View style={{ flex: 1 }}>
           <TopBar />
-          <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: wide ? t.spacing.xxl : t.spacing.lg }}>
+          <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: xl ? XL_MARGIN : wide ? t.spacing.xxl : t.spacing.lg }}>
             {/* A folded sidebar hands its width to the page: the column's cap
                 grows by exactly what the sidebar gave up. */}
             <Animated.View
@@ -91,7 +98,7 @@ export default function WebAppLayout() {
                 width: '100%',
                 maxWidth: sidebarWidth.interpolate({
                   inputRange: [SIDEBAR_COMPACT_WIDTH, SIDEBAR_WIDTH],
-                  outputRange: [CONTENT_MAX_WIDTH + SIDEBAR_WIDTH - SIDEBAR_COMPACT_WIDTH, CONTENT_MAX_WIDTH],
+                  outputRange: [contentMax + SIDEBAR_WIDTH - SIDEBAR_COMPACT_WIDTH, contentMax],
                   extrapolate: 'clamp',
                 }),
                 flexDirection: 'row',

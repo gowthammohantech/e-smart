@@ -212,6 +212,9 @@
     "searching": "Searching…",
     "paletteHint": "↑↓ to move · Enter to open · Esc to close",
     "allSettings": "All settings",
+    "presentationMode": "Presentation mode",
+    "presentationModeHint": "Larger text for a projector or TV · {{keys}}",
+    "presentationOn": "On",
     "group": {
       "transactions": "Transactions",
       "manage": "Manage",
