@@ -122,6 +122,11 @@ export default function ApprovalsScreen() {
   // A payment request being turned down, or a document being sent back, with the reason.
   const [declining, setDeclining] = useState<{ id: string; what: "payment" | "document" } | null>(null);
   const [why, setWhy] = useState("");
+  /** Closed without sending: the reason typed goes with it, so the next one starts empty. */
+  const closeDecline = () => {
+    setDeclining(null);
+    setWhy("");
+  };
   // The document whose Approve or Send back is on its way: its buttons stay busy until the server answers.
   const [deciding, setDeciding] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -449,28 +454,36 @@ export default function ApprovalsScreen() {
       {body}
       <Sheet
         visible={declining !== null}
-        onClose={() => setDeclining(null)}
+        onClose={closeDecline}
         title={tr(declining?.what === "payment" ? "sales:approval.paymentReject" : "sales:approval.reject")}
+        // The buttons in the sheet's own footer: at the right on a desktop, full width on a phone.
+        footer={
+          <>
+            {desktop ? <Button title={tr("sales:approval.cancel")} variant="secondary" disabled={busy || deciding !== null} onPress={closeDecline} /> : null}
+            <Button
+              title={tr(declining?.what === "payment" ? "sales:approval.paymentReject" : "sales:approval.sendBack")}
+              variant="danger"
+              fullWidth={!desktop}
+              disabled={!why.trim() || busy || deciding !== null}
+              loading={busy || deciding !== null}
+              onPress={() => {
+                if (!declining) return;
+                if (declining.what === "payment") void decidePayment(declining.id, "reject");
+                else void decideDocument(declining.id, docs.rows.find((x) => x.id === declining.id)?.number ?? "", "reject");
+              }}
+            />
+          </>
+        }
       >
-        <View style={{ gap: t.spacing.md, paddingBottom: t.spacing.lg }}>
+        {/* In line with the title above it. */}
+        <View style={{ paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm }}>
           <TextField
             label={tr(declining?.what === "payment" ? "sales:approval.paymentWhy" : "sales:approval.why")}
             value={why}
             onChangeText={setWhy}
             maxLength={500}
             multiline
-          />
-          <Button
-            title={tr(declining?.what === "payment" ? "sales:approval.paymentReject" : "sales:approval.sendBack")}
-            variant="danger"
-            style={desktop ? { alignSelf: "flex-end" } : undefined}
-            disabled={!why.trim() || busy || deciding !== null}
-            loading={busy || deciding !== null}
-            onPress={() => {
-              if (!declining) return;
-              if (declining.what === "payment") void decidePayment(declining.id, "reject");
-              else void decideDocument(declining.id, docs.rows.find((x) => x.id === declining.id)?.number ?? "", "reject");
-            }}
+            autoFocus={desktop}
           />
         </View>
       </Sheet>
