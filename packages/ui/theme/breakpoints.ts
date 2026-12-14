@@ -12,6 +12,15 @@ export const WIDE_MIN_WIDTH = 1440;
 /** The desktop content column; wider than this and lines get hard to read. */
 export const CONTENT_MAX_WIDTH = 1280;
 
+/**
+ * A big monitor, a TV or a meeting-room screen: past this the page column opens out to fill it and
+ * dashboards put more side by side. A laptop stays below it.
+ */
+export const XL_MIN_WIDTH = 1800;
+
+/** The column on a big screen: the screen's width less its margins, up to this. */
+export const XL_CONTENT_MAX_WIDTH = 2400;
+
 /** The width forms and sign-in stay at on a desktop. */
 export const FORM_MAX_WIDTH = 520;
 
@@ -52,6 +61,12 @@ export function useBreakpoint(): Breakpoint {
 /** True on a browser window wide enough for the desktop shell. */
 export function useIsDesktop(): boolean {
   return useBreakpoint() !== 'phone';
+}
+
+/** True on a browser window as wide as a big monitor or a TV (XL_MIN_WIDTH); never on a laptop or phone. */
+export function useIsXL(): boolean {
+  const { width } = useWindowDimensions();
+  return Platform.OS === 'web' && width >= XL_MIN_WIDTH;
 }
 
 /**

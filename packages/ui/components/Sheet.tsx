@@ -28,6 +28,8 @@ type Props = {
   onClose: () => void;
   title?: string;
   subtitle?: string;
+  /** Beside the title, before the close button: e.g. the keys a picker answers to. */
+  titleAside?: React.ReactNode;
   children: React.ReactNode;
   /** Fraction of the screen the sheet may occupy. */
   maxHeightRatio?: number;
@@ -70,6 +72,7 @@ export function Sheet({
   onClose,
   title,
   subtitle,
+  titleAside,
   children,
   maxHeightRatio = 0.86,
   scroll = true,
@@ -232,6 +235,7 @@ export function Sheet({
                   </Text>
                 ) : null}
               </View>
+              {titleAside}
               <Pressable
                 onPress={onClose}
                 hitSlop={10}

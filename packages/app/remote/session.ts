@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 import { ApiError, type Schema } from '@esmart/api-client';
 import { create } from 'zustand';
 import { emptyData, useAppStore } from '../store/appStore';
+import { useOnboardingStore } from '../store/onboardingStore';
+import { useUiStore } from '../store/uiStore';
 import { takeLegacyBook } from '../store/legacyBook';
 import { applyChanges } from './apply';
 import { api, isNetworkError } from './api';
@@ -224,11 +226,19 @@ export async function forgotPassword(email: string) {
   await api.POST('/auth/password/forgot', { body: { email: email.trim() } });
 }
 
-/** Forgets the session and everything loaded for it. */
+/**
+ * Forgets the session and everything loaded for it, and what the person chose on this device, so
+ * the next account (the demo included) starts clean. Every way out comes here: signing out, leaving
+ * the demo, a session the server ended, deleting the account.
+ */
 function clearLocal() {
   endRefreshSession();
   analytics.reset();
   useRemoteMeta.getState().reset();
+  // Lixi's gestures, the tour and tips, the dashboard period: the device keeps them, but they were this person's.
+  useUiStore.getState().resetAccountPrefs();
+  // A half-filled business setup belongs to the account that left.
+  useOnboardingStore.getState().reset();
   useAppStore.setState({
     ...emptyData(),
     activeCompanyId: '',

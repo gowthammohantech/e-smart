@@ -15,6 +15,7 @@ import { fromMajor } from '@esmart/core/lib/money';
 import { useBaseCurrency } from '../../../store/selectors';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
 import { CardGrid } from '../../../features/settings/CardGrid';
+import { LixiAccessCard } from '../../../features/company/LixiAccessCard';
 
 const MODES = [
   { value: 'system', label: 'settings:language.matchDevice', description: 'settings:appearance.mode.systemHint', icon: 'cellphone-cog' },
@@ -168,6 +169,9 @@ export default function Appearance() {
             {languageSection}
           </>
         )}
+
+        {/* How Lixi opens on this phone: switches that save as they flip, so they sit here, away from any Save button. */}
+        <LixiAccessCard />
 
         <Text variant="caption" tone="muted" weight="600" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr('settings:appearance.preview')}</Text>
 

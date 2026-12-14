@@ -26,6 +26,22 @@ export type DashboardPeriod = {
 };
 export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = { range: 'month', grain: 'month', compare: false };
 
+/**
+ * What one person chose while signed in. The device keeps them, but they belong to whoever was
+ * signed in: signing out puts them back to these (resetAccountPrefs), so the next account, the demo
+ * included, starts from the defaults. The theme and the language stay: the sign-in screens use them.
+ */
+type AccountPrefs = Pick<UiState, 'recents' | 'hasSeenTour' | 'setupDismissed' | 'lixiAccess' | 'lixiOrbSpot' | 'lixiHintsLearned' | 'dashboardPeriod'>;
+const accountDefaults = (): AccountPrefs => ({
+  recents: [],
+  hasSeenTour: false,
+  setupDismissed: [],
+  lixiAccess: { holdTab: true, swipeUp: true, floatingOrb: false, pullDown: true },
+  lixiOrbSpot: { side: 'right', y: 0.62 },
+  lixiHintsLearned: { swipeTabs: false, swipeUp: false, holdTab: false },
+  dashboardPeriod: DEFAULT_DASHBOARD_PERIOD,
+});
+
 type UiState = {
   themeMode: ThemeMode;
   setThemeMode: (m: ThemeMode) => void;
@@ -66,6 +82,9 @@ type UiState = {
   /** Shared by Home, Sales, Purchases and Accounts, so switching tabs keeps the same period. */
   dashboardPeriod: DashboardPeriod;
   setDashboardPeriod: (p: DashboardPeriod) => void;
+
+  /** Puts everything the signed-in person chose back to the defaults; for signing out. */
+  resetAccountPrefs: () => void;
 };
 
 export const useUiStore = create<UiState>()(
@@ -83,7 +102,9 @@ export const useUiStore = create<UiState>()(
       hydrated: false,
       setHydrated: (hydrated) => set({ hydrated }),
 
-      recents: [],
+      ...accountDefaults(),
+      resetAccountPrefs: () => set(accountDefaults()),
+
       pushRecent: (e) =>
         set({
           recents: [
@@ -92,28 +113,22 @@ export const useUiStore = create<UiState>()(
           ].slice(0, 20),
         }),
 
-      hasSeenTour: false,
       setHasSeenTour: (hasSeenTour) => set({ hasSeenTour }),
 
-      setupDismissed: [],
       dismissSetup: (companyId) => {
         if (!get().setupDismissed.includes(companyId)) set({ setupDismissed: [...get().setupDismissed, companyId] });
       },
 
-      lixiAccess: { holdTab: true, swipeUp: true, floatingOrb: false, pullDown: true },
       setLixiAccess: (key, on) => set({ lixiAccess: { ...get().lixiAccess, [key]: on } }),
 
-      lixiOrbSpot: { side: 'right', y: 0.62 },
       setLixiOrbSpot: (lixiOrbSpot) => set({ lixiOrbSpot }),
 
-      lixiHintsLearned: { swipeTabs: false, swipeUp: false, holdTab: false },
       markLixiHintLearned: (key) => {
         if (get().lixiHintsLearned[key]) return;
         set({ lixiHintsLearned: { ...get().lixiHintsLearned, [key]: true } });
       },
-      resetLixiHints: () => set({ lixiHintsLearned: { swipeTabs: false, swipeUp: false, holdTab: false } }),
+      resetLixiHints: () => set({ lixiHintsLearned: accountDefaults().lixiHintsLearned }),
 
-      dashboardPeriod: DEFAULT_DASHBOARD_PERIOD,
       setDashboardPeriod: (dashboardPeriod) => set({ dashboardPeriod }),
     }),
     {

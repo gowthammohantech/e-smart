@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, StyleProp, TextInput, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleProp, TextInput, TextInputProps, ViewStyle } from 'react-native';
 import { Icon } from './Icon';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldBox, WEB_INPUT_RESET, webFocusHalo } from './Field';
@@ -16,6 +16,7 @@ export function SearchBar({
   right,
   compact,
   inputRef: passedRef,
+  onKeyPress,
 }: {
   value: string;
   onChangeText: (v: string) => void;
@@ -28,6 +29,8 @@ export function SearchBar({
   compact?: boolean;
   /** A handle on the input, for a screen that puts the cursor in it. */
   inputRef?: React.RefObject<TextInput | null>;
+  /** Keys pressed in the box, e.g. arrows that move through a list under it. */
+  onKeyPress?: TextInputProps['onKeyPress'];
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -68,6 +71,7 @@ export function SearchBar({
         placeholderTextColor={t.c.muted}
         autoFocus={autoFocus}
         onSubmitEditing={onSubmitEditing}
+        onKeyPress={onKeyPress}
         returnKeyType="search"
         autoCorrect={false}
         accessibilityLabel={placeholder}

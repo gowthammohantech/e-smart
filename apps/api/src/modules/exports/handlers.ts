@@ -9,7 +9,7 @@ import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { compact, iso } from '../../lib/wire';
 import { FULL_PLAN, hasModule } from '@esmart/core/domain/plan';
-import { buildExport, tablesOffPlan } from './build';
+import { buildExport, columnsOffPlan, tablesOffPlan } from './build';
 
 const J = schema.exportJobs;
 const BS = schema.backupSettings;
@@ -72,8 +72,15 @@ export async function runExport(deps: Deps, input: { exportId: string; from?: st
   if (!company) return null;
   await deps.db.update(J).set({ status: 'running' }).where(eq(J.id, job.id));
   try {
-    // A CSV export holds only what the plan includes (no stock movements or expenses on Free and Basic).
-    const file = await buildExport(deps.db, deps, job.format, job.companyId, { from: input.from, to: input.to, includeAttachments: input.includeAttachments, skipTables: tablesOffPlan(company.plan) }, now);
+    // A CSV export holds only what the plan includes (no stock movements, item stock fields or expenses on Free and Basic).
+    const file = await buildExport(
+      deps.db,
+      deps,
+      job.format,
+      job.companyId,
+      { from: input.from, to: input.to, includeAttachments: input.includeAttachments, skipTables: tablesOffPlan(company.plan), skipColumns: columnsOffPlan(company.plan) },
+      now,
+    );
     // Short keys: the memory store serves them as one path segment (Fastify caps those at 100 characters).
     const key = `exports/${job.companyId}/${job.id}.${file.extension}`;
     await deps.providers.storage.put(key, file.body, file.contentType);

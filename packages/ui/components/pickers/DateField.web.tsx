@@ -5,6 +5,7 @@ import { Icon } from '../Icon';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useIsDesktop } from '../../theme/breakpoints';
 import { FieldShell, useFieldA11y, webFocusHalo } from '../Field';
+import { focusRing, type WebPressState } from '../../theme/interaction';
 import { toISODate } from '@esmart/core/lib/date';
 
 /** `2026-11-25` → `25/11/2026`, as the field shows it. */
@@ -26,6 +27,12 @@ function isoOf(digits: string): string | undefined {
  * follows it, and shows 11/25/2026 on a US system). The calendar button opens the browser's
  * calendar on a hidden date input. Same props as DateField.tsx, so screens don't know which
  * one they got.
+ *
+ * Both ways in show: the box has a text cursor and a tooltip giving the format, and the
+ * calendar is a tinted button at the start, set off by a divider, not a grey icon that reads
+ * as decoration. It stays at the start because the browser opens its calendar from the
+ * field's left edge, so the calendar drops down under the button that opened it. Alt+Down (or F4) opens the calendar from the keyboard; the button stays out
+ * of the tab order so a form tabs from date to date.
  */
 export function DateField({
   label,
@@ -96,7 +103,13 @@ export function DateField({
 
   return (
     <FieldShell style={containerStyle} label={label} required={required} hint={hint} error={error} messageId={a11y.messageId}>
-      <View
+      {/* A click anywhere in the box but the calendar button puts the caret in the date. */}
+      <Pressable
+        onPress={() => {
+          if (box.current && document.activeElement !== box.current) box.current.focus();
+        }}
+        accessible={false}
+        focusable={false}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -106,15 +119,39 @@ export function DateField({
           borderRadius: t.radius.md,
           borderWidth: 1,
           borderColor: error || stray ? t.c.bad : focused ? t.c.primary : t.c.inputBorder,
-          paddingHorizontal: t.spacing.md,
+          // The calendar button sits near the edge, its own padding making up the rest.
+          paddingLeft: 4,
+          paddingRight: t.spacing.md,
           height: desktop ? 40 : 48,
           position: 'relative',
+          cursor: 'text',
           ...webFocusHalo(t, focused && !error && !stray),
-        }}
+        } as ViewStyle}
       >
-        <Pressable onPress={openCalendar} accessibilityRole="button" accessibilityLabel={tr('common:component.selectDate')} {...({ tabIndex: -1 } as object)}>
-          <Icon name="calendar-outline" size={18} color={t.c.muted} />
+        <Pressable
+          onPress={openCalendar}
+          accessibilityRole="button"
+          accessibilityLabel={tr('common:component.openCalendar')}
+          {...({ tabIndex: -1 } as object)}
+          style={(state) => {
+            const { hovered, pressed, focused: ringed } = state as WebPressState;
+            return {
+              width: desktop ? 32 : 40,
+              height: desktop ? 30 : 38,
+              borderRadius: t.radius.sm,
+              alignItems: 'center',
+              justifyContent: 'center',
+              // A tinted button, firmer under the pointer, so it reads as something to press.
+              backgroundColor: `${t.c.primary}${pressed ? '3D' : hovered ? '29' : '14'}`,
+              cursor: 'pointer',
+              ...focusRing(t, ringed),
+            } as ViewStyle;
+          }}
+        >
+          <Icon name="calendar-outline" size={18} color={t.c.primary} />
         </Pressable>
+        {/* Splits the box: pick on the left, type on the right. */}
+        <View style={{ width: 1, alignSelf: 'stretch', marginVertical: desktop ? 8 : 10, backgroundColor: t.c.line }} />
         {/* The browser's calendar, opened from the button; the box beside it is what shows. */}
         <input
           ref={picker}
@@ -139,12 +176,20 @@ export function DateField({
           inputMode="numeric"
           autoComplete="off"
           placeholder="DD/MM/YYYY"
+          title={tr('common:component.typeOrPickDate', { format: 'DD/MM/YYYY' })}
           aria-label={label ?? tr('common:component.date')}
+          aria-keyshortcuts="Alt+ArrowDown"
           required={required}
           aria-invalid={error || stray ? true : undefined}
           aria-describedby={a11y.inputProps['aria-describedby']}
           value={text}
           onChange={(e) => typed(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.altKey && e.key === 'ArrowDown') || e.key === 'F4') {
+              e.preventDefault();
+              openCalendar();
+            }
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
@@ -165,7 +210,7 @@ export function DateField({
             fontVariantNumeric: 'tabular-nums',
           }}
         />
-      </View>
+      </Pressable>
     </FieldShell>
   );
 }

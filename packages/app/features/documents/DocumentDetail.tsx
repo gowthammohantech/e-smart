@@ -33,7 +33,7 @@ import { documentKindLabel, paymentMethodLabel, statusLabel } from '@esmart/core
 import { outstandingOf } from '@esmart/core/domain/receivables';
 import { OUTBOUND_KINDS, shortfallsAgainst } from '@esmart/core/domain/stockLedger';
 import { formatMoney, formatPercent, formatQty } from '@esmart/core/lib/format';
-import { creditNoteDeadline, daysBetween, formatDate, today } from '@esmart/core/lib/date';
+import { creditNoteDeadline, daysBetween, formatDate, newestFirst, today } from '@esmart/core/lib/date';
 import { fromMajor, inclusiveTax, money, subtract, type Money } from '@esmart/core/lib/money';
 import { INDIAN_STATES, unitShortName } from '@esmart/core/data/masters';
 import { buildDocumentHtml, buildEInvoiceHtml } from '@esmart/core/render/documentHtml';
@@ -243,7 +243,8 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     line.discountMode === 'percent' ? formatPercent(line.discountValue) : formatMoney(fromMajor(String(line.discountValue), doc.currency));
 
   const relatedPayments = useMemo(
-    () => allPayments.filter((p) => p.allocations.some((a) => a.documentId === doc.id)),
+    // Newest first, as every list beside it: the device's store holds them in no particular order.
+    () => allPayments.filter((p) => p.allocations.some((a) => a.documentId === doc.id)).sort(newestFirst),
     [allPayments, doc.id],
   );
 
@@ -1024,7 +1025,8 @@ ${url}`;
   const openEditor = () => router.push(`${detailRouteFor(doc.kind, doc.id)}/edit` as never);
 
   // Direct credit notes applied to it (or, on a note, where it was applied), each of which can be undone.
-  const applications = record?.creditApplications ?? [];
+  // Newest first, as the payments under them (the server sends them oldest first).
+  const applications = [...(record?.creditApplications ?? [])].sort(newestFirst);
   const undoApplication = (applicationId: string, label: string) =>
     runRemote(
       async () => {
@@ -1257,15 +1259,17 @@ ${url}`;
   type RelatedRow = { id: string; kind?: DocumentKind; number: string; date?: string; status?: DocStatus; total?: Money; outstanding?: Money; applicationId?: string };
   const madeFromThis: RelatedRow[] = (record?.linkedDocuments ?? allDocuments.filter((d) => d.sourceDocumentId === doc.id).map((d) => ({ id: d.id, kind: d.kind, number: d.number, date: d.date, status: d.status, grandTotal: d.totals.grandTotal })))
     .filter((d) => d.id && d.number)
-    .map((d) => ({ id: d.id!, kind: d.kind as DocumentKind | undefined, number: d.number!, date: d.date, status: d.status as DocStatus | undefined, total: d.grandTotal as Money | undefined, outstanding: (d as { outstanding?: Money }).outstanding }));
+    .map((d) => ({ id: d.id!, kind: d.kind as DocumentKind | undefined, number: d.number!, date: d.date, status: d.status as DocStatus | undefined, total: d.grandTotal as Money | undefined, outstanding: (d as { outstanding?: Money }).outstanding }))
+    .sort(newestFirst);
   // Returns are goods back, apart from the credit notes that carry the money (an older return carried its own).
   const returnRows = madeFromThis.filter((d) => d.kind === 'salesReturn' || d.kind === 'purchaseReturn');
+  // Two sources, the notes made from it and the notes applied to it: put in one order, newest first.
   const creditRows: RelatedRow[] = [
     ...madeFromThis.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind) && d.kind !== 'salesReturn' && d.kind !== 'purchaseReturn'),
     ...applications
       .filter((a) => a.documentId === doc.id)
       .map((a) => ({ id: a.noteId, kind: (receivable ? 'creditNote' : 'supplierCreditNote') as DocumentKind, number: a.noteNumber, date: a.date, total: a.amount as Money, applicationId: a.id })),
-  ];
+  ].sort(newestFirst);
   const debitRows = madeFromThis.filter((d) => d.kind === 'debitNote' || d.kind === 'supplierDebitNote');
   const anyAdvanceGst = relatedPayments.some((p) => p.advanceTax && !p.advanceTax.reverseCharge && p.advanceTax.rate > 0);
   const counted = (label: string, n: number) => (n > 0 ? `${label} (${n})` : label);

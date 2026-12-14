@@ -16,6 +16,7 @@ import {
 import { Icon, type IconName } from './Icon';
 import { type Theme, useTheme } from '../theme/ThemeProvider';
 import { useIsDesktop } from '../theme/breakpoints';
+import { unzoomRect } from '../theme/uiScale';
 import { notePickerOpener } from './pickers/pickerOpener';
 import { focusRing, type WebPressState } from '../theme/interaction';
 import { Text } from './Text';
@@ -579,7 +580,8 @@ export function PickerField({
   const press = () => {
     const el = desktop && WEB ? (node as unknown as HTMLElement | null) : null;
     const box = el?.getBoundingClientRect?.();
-    if (box) notePickerOpener({ x: box.left, y: box.top, width: box.width, height: box.height, element: el });
+    // In page units: a big screen draws the page zoomed, and the box comes back in screen pixels.
+    if (box) notePickerOpener({ ...unzoomRect(box), element: el });
     onPress();
   };
   return (

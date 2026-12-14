@@ -212,6 +212,9 @@
     "searching": "தேடுகிறது…",
     "paletteHint": "↑↓ நகர்த்த · Enter திறக்க · Esc மூட",
     "allSettings": "அனைத்து அமைப்புகளும்",
+    "presentationMode": "விளக்கக்காட்சி முறை",
+    "presentationModeHint": "ப்ரொஜெக்டர் அல்லது டிவிக்குப் பெரிய எழுத்துகள் · {{keys}}",
+    "presentationOn": "இயக்கத்தில்",
     "group": {
       "transactions": "பரிவர்த்தனைகள்",
       "manage": "நிர்வாகம்",

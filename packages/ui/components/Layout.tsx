@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { FORM_MAX_WIDTH, WIDE_FORM_MAX_WIDTH, useIsDesktop } from '../theme/breakpoints';
+import { FORM_MAX_WIDTH, WIDE_FORM_MAX_WIDTH, useIsDesktop, useIsXL } from '../theme/breakpoints';
 import { Card } from './Card';
 import { Text } from './Text';
 
@@ -30,17 +30,19 @@ export function Columns({ left, right, ratio = [1, 1] }: { left: React.ReactNode
 }
 
 /**
- * Boxes two to a row on a desktop, the two in a row always the same height: each box is a section
- * header and one card, and the card takes usePairFill's style to grow to the row's height.
- * An odd one at the end takes the whole row. On a phone they stack in the order given.
+ * Boxes two to a row on a desktop, three on a big monitor or a TV, the boxes in a row always the
+ * same height: each box is a section header and one card, and the card takes usePairFill's style
+ * to grow to the row's height. A short last row shares the width between what is in it. On a
+ * phone they stack in the order given.
  */
 export function PairedRows({ blocks }: { blocks: { key: string; node: React.ReactNode }[] }) {
   const t = useTheme();
   const desktop = useIsDesktop();
+  const per = useIsXL() ? 3 : 2;
   const shown = blocks.filter((b) => b.node);
   if (!desktop) return <>{shown.map((b) => <React.Fragment key={b.key}>{b.node}</React.Fragment>)}</>;
   const rows: (typeof shown)[] = [];
-  for (let i = 0; i < shown.length; i += 2) rows.push(shown.slice(i, i + 2));
+  for (let i = 0; i < shown.length; i += per) rows.push(shown.slice(i, i + per));
   return (
     <>
       {rows.map((row) => (

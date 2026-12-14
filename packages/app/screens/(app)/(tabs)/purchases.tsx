@@ -260,7 +260,7 @@ export default function PurchasesTab() {
 
       <Fab
         icon="plus"
-        label={showing === 'expenses' ? tr('nav:title.expense') : tr('purchases:hub.bill')}
+        label={showing === 'expenses' ? tr('nav:title.expense') : tr('purchases:hub.createBill')}
         onPress={() => router.push(showing === 'expenses' ? '/(app)/expenses/new' : '/(app)/purchases/bills/new')}
       />
     </View>

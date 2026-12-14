@@ -361,7 +361,10 @@ export function DataTable({
     <View onLayout={(e) => setBoxWidth(Math.round(e.nativeEvent.layout.width))}>
     <Card padded={false}>
       {width ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+        // The scrollbar shows, and on Android stays shown, so a table cut at a column's edge reads as
+        // one that goes on (GSTR-1, tax summary, advances…), not as all there is. Nested, so it keeps
+        // its sideways drags inside the report's own vertical scroll.
+        <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={{ flexGrow: 1 }}>
           {table}
         </ScrollView>
       ) : (

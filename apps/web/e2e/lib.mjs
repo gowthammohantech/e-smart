@@ -65,7 +65,7 @@ export async function addCustomer(page, name) {
   await page.getByPlaceholder('Business name').waitFor({ timeout: 30_000 });
   await fillCustomer(page, name);
   const started = Date.now();
-  await page.getByText('Add customer', { exact: true }).last().click();
+  await page.getByText('Add Customer', { exact: true }).last().click();
   await page.waitForURL((u) => !u.pathname.endsWith('/new'), { timeout: 20_000 }).catch(() => {});
   return { ms: Date.now() - started, url: page.url(), toast: await toastText(page) };
 }

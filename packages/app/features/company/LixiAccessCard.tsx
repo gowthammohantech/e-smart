@@ -19,7 +19,9 @@ const LIXI_WAYS = [
 
 /**
  * The ways Lixi can be opened on this device, each a switch that saves as it is flipped, and a way
- * to see the gesture tips again. Lives with AI usage, where the rest of Lixi's settings are.
+ * to see the gesture tips again. Lives in Appearance, with the other choices about how the app
+ * behaves on this phone, rather than beside AI usage's Save button, which doesn't save it. Kept until
+ * sign-out, which puts it back to the defaults (uiStore resetAccountPrefs).
  */
 export function LixiAccessCard() {
   const t = useTheme();

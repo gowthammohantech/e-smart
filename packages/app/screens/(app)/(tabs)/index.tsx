@@ -31,6 +31,7 @@ import type { DocStatus } from '@esmart/core/types';
 import { statusLabel } from '@esmart/core/labels';
 import { PairedBars } from '@esmart/ui/components/charts/PairedBars';
 import { StatusBar } from '@esmart/ui/components/charts/StatusBar';
+import { DonutChart } from '@esmart/ui/components/charts/DonutChart';
 import { seriesColor } from '@esmart/ui/theme/chartColors';
 import { HubState } from '../../../features/dashboard/HubState';
 import { PeriodBar } from '../../../features/dashboard/PeriodBar';
@@ -44,8 +45,6 @@ import { useIsDesktop } from '@esmart/ui/theme/breakpoints';
 
 /** Rows a home list shows before View all, so two boxes side by side stay close in height. */
 const LIST_ROWS = 4;
-/** Accounts the Cash box lists. */
-const CASH_ROWS = 4;
 
 export default function Home() {
   const t = useTheme();
@@ -107,7 +106,8 @@ export default function Home() {
     { icon: 'file-document-outline', label: tr('reports:home.attn.draftInvoices'), count: hub?.draftInvoices ?? 0, route: '/(app)/sales/invoices?status=draft', tone: 'warning' },
     { icon: 'file-percent-outline', label: tr('reports:home.attn.openQuotes'), count: hub?.openQuotes ?? 0, route: '/(app)/sales/quotes', tone: 'info' },
     { icon: 'package-variant', label: tr('reports:home.attn.lowStock'), count: hub?.lowStockCount ?? 0, route: '/(app)/inventory/low-stock', tone: 'warning' },
-    { icon: 'shield-alert-outline', label: tr('reports:home.attn.eInvoiceRejected'), count: compliance.eInvoice.failed, route: '/(app)/compliance', tone: 'danger' },
+    // Straight to the Rejected filter; on Free that is the GST tab, with a way back here.
+    { icon: 'shield-alert-outline', label: tr('reports:home.attn.eInvoiceRejected'), count: compliance.eInvoice.failed, route: full ? '/(app)/compliance?einvoice=failed' : '/(app)/(tabs)/gst?tab=eInvoice&einvoice=failed&from=home', tone: 'danger' },
     { icon: 'clock-alert-outline', label: tr('reports:home.attn.ewbExpiring'), count: compliance.expiringSoon, route: '/(app)/compliance?tab=eway', tone: 'warning' },
   ] as AttentionItem[]).filter((a) => a.count > 0 && canOpen(a.route));
   const attentionShown = allAttention ? attention : attention.slice(0, LIST_ROWS);
@@ -327,7 +327,9 @@ export default function Home() {
               loading={!compliance.loaded}
               caption={compliance.eInvoice.failed ? tr('nav:home.eInvoiceRejected', { count: compliance.eInvoice.failed }) : tr('nav:home.eInvoiceReported')}
               // Both cards name their tab: the GST tab stays mounted and would keep the last one.
-              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice')}
+              // `from=home`: the GST tab then shows a way back here (a tab has no back of its own).
+              // Names its filter too: the Rejected item above may have left the mounted tab on `failed`.
+              onPress={() => router.push('/(app)/(tabs)/gst?tab=eInvoice&einvoice=done&from=home')}
             />
             <StatTile
               label={tr('reports:home.ewayBills')}
@@ -336,13 +338,13 @@ export default function Home() {
               icon="truck-fast-outline"
               loading={!compliance.loaded}
               caption={compliance.expiringSoon ? tr('nav:home.ewbExpiring', { count: compliance.expiringSoon }) : tr('nav:home.ewbActive')}
-              onPress={() => router.push('/(app)/(tabs)/gst?tab=eway')}
+              onPress={() => router.push('/(app)/(tabs)/gst?tab=eway&from=home')}
             />
           </StatRow>
           )}
         </StatGrid>
 
-        {/* Two boxes to a row on a desktop, the pair always the same height; a long list shows its first rows and View all. */}
+        {/* Two boxes to a row on a desktop, three on a big monitor or TV, a row always the same height; a long list shows its first rows and View all. */}
         <PairedRows
           blocks={[
             {
@@ -423,7 +425,7 @@ export default function Home() {
               key: 'cash',
               node: (
                 <>
-                  <SectionHeader title={tr('reports:dash.home.cash')} action={hub.cash.accounts.length > CASH_ROWS ? tr('nav:shell.viewAll') : undefined} onAction={() => router.push('/(app)/settings/accounts' as never)} />
+                  <SectionHeader title={tr('reports:dash.home.cash')} />
                   <Card style={[{ gap: t.spacing.md }, fill]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                       <Text variant="h2" weight="700" tone={hub.cash.total.minor < 0 ? 'bad' : 'default'}>
@@ -431,7 +433,15 @@ export default function Home() {
                       </Text>
                       <Text variant="caption" tone="muted">{tr('reports:dash.home.cashAccounts', { count: hub.cash.accounts.length })}</Text>
                     </View>
-                    {hub.cash.accounts.slice(0, CASH_ROWS).map((a) => (
+                    {/* Every account, each its own colour; hovering (or pressing) a slice names it in the centre. */}
+                    <DonutChart
+                      slices={hub.cash.accounts.map((a) => ({ label: a.name, value: a.balance }))}
+                      maxSlices={Math.max(1, hub.cash.accounts.length)}
+                      valueAs="amount"
+                      centerLabel={tr('reports:dash.home.cash')}
+                    />
+                    {/* A ring can't draw nothing or less than nothing: those accounts are listed, so none goes missing. */}
+                    {hub.cash.accounts.filter((a) => a.balance.minor <= 0).map((a) => (
                       <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                         <Icon name={a.type === 'cash' ? 'cash-multiple' : 'bank'} size={16} color={t.c.muted} />
                         <Text variant="small" style={{ flex: 1 }} numberOfLines={1}>{a.name}</Text>

@@ -141,6 +141,10 @@
     "cancel": "Cancel",
     "search": "Search",
     "clearSearch": "Clear search",
+    "keyMove": "move",
+    "keySelect": "select",
+    "keyTick": "tick",
+    "keyAdd": "add",
     "close": "Close",
     "create": "Create",
     "provisional": "Provisional number",
@@ -168,6 +172,8 @@
     "noCityMatch": "This city isn’t in the list. Check the spelling, or pick the nearest city.",
     "allStates": "All states",
     "selectDate": "Select date",
+    "openCalendar": "Open calendar",
+    "typeOrPickDate": "Type a date as {{format}}, or pick one from the calendar",
     "select": "Select",
     "date": "Date",
     "notSet": "not set",
@@ -209,12 +215,12 @@
     "netAmount": "Net amount"
   },
   "quickAction": {
-    "newInvoice": "New invoice",
-    "newQuote": "New quote",
-    "receivePayment": "Record receipt",
-    "addExpense": "Add expense",
-    "addCustomer": "Add customer",
-    "addItem": "Add item"
+    "newInvoice": "New Invoice",
+    "newQuote": "New Quote",
+    "receivePayment": "Record Receipt",
+    "addExpense": "Add Expense",
+    "addCustomer": "Add Customer",
+    "addItem": "Add Item"
   },
   "editorStep": {
     "party": "Who",

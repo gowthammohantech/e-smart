@@ -244,3 +244,11 @@ export function businessDate(at: Date = new Date()): string {
 export function creditNoteDeadline(invoiceDate: string): string {
   return `${financialYearOf(invoiceDate).end.slice(0, 4)}-11-30`;
 }
+
+/**
+ * A comparator for lists that read newest first: the later date on top, and on one day the later
+ * number (the one issued after), so what was just added is at the top. Undated rows go last.
+ */
+export function newestFirst(a: { date?: string | null; number?: string | null }, b: { date?: string | null; number?: string | null }): number {
+  return (b.date ?? '').localeCompare(a.date ?? '') || (b.number ?? '').localeCompare(a.number ?? '', undefined, { numeric: true });
+}

@@ -19,6 +19,7 @@ import { useBranches, useCurrentUser, useListsReady, useNotifications, useSetupR
 import { Skeleton, SkeletonGroup, SkeletonRows } from '@esmart/ui/components/Skeleton';
 import { LIXI, LixiMark } from '@esmart/ui/components/LixiOrb';
 import { toggleLixiPanel, useLixiPanel } from '../lixiPanel';
+import { togglePresentationMode, usePresentationMode } from '../screenScale';
 import { useSignOut } from '@esmart/app/features/session/useSignOut';
 import { NOTIFICATION_META, notificationRoute } from '@esmart/app/features/notifications/notificationMeta';
 import { CommandPalette } from './CommandPalette';
@@ -156,8 +157,10 @@ export function TopBar() {
   const { setAnchor: accountAnchor, rect: accountRect, open: openAccountMenu, close: closeAccountMenu } = useMenuAnchor();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const presenting = usePresentationMode();
 
-  // ⌘K / Ctrl+K anywhere, or "/" outside a text field, opens search.
+  // ⌘K / Ctrl+K anywhere, or "/" outside a text field, opens search. Alt+Shift+P (⌥⇧P) turns
+  // presentation mode on or off, even from a field: the key is read, not the letter it types.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -169,6 +172,9 @@ export function TopBar() {
       } else if (e.key === '/' && !typing) {
         e.preventDefault();
         setPaletteOpen(true);
+      } else if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP') {
+        e.preventDefault();
+        togglePresentationMode();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -384,6 +390,24 @@ export function TopBar() {
             }}
           />
         ))}
+        {/* Everything drawn larger, for a projector or a TV across a room. */}
+        <MenuItem
+          icon="projector-screen-outline"
+          label={tr('nav:shell.presentationMode')}
+          description={tr('nav:shell.presentationModeHint', { keys: IS_MAC ? '⌥⇧P' : 'Alt+Shift+P' })}
+          selected={presenting}
+          trailing={
+            presenting ? (
+              <Text variant="caption" tone="primary" weight="600">
+                {tr('nav:shell.presentationOn')}
+              </Text>
+            ) : null
+          }
+          onPress={() => {
+            closeAccountMenu();
+            togglePresentationMode();
+          }}
+        />
         <MenuDivider />
         <MenuItem
           icon="logout"

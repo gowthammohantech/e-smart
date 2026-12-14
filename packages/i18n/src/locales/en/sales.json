@@ -11,7 +11,7 @@
     "recentInvoices": "Recent invoices",
     "noInvoices": "No invoices yet",
     "newInvoice": "New invoice",
-    "invoice": "Invoice",
+    "createInvoice": "Create Invoice",
     "openInvoices_one": "{{count}} open invoice",
     "openInvoices_other": "{{count}} open invoices",
     "invoiceCount_one": "{{count}} invoice",
@@ -42,7 +42,11 @@
     "placeOfSupply": "Place of supply",
     "currency": "Currency",
     "rateStored": "The rate is stored on the document so it stays reproducible.",
-    "addItem": "Add item",
+    "addItem": "Add Item",
+    "selectItems": "Select Items",
+    "pickItem": "Select an item",
+    "changeItem": "Change item",
+    "itemAlreadyOn": "{{name}} is already on line {{n}}",
     "itemTab": {
       "all": "All",
       "products": "Products",
@@ -133,7 +137,7 @@
     "taxExclusive": "Before tax",
     "taxInclusive": "Tax included",
     "taxMixed": "Some lines include tax and some don’t. Pick one to set them all.",
-    "saveAndSend": "Save & send",
+    "saveAndSend": "Save & Send",
     "saveAndSendHint": "Finalise, then email it to the customer",
     "bankCard": "Paid into",
     "bankNone": "No bank account on your invoices yet.",
@@ -173,7 +177,7 @@
     },
     "saveChanges": "Save changes",
     "finaliseAction": {
-      "invoice": "Issue invoice",
+      "invoice": "Save invoice",
       "quote": "Mark as sent",
       "proforma": "Mark as sent",
       "salesOrder": "Confirm order",
@@ -757,7 +761,8 @@
     "discountMode": "Discount as {{mode}}, line {{n}}. Change",
     "enterHint": "Enter moves down a column; on the last line it stays put.",
     "increaseQuantity": "Increase quantity",
-    "decreaseQuantity": "Decrease quantity"
+    "decreaseQuantity": "Decrease quantity",
+    "removeRow": "Remove empty line {{n}}"
   },
   "recurring": {
     "title": "Repeat this invoice",
