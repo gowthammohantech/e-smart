@@ -111,7 +111,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 - A bill that already kept back TDS under its section takes no more TDS on the payment.
 - *Pick the TDS section to save* when TDS is entered without a section.
 - Write-off is for customers only.
-- If the business has a payment rule and you are an Accountant or Sales, a payment over the amount isn't recorded yet. You see *Sent for approval. It's recorded once an owner or admin approves.* and the app opens **Waiting for approval**. See [25 — Approvals](25-approvals.md).
+- If the business has a payment rule and you are an Accountant or Sales, a payment over the amount isn't recorded yet. You see *Sent for approval. It's recorded once an owner or admin approves.* and the app opens **Waiting for Approval**. See [25 — Approvals](25-approvals.md).
 - MSME suppliers must be paid within their limit; see [20](20-tds-rcm-itc.md#paying-micro-and-small-suppliers-on-time).
 
 ### 7.4 Use an advance against new documents

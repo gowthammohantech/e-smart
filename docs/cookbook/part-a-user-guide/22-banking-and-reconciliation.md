@@ -2,7 +2,7 @@
 
 Your cash, bank and wallet accounts, moving money between them, and matching your bank's statement to the books.
 
-- **Plan:** payment accounts on every plan. **Transfer** and **Bank reconciliation** need a full plan (Pro or Business), as they post to the books ([19](19-books.md)).
+- **Plan:** payment accounts on every plan. **Transfer** and **Bank Reconciliation** need a full plan (Pro or Business), as they post to the books ([19](19-books.md)).
 - **Roles:**
   - Adding and editing payment accounts, transfers, importing statements, matching, recording from a line, excluding and undoing an import: **owner, admin or accountant**.
   - Reading balances, lines and the reconciliation statement: every role.
@@ -10,7 +10,7 @@ Your cash, bank and wallet accounts, moving money between them, and matching you
 
 Where to find it:
 - **Payment accounts:** **More › Business Setup › Payment Accounts**.
-- **Transfer** and **Bank reconciliation:** 📱 **More › Money**. 🖥 **Money** in the sidebar (Transfer under **Cash Flow**, Bank reconciliation under **Accounts**).
+- **Transfer** and **Bank Reconciliation:** 📱 **More › Money**. 🖥 **Money** in the sidebar (Transfer under **Cash Flow**, Bank reconciliation under **Accounts**).
 
 ---
 

@@ -50,7 +50,7 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 | WEB-014 | Connection badge | | Network off | Top bar | "No internet connection"; save buttons disabled; turning the network on clears it | offline |
 | WEB-015 | Ask Lixi panel | | | **Ask Lixi** | Right-hand panel; the page stays usable beside it; top-bar buttons keep their size | happy |
 | WEB-016 | Notifications | | | Bell | Latest notifications, **Mark all read**, **View all**; "You're all caught up" when none (placeholders while loading, never a false "caught up") | happy |
-| WEB-017 | Account menu | | | Avatar | Name and email, then **Your Profile**, **Plan & billing**, **Appearance & Language**, **All settings**, **Sign out** (with "Sign out?" confirm) | happy |
+| WEB-017 | Account menu | | | Avatar | Name and email, then **Your Profile**, **Plan & Billing**, **Appearance & Language**, **All settings**, **Sign out** (with "Sign out?" confirm) | happy |
 | WEB-018 | Pages in the palette | | | Type "budg" | **Pages** lists Budgets with its section; Enter opens it | happy |
 | WEB-019 | Branch picker | Owner / Pro | Vertex | Branch picker → Pune — Warehouse | "Now showing Pune — Warehouse"; lists, stock and Home follow; **All branches** puts it back | happy |
 | WEB-046 | Pickers shorten | Owner | Width 1024, Lixi panel open | Look at the top bar | Business and branch names shorten; search keeps its room; nothing overlaps | edge |

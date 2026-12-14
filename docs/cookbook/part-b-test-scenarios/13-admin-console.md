@@ -37,7 +37,7 @@ The user must sign up first. For these tests, make `gowtham@vertextraders.in` a 
 | ADM-016 | Account detail | support | | Open the demo account | Owner, Created, Last active, Companies / users; Companies (plan, subscription, tax ID, onboarded); Users with role and status | happy |
 | ADM-017 | Company detail | support | | Vertex Traders | Legal name, Location, Tax ID, Team members, Onboarded, Created; Subscription (Billing "Manual" with no provider); Documents by type; AI cost; Plan history | happy |
 | ADM-018 | Period end in the past | superadmin | | **Change plan** with Period ends = yesterday (via API) | "The period end must be in the future" | validation |
-| ADM-019 | AI cost | support | Vertex used Lixi this month | Company page › **AI cost** | One row per month: Actions, Tokens in, Tokens out, Cost; header total in USD. Actions match the app's **AI usage** count. On a provider that doesn't report price (Anthropic, OpenAI direct) Cost is estimated from list prices; $0.00 only for a model with no known price | happy |
+| ADM-019 | AI cost | support | Vertex used Lixi this month | Company page › **AI cost** | One row per month: Actions, Tokens in, Tokens out, Cost; header total in USD. Actions match the app's **AI Usage** count. On a provider that doesn't report price (Anthropic, OpenAI direct) Cost is estimated from list prices; $0.00 only for a model with no known price | happy |
 
 ### Suspend & users
 

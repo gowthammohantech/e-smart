@@ -132,18 +132,18 @@ Approval rules are set by the owner under **Settings › Approvals**. Approvers 
 | APR-009 | Approval that can't issue | Owner | Held invoice over the customer's credit limit, or in a closed period | **Approve** | Error shown; document back to waiting | edge |
 | APR-010 | Change after approval | | Draft approved but not issued (APR-009 case fixed) | Change its amount, then issue as Sales | Asks for approval again | edge |
 | APR-011 | Decide from the document | Admin | Held document | Open it → **Approve** on the card | Issued | happy |
-| APR-012 | Non-approver sees no buttons | Accountant | Held document | Open **Waiting for approval** | Listed; no **Approve** or **Send back**; API refused | permission |
+| APR-012 | Non-approver sees no buttons | Accountant | Held document | Open **Waiting for Approval** | Listed; no **Approve** or **Send back**; API refused | permission |
 | APR-013 | Two decide at once | Owner + Admin | Held document | Both tap **Approve** | One issues it; the other sees "This document was decided on a moment ago; refresh to see it" | edge |
 | APR-014 | Purchase bill and PO rules | Owner / Pro | Rules on Purchase bills ₹1,00,000, Purchase orders ₹0 | Accountant records a bill of ₹1,20,000 and confirms any PO | Both wait; approving the PO makes it **Confirmed** | happy |
 | APR-020 | Payment rule | Owner / Pro | | Turn on **Payments made**, Over ₹25,000 → Save | Saved | happy |
-| APR-021 | Payment held | Accountant (Meera) | APR-020 | Pay a supplier ₹30,000 | "Sent for approval. It's recorded once an owner or admin approves."; opens **Waiting for approval** with the request under **Payments**; no payment in Payments made; bill and account unchanged | happy |
+| APR-021 | Payment held | Accountant (Meera) | APR-020 | Pay a supplier ₹30,000 | "Sent for approval. It's recorded once an owner or admin approves."; opens **Waiting for Approval** with the request under **Payments**; no payment in Payments made; bill and account unchanged | happy |
 | APR-022 | Approve a payment | Owner | APR-021 | **Approve** | "Approved and recorded"; payment recorded as the owner; bill paid; Meera notified "Your payment was approved" | happy |
 | APR-023 | Turn down a payment | Owner | Another held payment | **Send back** → *Why not?* → **Turn down** | "Turned down"; nothing recorded; requester notified "Your payment was not approved" with the reason | happy |
 | APR-024 | Money received never waits | Accountant | APR-020 | Receive ₹50,000 | Recorded at once | edge |
 | APR-025 | Approval re-checks the payment | Owner | Held payment; HDFC since emptied | **Approve** | Refused (not enough in the account); request keeps waiting | edge |
-| APR-026 | Requester sees only own requests | Sales | Requests from Meera and Rahul | Rahul opens **Waiting for approval** | Only Rahul's request listed, no buttons | permission |
+| APR-026 | Requester sees only own requests | Sales | Requests from Meera and Rahul | Rahul opens **Waiting for Approval** | Only Rahul's request listed, no buttons | permission |
 | APR-027 | Edit doesn't re-ask | Accountant | Payment of ₹30,000 recorded by the owner | Edit its reference | "Payment updated"; not held | edge |
-| APR-028 | Empty list | Owner | Nothing waiting | Open **Waiting for approval** | "Nothing waiting" with the hint about Settings → Approvals | happy |
+| APR-028 | Empty list | Owner | Nothing waiting | Open **Waiting for Approval** | "Nothing waiting" with the hint about Settings → Approvals | happy |
 | APR-029 | Foreign-currency payment | Accountant | APR-020; USD supplier | Pay USD 400 at 84 (₹33,600) | Held (measured in base currency) | edge |
 | APR-030 | Kinds follow the plan | Owner / Basic | Aurora | Open **Settings › Approvals** | No Purchase orders, Purchase bills, Supplier debit notes or Payments made; API rule for them refused `MODULE_UNAVAILABLE` | plan |
 | APR-031 | Bank line payment held | Accountant (Meera) | APR-020; a ₹30,000 debit line on HDFC | **Banking › To explain** → **Record payment made** → supplier → **Record and match** | Refused 409 `PAYMENT_HELD`: kept as a payment request ("Match the line to the payment once it is approved"); nothing recorded; the line stays in **To explain** | permission |

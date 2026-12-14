@@ -177,7 +177,7 @@ These features are planned or partly built. They are **not working today**, and 
 
 | Feature | Status today | Workaround |
 |---|---|---|
-| **Buying, changing or cancelling a plan in the app** | Online plan payments aren't live; no buttons on **Plan & billing**, and the phone apps don't sell plans | Contact support; an operator changes the plan |
+| **Buying, changing or cancelling a plan in the app** | Online plan payments aren't live; no buttons on **Plan & Billing**, and the phone apps don't sell plans | Contact support; an operator changes the plan |
 | **Adding a second business in the app** | Only through onboarding on a new account | Contact support |
 | **Integrations other than the GST portals** (Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup) | Shown as **Coming soon** on **Integrations**; they can't be switched on | The UPI QR prints from your bank details; Tally XML is under **Backup & Export**; WhatsApp sends open your own WhatsApp with the link filled in |
 | **Filing GSTR-1 and GSTR-3B from the app** | Built; switched off until CA sign-off and the GSP sandbox | Save from the app, file on the portal |

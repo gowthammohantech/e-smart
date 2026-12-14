@@ -1,6 +1,6 @@
 # 25 — Approvals
 
-Approvals let an owner decide that large documents and payments need an owner or admin to say yes before they count. An Accountant or Sales user can still prepare them; they wait in **Waiting for approval** until someone approves them or sends them back.
+Approvals let an owner decide that large documents and payments need an owner or admin to say yes before they count. An Accountant or Sales user can still prepare them; they wait in **Waiting for Approval** until someone approves them or sends them back.
 
 | | Documents | Payments made |
 |---|---|---|
@@ -79,7 +79,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 
 **Steps**
 1. Record the payment as usual ([07 — Payments](07-payments.md#73-pay-a-supplier)) and tap **Record payment**.
-2. You see *Sent for approval. It's recorded once an owner or admin approves.* The app opens **Waiting for approval**, where your request is listed under **Payments**.
+2. You see *Sent for approval. It's recorded once an owner or admin approves.* The app opens **Waiting for Approval**, where your request is listed under **Payments**.
 
 **What happens**
 - No payment is recorded. The bills stay outstanding and the account's balance doesn't change.
@@ -97,7 +97,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 **Who / plan:** Owner or Admin.
 
 **Steps**
-1. Open **Waiting for approval**. **Payments** lists each request: amount, reference, *party · asked by name*.
+1. Open **Waiting for Approval**. **Payments** lists each request: amount, reference, *party · asked by name*.
 2. Either:
    - Tap **Approve**. The payment is recorded now, as you, and opens in the lists. You see *Approved and recorded*.
    - Tap **Send back**, write *Why not?*, then **Turn down**. You see *Turned down*.

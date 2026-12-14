@@ -65,12 +65,12 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SET-084 | AI usage | Owner / Pro | Some Lixi messages | **AI usage** | "N of 1500 used this month"; Lixi and Bill scans split | happy |
+| SET-084 | AI usage | Owner / Pro | Some Lixi messages | **AI Usage** | "N of 1500 used this month"; Lixi and Bill scans split | happy |
 | SET-085 | Lower AI budget | Owner / Pro | | Budget 100 → **Save** | "AI budget saved"; limit reads 100 | happy |
 | SET-086 | Budget above the plan | Owner / Basic | | Budget 1000 | Allowance stays 300 (never above the plan) | edge |
 | SET-087 | Allowance used up | Owner / Free | 30 actions used | Ask Lixi | "The allowance is used up. Lixi and bill scanning pause until the 1st." | negative |
 | SET-088 | Budget by a non-owner | Admin | | Open AI usage | "Only the owner can change the budget."; field read-only | permission |
-| SET-089 | Ways to open Lixi | Any | 📱 | **AI usage** → Floating orb on; **Show gesture tips again** | Orb appears; tips show again | happy |
+| SET-089 | Ways to open Lixi | Any | 📱 | **AI Usage** → Floating orb on; **Show gesture tips again** | Orb appears; tips show again | happy |
 | SET-090 | Notification kinds | Any | 📱 notifications allowed | Turn off **Low stock** | No low-stock push; still in the notification list | happy |
 | SET-091 | Notifications on web | Any | 🖥 | Open Notification preferences | "The web app doesn't send notifications…" | edge |
 | SET-092 | Integrations coming soon | Admin | | **Integrations** | Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup show **Coming soon**, switches greyed; e-Invoice and E-way bill switchable with **Configure** | happy |

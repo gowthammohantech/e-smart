@@ -30,11 +30,11 @@ Settings pages leave the list when your plan doesn't include them, or when the m
 | **Account** | **Your Profile** | Your name, sign-in security, privacy, devices | [below](#your-profile) |
 | | **Modules** | Switching parts of the app off | [below](#modules) |
 | | **Invoice design** | Invoice templates and copies | [27](27-invoice-design.md) |
-| | **AI usage** | Lixi's monthly allowance, and ways to open Lixi | [below](#ai-usage) |
-| | **Custom fields** | Extra fields on contacts, items and documents | [below](#custom-fields) |
+| | **AI Usage** | Lixi's monthly allowance, and ways to open Lixi | [below](#ai-usage) |
+| | **Custom Fields** | Extra fields on contacts, items and documents | [below](#custom-fields) |
 | | **Approvals** | Rules for approving payments and documents | [25](25-approvals.md) |
 | | **Notification Preferences** | Which push notifications you get | [below](#notification-preferences) |
-| | **Plan & billing** | Your plan and subscription | [14](14-team-roles-plans.md) |
+| | **Plan & Billing** | Your plan and subscription | [14](14-team-roles-plans.md) |
 | | **Appearance & Language** | Theme and language | [below](#appearance--language) |
 | | **About** | Version, legal pages, support | [below](#about) |
 

@@ -785,7 +785,7 @@
     "badge": "Repeats"
   },
   "approval": {
-    "title": "Waiting for approval",
+    "title": "Waiting for Approval",
     "pending": "Waiting for approval",
     "pendingBody": "Sent for approval on {{date}}. An owner or admin approves it, which issues it, or sends it back.",
     "rejected": "Sent back",

@@ -131,7 +131,7 @@ GSTR-2B, bank reconciliation, budgets, fixed assets, vouchers and the cash forec
 | Integrations; backup & export; automatic backup settings | ✓ | ✓ | — | — | — |
 | Invite, edit and remove team members | ✓ | ✓¹ | — | — | — |
 | Switch modules on or off (**Modules**) | ✓ | — | — | — | — |
-| Set a lower AI budget (**AI usage**) | ✓ | —² | — | — | — |
+| Set a lower AI budget (**AI Usage**) | ✓ | —² | — | — | — |
 | Archive or restore the business | ✓³ | — | — | — | — |
 | Create another business | ✓⁴ | — | — | — | — |
 | Change plan, billing, cancel subscription | ✓⁵ | — | — | — | — |
@@ -163,7 +163,7 @@ The in-app descriptions, under **What each role can do**:
 **Who / plan:** any role · any plan.
 
 **Steps**
-1. Open **More › Account › Plan & Billing**. 🖥 On the desktop, open **Settings** and pick **Plan & billing**.
+1. Open **More › Account › Plan & Billing**. 🖥 On the desktop, open **Settings** and pick **Plan & Billing**.
 2. The top card shows your plan with **Active**, and your usage:
    - **Businesses**: how many you can open;
    - **Invoices this year**;
@@ -215,7 +215,7 @@ What the plan cards say, plan by plan:
 **Steps (today)**
 1. Contact Elixir Books support (**More › Account › About › Support**) and say which plan you want.
 2. A platform operator changes the plan from the admin console ([17](17-admin-console.md#override-a-companys-plan)).
-3. Reopen the app, or reload the page on the web. The new plan shows on **Plan & billing**, and the modules open.
+3. Reopen the app, or reload the page on the web. The new plan shows on **Plan & Billing**, and the modules open.
 
 **What happens on a downgrade**
 - Moving from Pro or Business to Free or Basic hides purchases, stock, expenses and the books. **Nothing is deleted**.
@@ -229,7 +229,7 @@ What the plan cards say, plan by plan:
 
 Opening something your plan doesn't include (purchases, suppliers, payables, payments made, stock, expenses, OCR, the books, receipts, GSTR-2B matching, or a full-plan report) shows the upgrade page.
 - It reads, for example: **Purchases is on Smart Pro**. Below that: *"Smart Basic covers selling and GST. Upgrade to buy, stock and track expenses in the same books — anything you recorded before stays as it was."*
-- Tap **See plans** to go to **Plan & billing**, or **Go back**.
+- Tap **See plans** to go to **Plan & Billing**, or **Go back**.
 
 Menu entries for locked modules are hidden, so you mostly reach this page from an old link or from one of Lixi's suggestions.
 

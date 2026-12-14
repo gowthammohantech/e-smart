@@ -83,7 +83,7 @@ New settings scenarios (SET-052 to SET-097) are in [16 — Settings & data](16-s
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| PLAN-001 | Plan screen (web) | Owner | Browser | **More › Account › Plan & Billing** | "Plan & billing"; current plan with **Active**; Free ₹0, Smart Basic ₹399, Smart Pro ₹899 ("Popular"), Smart Business ₹1,799; usage Businesses, Invoices this year, Users, Pending invitations (only when there are some) | happy |
+| PLAN-001 | Plan screen (web) | Owner | Browser | **More › Account › Plan & Billing** | "Plan & Billing"; current plan with **Active**; Free ₹0, Smart Basic ₹399, Smart Pro ₹899 ("Popular"), Smart Business ₹1,799; usage Businesses, Invoices this year, Users, Pending invitations (only when there are some) | happy |
 | PLAN-002 | Yearly toggle | | Browser | **Monthly** ↔ **Yearly · save 2 months** | ₹3,990, ₹8,990, ₹17,990 per year; monthly prices per month | happy |
 | PLAN-003 | No plan-change buttons | Owner / Basic | Aurora | Look at every plan card | Only the current plan has a button, **Current plan**, disabled. No **Choose this plan**, **Downgrade** or **Cancel subscription** (payments not live) | edge |
 | PLAN-004 | Checkout API | Owner | | Call `startCheckout` | Owner only (admin → 403). Not reachable from the app today; record what it returns for the billing team | edge |

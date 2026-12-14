@@ -5,7 +5,7 @@ The app connects to the GST portal through your own taxpayer session. It reads G
 - **Plan:**
   - **GST returns** (GSTR-3B and the save and file steps) and **GST Portal Connection**: every plan.
   - **GSTR-2B** and **2B Reconciliation**: full plans (they need Purchases).
-  - **Utilization entry**, **GST challan** and **GST journal**: full plans (they need Books).
+  - **Utilization Entry**, **GST Challan** and **GST Journal**: full plans (they need Books).
 - **Roles:** owner, admin or accountant for everything in this chapter. Sales and viewer users are refused by the server.
 - **Where:** 📱 **More › GST** on full plans, or the **GST** tab's **GST returns** tile on sales plans. 🖥 **GST › Returns** in the sidebar.
 
@@ -137,7 +137,7 @@ Without a portal session the screen says **Worked out from your books. Connect t
 **Who / plan:** owner, admin or accountant · full plans.
 
 **Steps**
-1. Open **GST challan**, or **Record a challan** from GST returns or the Utilization entry.
+1. Open **GST Challan**, or **Record a challan** from GST returns or the Utilization entry.
 2. Pick **Paid from** (the bank or cash account).
 3. Enter the **CPIN** (14 letters and digits), and the **CIN** and **BRN** if you have them, and **Paid on**.
 4. For each head (IGST, CGST, SGST, cess), enter what was paid under **Tax**, **Interest**, **Penalty**, **Fee** and **Others**. The screen shows **Challan total: ₹…**.
@@ -156,7 +156,7 @@ Without a portal session the screen says **Worked out from your books. Connect t
 **Who / plan:** owner, admin or accountant · full plans.
 
 **Steps**
-1. Open **Utilization entry**, or tap it on GST returns. Pick the GSTIN, the period and the **Set-off date** (on or after the period's last day, not in the future).
+1. Open **Utilization Entry**, or tap it on GST returns. Pick the GSTIN, the period and the **Set-off date** (on or after the period's last day, not in the future).
 2. **This period** shows, per head, the tax **Payable**, the **Reverse charge**, the **Credit available** (this period's net credit plus what last period carried forward) and the cash ledger.
 3. **Paid from credit** is filled in the order the law sets. Change it if you need to, within the rules. **Start again from the suggested set-off** puts it back.
 4. **Paid from the cash ledger** holds **Tax paid in cash**, **Older reverse charge payable**, **Interest** and **Late fee**. Reverse charge is paid in cash in full.
@@ -173,7 +173,7 @@ Without a portal session the screen says **Worked out from your books. Connect t
 
 ## GST journal
 
-**GST journal** opens a new voucher of the GST journal kind: an adjustment to the GST ledgers, such as a credit reversed, interest, or a correction. It must touch a GST ledger. Saving it opens the voucher ([19](19-books.md#vouchers)).
+**GST Journal** opens a new voucher of the GST journal kind: an adjustment to the GST ledgers, such as a credit reversed, interest, or a correction. It must touch a GST ledger. Saving it opens the voucher ([19](19-books.md#vouchers)).
 
 ---
 

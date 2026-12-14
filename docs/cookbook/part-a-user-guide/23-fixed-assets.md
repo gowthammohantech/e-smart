@@ -65,7 +65,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
 
 ## Read the register
 
-**Fixed assets** shows **In use**, **Disposed of** or **All**, with totals for **Cost**, **Written off** and **Book value**. Each row shows the code, kind, method ("Straight line, 5 years" or "Written down, 15% a year") and "In use from [date]" or "Disposed of [date]".
+**Fixed Assets** shows **In use**, **Disposed of** or **All**, with totals for **Cost**, **Written off** and **Book value**. Each row shows the code, kind, method ("Straight line, 5 years" or "Written down, 15% a year") and "In use from [date]" or "Disposed of [date]".
 
 Tap an asset for its page: status badge, "Acquired [date] · in use from [date]", **Cost**, **Written off**, **Book value**, and **Depreciation by year** (at the start, depreciation, at the end). **Edit** opens the form.
 

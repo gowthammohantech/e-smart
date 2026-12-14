@@ -9,7 +9,7 @@ Plan the year's income and expenses and compare the books with the plan; and see
 - **Branches:** budget against actual reads the books, which cover every branch. A user limited to some branches is refused ("The books cover every branch; ask an owner or admin").
 - **Online only.**
 
-Where to find it: 📱 **More › Money › Budgets** or **Cash-flow forecast**. 🖥 **Money** in the sidebar, under **Accounts**.
+Where to find it: 📱 **More › Money › Budgets** or **Cash-Flow Forecast**. 🖥 **Money** in the sidebar, under **Accounts**.
 
 ---
 

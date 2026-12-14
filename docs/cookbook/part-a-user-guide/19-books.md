@@ -14,14 +14,14 @@ The app keeps a double-entry ledger worked out from everything you record. Every
 
 Where to find it: 📱 **More › Money › Books**. 🖥 **Money › Books** in the sidebar.
 
-The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost centres**, **Trial balance**, **Profit and loss**, **Balance sheet**, **Day book**, **Integrity check** and **Close the books**. The other pages under **Money › Accounts** have their own chapters:
+The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost Centres**, **Trial balance**, **Profit and loss**, **Balance sheet**, **Day book**, **Integrity check** and **Close the books**. The other pages under **Money › Accounts** have their own chapters:
 
 | Page | Chapter |
 |---|---|
 | **Accounts & P&L** (profit, cash movement and GST position for a period) | [04 Home dashboard](04-home-dashboard.md) |
-| **Bank reconciliation**, **Transfer**, payment accounts | [22 Banking & reconciliation](22-banking-and-reconciliation.md) |
-| **Cash-flow forecast**, **Budgets** | [24 Budgets & forecasts](24-budgets-and-forecasts.md) |
-| **Fixed assets** | [23 Fixed assets](23-fixed-assets.md) |
+| **Bank Reconciliation**, **Transfer**, payment accounts | [22 Banking & reconciliation](22-banking-and-reconciliation.md) |
+| **Cash-Flow Forecast**, **Budgets** | [24 Budgets & forecasts](24-budgets-and-forecasts.md) |
+| **Fixed Assets** | [23 Fixed assets](23-fixed-assets.md) |
 | Journal import, opening balances, opening invoices and bills | [26 Imports & opening balances](26-imports-and-opening-balances.md) |
 
 ---

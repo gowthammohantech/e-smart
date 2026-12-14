@@ -6,7 +6,7 @@
     "accountsHint": "Every account and its balance",
     "vouchers": "Journal and contra",
     "vouchersHint": "Adjustments, cash to bank, GST and TDS entries",
-    "costCentres": "Cost centres",
+    "costCentres": "Cost Centres",
     "costCentresHint": "Projects and departments, for profit by each",
     "costCentreProfit": "Profit by cost centre",
     "costCentreProfitHint": "Income and expenses of each project or department",
@@ -457,7 +457,7 @@
     }
   },
   "forecast": {
-    "title": "Cash-flow forecast",
+    "title": "Cash-Flow Forecast",
     "basis": "Cash and bank today, plus what customers owe by due date, less bills by due date, plus recurring invoices and expenses. Overdue amounts count in the first week.",
     "weeks_one": "{{count}} week",
     "weeks_other": "{{count}} weeks",
@@ -505,7 +505,7 @@
     "tooMany": "Up to 500 journals at a time."
   },
   "assets": {
-    "title": "Fixed assets",
+    "title": "Fixed Assets",
     "newTitle": "Add a fixed asset",
     "editTitle": "Edit fixed asset",
     "notFound": "This asset isn't in the register",
@@ -649,7 +649,7 @@
     "profit": "Profit"
   },
   "adjustments": {
-    "title": "Receipt adjustment",
+    "title": "Receipt Adjustment",
     "search": "Search adjustments",
     "count_one": "{{count}} adjustment",
     "count_other": "{{count}} adjustments",

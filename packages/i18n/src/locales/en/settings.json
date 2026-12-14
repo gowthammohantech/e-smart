@@ -663,7 +663,7 @@
     "offConfirm": "Switch off"
   },
   "customFields": {
-    "title": "Custom fields",
+    "title": "Custom Fields",
     "hint": "Ask for more on contacts, items and documents: a drug licence on a customer, a vehicle number on a delivery. Fields marked to print appear on the PDF.",
     "entity": {
       "party": "Contacts",
@@ -801,7 +801,7 @@
     "documents": "Documents"
   },
   "aiUsage": {
-    "title": "AI usage",
+    "title": "AI Usage",
     "hint": "Lixi messages and bills read by the scanning service come from a monthly allowance for this business. Text your phone reads itself is free. The count starts again on the 1st.",
     "used": "{{used}} of {{limit}} used this month",
     "breakdown": "Lixi: {{lixi}} · Bill scans: {{ocr}}",

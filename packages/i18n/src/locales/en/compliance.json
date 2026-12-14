@@ -664,7 +664,7 @@
     "4": "Others"
   },
   "challan": {
-    "title": "GST challan",
+    "title": "GST Challan",
     "hint": "Record a GST deposit (PMT-06) as the challan shows it. It moves the money from your bank into the GST cash ledger; the set-off then pays tax from there.",
     "paidFrom": "Paid from",
     "cpin": "CPIN",
@@ -690,7 +690,7 @@
     "noAmount": "Enter what was paid under at least one head"
   },
   "utilization": {
-    "title": "Utilization entry",
+    "title": "Utilization Entry",
     "hint": "Set off the period’s GST: tax from the GSTR-3B data, paid from credit in the order the law sets and the rest from the GST cash ledger. Reverse charge, interest and late fee are paid in cash only.",
     "date": "Set-off date",
     "outputMismatch": "Output tax in the books does not match the return",

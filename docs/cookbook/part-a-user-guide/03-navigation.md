@@ -149,7 +149,7 @@ Then, as needed:
   - **Demo**, in the public demo.
   - **Ask Lixi**, which opens Lixi in a panel on the right; the page stays usable beside it.
   - The notifications bell.
-  - The account menu (your avatar): your name and email, **Your Profile**, **Plan & billing**, **Appearance & Language**, **All settings**, **Sign out**.
+  - The account menu (your avatar): your name and email, **Your Profile**, **Plan & Billing**, **Appearance & Language**, **All settings**, **Sign out**.
 
 **What's different on desktop**
 - Pages keep a readable width; settings pages and data-heavy screens use the full width, with lists as tables.

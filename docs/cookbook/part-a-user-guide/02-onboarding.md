@@ -49,7 +49,7 @@ Nearly everything can be changed later under **Settings**. The exceptions are li
 2. **Business name** (required), for example *Vertex Traders*.
 3. **Legal name**, *As registered (optional)*, for example *Vertex Traders Pvt Ltd*.
 4. **Business type**: Retail shop, Wholesale / Trading, Services, Freelancer / Professional, Distributor, Manufacturer, Restaurant / Café, or Other.
-5. **Plan** shows **Free**, with *Sales with GST compliance. Upgrade any time for purchases and stock.* You can't pick another plan here; upgrade later from **Plan & billing** ([14](14-team-roles-plans.md)).
+5. **Plan** shows **Free**, with *Sales with GST compliance. Upgrade any time for purchases and stock.* You can't pick another plan here; upgrade later from **Plan & Billing** ([14](14-team-roles-plans.md)).
 6. **Address**, **State** (required), **City** (required) and **PIN code**.
 7. **Business email** and **Business phone** (optional).
 8. Tap **Continue**.

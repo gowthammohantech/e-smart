@@ -66,7 +66,7 @@ The suggestion chips leave out modules your plan doesn't include.
 
 **Rules & gotchas**
 - Lixi remembers the last 20 messages of the current chat. A new chat starts fresh.
-- On a sales plan, asking about purchases, stock or expenses gets a short "that isn't in your plan" answer, often with a button to **Plan & billing**.
+- On a sales plan, asking about purchases, stock or expenses gets a short "that isn't in your plan" answer, often with a button to **Plan & Billing**.
 - If you ask too fast, you see *"Lixi needs a moment; try again shortly"*. Each person can send about 20 questions a minute.
 - If the model is down, you see the "can't reach the server" message above. That question isn't counted against the allowance.
 - In an archived business, Lixi can't answer: the business is read-only ([28](28-company-archive-and-data.md)).
