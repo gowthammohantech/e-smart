@@ -78,6 +78,43 @@ export function keyset(opts: {
 }
 
 /**
+ * keyset() over an expression rather than a column: a value inside a JSON column, or a timestamp read
+ * as text so the cursor keeps its microseconds (a JS Date would round them off, and the page's last row
+ * would come round again on the next page). The rows carry the expression's text as `sortKey`;
+ * `value` turns a cursor's text back into something the expression compares with.
+ */
+export function expressionKeyset(opts: {
+  cursor?: string | null;
+  limit?: number | null;
+  sort: SQL;
+  value?: (v: string) => SQL | string;
+  sortKey: string;
+  id: PgColumn;
+  order?: 'asc' | 'desc';
+}) {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const order = opts.order ?? 'desc';
+  const cmp = order === 'desc' ? lt : gt;
+  const dir = order === 'desc' ? desc : asc;
+  let where: SQL | undefined;
+  if (opts.cursor) {
+    const [s, id] = decode(opts.cursor).map(String);
+    const sv = opts.value ? opts.value(s) : s;
+    where = or(cmp(opts.sort, sv), and(eq(opts.sort, sv), cmp(opts.id, id)));
+  }
+  return {
+    where,
+    orderBy: [dir(opts.sort), dir(opts.id)],
+    take: limit + 1,
+    page<W>(mapped: W[], rows: Record<string, unknown>[]): Page<W> {
+      if (rows.length <= limit) return { data: mapped, nextCursor: null };
+      const last = rows[limit - 1];
+      return { data: mapped.slice(0, limit), nextCursor: encode([String(last[opts.sortKey]), String(last.id)]) };
+    },
+  };
+}
+
+/**
  * Keyset over a search by name: the names that start with what was typed first, then the others that
  * hold it, each in name order (then id). "k" lists Kumar and Kavya before Ankit and Mukesh. Without
  * a search it is the plain name order of `keyset`. The cursor carries which of the two it stopped in.

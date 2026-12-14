@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { DocumentKind } from '@esmart/core/types';
 import { schema } from '@esmart/db';
 import type { AuthUser, CompanyRow, Deps } from '../../context';
@@ -74,11 +74,8 @@ export async function notifyDecision(tx: DbOrTx, deps: Deps, decider: AuthUser, 
   });
 }
 
-/** Documents waiting for a decision, oldest request first. */
-export async function pendingApprovals(db: DbOrTx, companyId: string): Promise<DocRow[]> {
-  return db
-    .select()
-    .from(D)
-    .where(and(eq(D.companyId, companyId), sql`${D.approval} ->> 'status' = 'pending'`))
-    .orderBy(asc(sql`${D.approval} ->> 'requestedAt'`));
-}
+/** A document waiting for a decision. */
+export const awaitingApproval = () => sql`${D.approval} ->> 'status' = 'pending'`;
+
+/** When it was sent for approval, as the ISO text it was written in (now.toISOString()): the waiting list's order, oldest first. */
+export const approvalRequestedAt = () => sql<string>`(${D.approval} ->> 'requestedAt')`;

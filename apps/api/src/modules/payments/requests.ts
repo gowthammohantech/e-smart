@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import type { Schema } from "@esmart/api-contract";
 import { schema } from "@esmart/db";
 import {
@@ -8,6 +8,7 @@ import {
   type Deps,
 } from "../../context";
 import { ApiError, conflict, notFound } from "../../http/errors";
+import { expressionKeyset } from "../../http/pagination";
 import { recordChange, type DbOrTx } from "../../lib/audit";
 import { newId } from "../../lib/ids";
 import { notify, noteMoney } from "../../lib/notify";
@@ -291,23 +292,58 @@ export function requestInput(body: PaymentBody): PaymentInput {
 
 export const paymentRequestHandlers = defineHandlers({
   async listPaymentRequests(ctx) {
-    const status = ctx.query.status ?? "pending";
-    const rows = await ctx.db
-      .select()
-      .from(R)
-      .where(
-        and(
-          eq(R.companyId, ctx.company.id),
-          eq(R.status, status),
-          ...(APPROVERS.includes(ctx.user.role)
-            ? []
-            : [eq(R.requestedBy, ctx.user.id)]),
-        ),
-      )
-      .orderBy(status === "pending" ? asc(R.createdAt) : desc(R.decidedAt))
-      .limit(200);
+    const q = ctx.query;
+    const status = q.status ?? "pending";
+    const search = q.q?.trim();
+    const P = schema.parties;
+    const matching = and(
+      eq(R.companyId, ctx.company.id),
+      eq(R.status, status),
+      ...(APPROVERS.includes(ctx.user.role)
+        ? []
+        : [eq(R.requestedBy, ctx.user.id)]),
+      // By whom it is for, or the reference it was given.
+      search
+        ? or(
+            ilike(P.name, `%${search}%`),
+            sql`${R.body} ->> 'reference' ilike ${`%${search}%`}`,
+          )
+        : undefined,
+    );
+    // Waiting: oldest request first, the one waiting longest decided first. Decided: the latest first.
+    // Read as text, so the cursor keeps the timestamp's microseconds.
+    const at = status === "pending" ? R.createdAt : R.decidedAt;
+    const atText = sql<string>`${at}::text`;
+    const k = expressionKeyset({
+      cursor: q.cursor,
+      limit: q.limit,
+      sort: sql`${at}`,
+      value: (v) => sql`${v}::timestamptz`,
+      sortKey: "at",
+      id: R.id,
+      order: status === "pending" ? "asc" : "desc",
+    });
+    const [rows, [{ total }]] = await Promise.all([
+      ctx.db
+        .select({ ...getTableColumns(R), at: atText })
+        .from(R)
+        .leftJoin(P, eq(P.id, R.partyId))
+        .where(and(matching, k.where))
+        .orderBy(...k.orderBy)
+        .limit(k.take),
+      ctx.db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(R)
+        .leftJoin(P, eq(P.id, R.partyId))
+        .where(matching),
+    ]);
+    const page = rows.slice(0, k.take - 1);
     return {
-      data: await toWire(ctx.db, rows, ctx.company.baseCurrency.trim()),
+      ...k.page(
+        await toWire(ctx.db, page, ctx.company.baseCurrency.trim()),
+        rows,
+      ),
+      total,
     };
   },
 

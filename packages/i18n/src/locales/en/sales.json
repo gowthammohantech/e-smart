@@ -805,7 +805,16 @@
     "paymentApproved": "Approved and recorded",
     "paymentRejected": "Turned down",
     "paymentReject": "Turn down",
-    "paymentWhy": "Why not?"
+    "paymentWhy": "Why not?",
+    "search": "Search by number, party or reference",
+    "searchShort": "Search",
+    "all": "All",
+    "document": "Document",
+    "requested": "Requested",
+    "askedBy": "Asked by",
+    "waiting": "{{count}} waiting",
+    "noMatch": "Nothing matches",
+    "noMatchBody": "Try another search, or clear the filter."
   },
   "tcs": {
     "section": "TCS (income tax)",
