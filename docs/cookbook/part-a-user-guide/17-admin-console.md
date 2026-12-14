@@ -67,7 +67,7 @@ npm run db:platform-admin -w @esmart/db -- --email person@example.com --role sup
 1. Open the console URL. Locally that's http://localhost:5174 after `npm run admin`.
 2. Enter your **Email** and **Password** and click **Sign in**.
 3. **Two-step verification** follows:
-   - **First time:** scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), or open **Can't scan? Enter this key instead**. Enter the **Code from the app** and click **Turn on**. Save the **recovery codes** shown (**Copy codes**), tick **I've saved them somewhere safe**, and click **Continue**.
+   - **First time:** scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), or open **Can't scan? Enter this key instead**. Enter the **Code from the app** and click **Turn on**. Save the **recovery codes** shown (**Copy Codes**), tick **I've saved them somewhere safe**, and click **Continue**.
    - **Every later time:** enter the 6-digit **Code** and click **Continue**. Lost your phone? Enter one of the recovery codes instead; each works once.
 
 **Rules & gotchas**
@@ -76,7 +76,7 @@ npm run db:platform-admin -w @esmart/db -- --email person@example.com --role sup
 - Five wrong passwords, or five wrong codes, lock the login for 15 minutes, doubling each time.
 - **Operator sessions last 12 hours.** Then you sign in again (*"Your session ended. Sign in again."*).
 - The session shows in the person's app under **Devices** as **Admin console**.
-- **Sign out** is on the two-step screen and in the console's menu.
+- **Sign Out** is on the two-step screen and in the console's menu.
 
 ---
 

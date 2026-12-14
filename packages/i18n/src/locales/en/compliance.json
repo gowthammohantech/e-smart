@@ -41,7 +41,7 @@
   "ewb": {
     "loginMissingTitle": "E-way bill login needed",
     "loginMissingBody": "You haven't saved your e-way bill portal login yet. Add it in Settings first, then come back to raise the bill.",
-    "loginMissingConfirm": "Add login",
+    "loginMissingConfirm": "Add Login",
     "supply": "Supply",
     "documentType": "Document type",
     "taxableValue": "Taxable value",
@@ -62,10 +62,10 @@
     "transporterId": "Transporter ID",
     "updatePartB": "Update Part-B",
     "extend": "Extend",
-    "cancelBill": "Cancel this bill",
+    "cancelBill": "Cancel This Bill",
     "cancelTitle": "Cancel this e-way bill?",
     "cancelMessage": "The bill will be withdrawn from the portal. Goods already in transit must not move against a cancelled bill.",
-    "cancelConfirm": "Cancel the bill",
+    "cancelConfirm": "Cancel the Bill",
     "savePartB": "Save Part-B",
     "vehicleNumber": "Vehicle number",
     "transportDocNumber": "Transport document number",
@@ -94,7 +94,7 @@
     "subSupplyType": "Sub-supply type",
     "describeSubSupply": "Describe the sub-supply",
     "whatMoving": "What is moving, and why",
-    "findTransporter": "Find saved transporter",
+    "findTransporter": "Find Saved Transporter",
     "findTransporterSearch": "Search by name or transporter ID",
     "noSavedTransporters": "No saved transporters yet. Add one below; it is kept in Settings → Transporters too.",
     "backToTransporters": "Back to saved transporters",
@@ -107,7 +107,7 @@
     "distanceNeedsPins": "Enter six-digit PIN codes for both places and the distance is calculated from them.",
     "distanceSamePin": "Both places have the same PIN code: enter the distance yourself.",
     "distanceUnknown": "The distance from {{from}} to {{to}} couldn’t be worked out. Enter it yourself.",
-    "generate": "Generate e-way bill",
+    "generate": "Generate E-Way Bill",
     "legalName": "Legal name",
     "urpHint": "URP if the party is not registered",
     "address": "Address",
@@ -156,7 +156,7 @@
     "validityDaysToMidnight_other": "{{count}} days · to midnight",
     "ruleUpdates": "It updates as you change the distance or the cargo.",
     "transportPartB": "Transport · Part-B",
-    "print": "Print e-way bill"
+    "print": "Print E-Way Bill"
   },
   "einv": {
     "cancelIrn": "Cancel the IRN",
@@ -201,7 +201,7 @@
     "blocking_other": "{{count}} must be fixed",
     "portalChecks": "Portal checks",
     "allChecksPass": "Every portal check passes.",
-    "print": "Print e-invoice"
+    "print": "Print E-Invoice"
   },
   "gstr1": {
     "outwardSupplies": "Outward supplies",
@@ -262,7 +262,7 @@
     "summaryHint": "Open a section to see what it holds.",
     "totalLiabilities": "Total liabilities",
     "totalLiabilitiesHint": "Total liabilities = B2B + B2CL + B2CS + EXP + advances received (11A) − advances adjusted (11B) − credit notes (CDNR, CDNUR; a debit note adds).",
-    "backToSummary": "GSTR-1 summary",
+    "backToSummary": "GSTR-1 Summary",
     "openDocumentHint": "Open a document to see it in full.",
     "unknownSection": "No such section of GSTR-1",
     "section": {
@@ -289,14 +289,14 @@
     "notConnectedBody": "GSTR-2B is downloaded through your own GST portal session.",
     "period": "Return period",
     "fetch": "Download GSTR-2B",
-    "refetch": "Download again",
+    "refetch": "Download Again",
     "fetched": "GSTR-2B downloaded and matched",
     "fetchedAt": "Downloaded {{date}}",
     "claimable": "Credit you can claim",
     "matchedCount": "Matched",
     "toReview": "To review",
     "notIn2b": "Bills not in 2B",
-    "claim": "Claim matched credit",
+    "claim": "Claim Matched Credit",
     "claimed": "Credit claimed for the period",
     "status": {
       "matched": "Matched",
@@ -311,13 +311,13 @@
     },
     "itcUnavailable": "credit not available",
     "accept": "Accept",
-    "addBill": "Add the bill",
-    "later": "Claim later",
-    "notOurs": "Not ours",
+    "addBill": "Add the Bill",
+    "later": "Claim Later",
+    "notOurs": "Not Ours",
     "undo": "Undo",
     "notIn2bTitle": "{{count}} bills your suppliers haven’t reported",
     "notIn2bBody": "Their credit can’t be claimed until the supplier files them. Send them the list.",
-    "chase": "Ask the suppliers",
+    "chase": "Ask the Suppliers",
     "chaseMessage": "These bills of ours are not in our GSTR-2B for {{period}}. Please report them in your GSTR-1:",
     "all": "All",
     "in2b": "In 2B",
@@ -339,7 +339,7 @@
     "claimAskTitle": "Claim the credit for {{period}}?",
     "claimAskBody": "The matched bills' input tax credit ({{amount}}) is booked for this period. Lines still to review aren't claimed.",
     "exportCsv": "Export CSV",
-    "upload": "Upload 2B file",
+    "upload": "Upload 2B File",
     "uploaded": "GSTR-2B file read and matched",
     "uploadHint": "Or upload the JSON or Excel file from the GST portal (Returns → GSTR-2B → Download).",
     "noSessionHint": "This GSTIN isn’t connected to the GST portal. Download GSTR-2B there (Returns → GSTR-2B → Download, JSON or Excel) and upload the file here.",
@@ -372,9 +372,9 @@
     },
     "arn": "ARN {{arn}}, filed {{date}}",
     "save": "Save to the portal",
-    "saveAgain": "Save again",
+    "saveAgain": "Save Again",
     "saved": "Saved on the GST portal",
-    "proceed": "Freeze for filing",
+    "proceed": "Freeze for Filing",
     "proceeded": "Frozen for filing",
     "offset": "Set off the tax",
     "offsetDone": "Tax set off on the portal",
@@ -383,7 +383,7 @@
     "evcSent": "EVC sent to the authorised signatory’s phone",
     "evcOtp": "EVC code",
     "evcHint": "The GST portal sends it to the authorised signatory’s registered phone",
-    "file": "File the return",
+    "file": "File the Return",
     "filed": "{{name}} filed",
     "outward": "Outward supplies (3.1)",
     "outwardRow": {
@@ -438,7 +438,7 @@
     },
     "noGstin": "No GSTIN yet",
     "noGstinBody": "Returns are worked out for a GSTIN of the business. Add it in the business profile, or to a branch registered in another state.",
-    "addGstin": "Business profile",
+    "addGstin": "Business Profile",
     "layout": {
       "summary": "Summary",
       "sheet": "Detailed sheet"
@@ -450,7 +450,7 @@
     "markFiledBody": "For a return you filed on the GST portal yourself. What the books show for the month is kept as what was filed: later changes show as amendments, and nothing more can be issued into or cancelled out of the month. Marking GSTR-3B filed also closes the books through the month. This can't be undone.",
     "filedOn": "Filed on",
     "arnLabel": "ARN (optional)",
-    "markFiled": "Mark filed",
+    "markFiled": "Mark Filed",
     "markedFiled": "{{name}} marked filed",
     "fileAskTitle": "File {{name}} for {{period}}?",
     "fileAskBody": "Filing with the EVC code is final: a filed return can't be changed or withdrawn. Check the figures before you file.",
@@ -497,8 +497,8 @@
       "matrixNote": "Which credit paid which tax, in the order the law sets (s.49, rule 88A): IGST credit first, then CGST and SGST credit; cess credit pays only cess. Available is this period’s net credit plus what last period carried forward."
     },
     "cashLedger": "GST cash ledger",
-    "openUtilization": "Utilization entry",
-    "recordChallan": "Record a challan"
+    "openUtilization": "Utilization Entry",
+    "recordChallan": "Record a Challan"
   },
   "status": {
     "eInvoice": {
@@ -592,7 +592,7 @@
     "gspClientSecret": "GSP client secret",
     "storedClientId": "Stored client ID: {{masked}}. Enter a new one to replace it.",
     "saveCredentials": "Save credentials",
-    "testConnection": "Test connection",
+    "testConnection": "Test Connection",
     "credentialsMissing": "Enter the portal username and password first.",
     "credentialsSaved": "Credentials saved. They are encrypted on the server and never shown again.",
     "credentialsUnchanged": "Already saved. Type a new password only to change the login.",
@@ -664,7 +664,7 @@
     "4": "Others"
   },
   "challan": {
-    "title": "GST challan",
+    "title": "GST Challan",
     "hint": "Record a GST deposit (PMT-06) as the challan shows it. It moves the money from your bank into the GST cash ledger; the set-off then pays tax from there.",
     "paidFrom": "Paid from",
     "cpin": "CPIN",
@@ -682,7 +682,7 @@
     "total": "Challan total: {{amount}}",
     "recent": "Recent challans",
     "none": "No GST challans yet.",
-    "save": "Record challan",
+    "save": "Record Challan",
     "saved": "Challan recorded",
     "narration": "GST challan {{cpin}}",
     "pickBank": "Pick the account it was paid from",
@@ -690,7 +690,7 @@
     "noAmount": "Enter what was paid under at least one head"
   },
   "utilization": {
-    "title": "Utilization entry",
+    "title": "Utilization Entry",
     "hint": "Set off the period’s GST: tax from the GSTR-3B data, paid from credit in the order the law sets and the rest from the GST cash ledger. Reverse charge, interest and late fee are paid in cash only.",
     "date": "Set-off date",
     "outputMismatch": "Output tax in the books does not match the return",
@@ -726,7 +726,7 @@
     "short": "The GST cash ledger holds too little. Record a challan first.",
     "narrationPlaceholder": "GST set-off for {{period}}",
     "resetPrefill": "Start again from the suggested set-off",
-    "post": "Post set-off"
+    "post": "Post Set-Off"
   },
   "nextSteps": {
     "title": "{{number}} is issued",

@@ -1643,7 +1643,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Documents waiting for an owner or admin to approve them, oldest first */
+        /**
+         * Documents waiting for an owner or admin to approve them, oldest request first
+         * @description `total` counts what matches the search and the kinds asked for; `byKind` counts what matches the search, whatever the kinds, for the kind chips.
+         */
         get: operations["listApprovals"];
         put?: never;
         post?: never;
@@ -2332,7 +2335,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Payments waiting for approval (or decided), oldest request first; others see only their own */
+        /** Payments waiting for approval (oldest request first) or decided (latest first); others see only their own */
         get: operations["listPaymentRequests"];
         put?: never;
         post?: never;
@@ -6458,6 +6461,14 @@ export interface components {
             irn?: string;
             /** @enum {string} */
             ewayBillStatus?: "notApplicable" | "notRequired" | "pending" | "generated" | "cancelled" | "expired";
+        };
+        /** @description A document waiting for approval, as the waiting list shows it */
+        ApprovalDocument: components["schemas"]["DocumentSummary"] & {
+            /**
+             * Format: date-time
+             * @description When it was sent for approval
+             */
+            requestedAt: string;
         };
         DocumentDetail: components["schemas"]["BusinessDocument"] & {
             party?: components["schemas"]["Party"];
@@ -11501,7 +11512,14 @@ export interface operations {
     };
     listApprovals: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One or more kinds, comma-separated */
+                kind?: components["schemas"]["DocumentKind"][];
+                /** @description Searches the document's number and reference, and the party's name */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
             header?: never;
             path: {
                 companyId: components["parameters"]["CompanyId"];
@@ -11516,8 +11534,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        data?: components["schemas"]["BusinessDocument"][];
+                    "application/json": components["schemas"]["Page"] & {
+                        data: components["schemas"]["ApprovalDocument"][];
+                        total: number;
+                        byKind: {
+                            kind: components["schemas"]["DocumentKind"];
+                            count: number;
+                        }[];
                     };
                 };
             };
@@ -12671,6 +12694,10 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "pending" | "approved" | "rejected";
+                /** @description Searches the party's name and the payment's reference */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -12680,14 +12707,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK; `total` counts every request that matches, not only this page */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        data?: components["schemas"]["PaymentRequest"][];
+                    "application/json": components["schemas"]["Page"] & {
+                        data: components["schemas"]["PaymentRequest"][];
+                        total: number;
                     };
                 };
             };

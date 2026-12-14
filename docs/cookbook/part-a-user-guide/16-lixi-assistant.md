@@ -4,7 +4,7 @@ Lixi answers questions from your books in plain language: sales, who owes you, w
 
 - **Plan:** every plan, within the plan's monthly AI allowance ([AI usage](#ai-usage-and-the-monthly-allowance)).
 - **Roles:** every role can ask questions. An action Lixi prepares runs with your own permissions; if your role can't do it, it fails when you confirm.
-- **Connection:** Lixi runs on the server and needs the internet. If the server can't be reached, you see *"I can't reach the server right now, so I can't read your books. Check your connection and try again."* with **Try again**.
+- **Connection:** Lixi runs on the server and needs the internet. If the server can't be reached, you see *"I can't reach the server right now, so I can't read your books. Check your connection and try again."* with **Try Again**.
 - **How it answers:** the server passes your question to an AI model. The model reads your books through the same checks the app uses (your role, your plan, your branches) and replies in two or three short sentences, in English or Tamil to match the app. Figures come only from your books; if it can't find something, it says so.
 
 ---
@@ -24,7 +24,7 @@ Lixi answers questions from your books in plain language: sales, who owes you, w
 | 📱🖥 Menu | **More › Tools › Ask Lixi** |
 | 🖥 Top bar | **Ask Lixi** opens a panel on the right, next to the page you're on |
 
-📱 Turn the phone gestures on or off in **More › Account › AI usage**, under **Ways to open Lixi**. With every way off, Lixi is still under **More › Ask Lixi**. **Show tips again** brings back the gesture hints.
+📱 Turn the phone gestures on or off in **More › Account › AI Usage**, under **Ways to open Lixi**. With every way off, Lixi is still under **More › Ask Lixi**. **Show tips again** brings back the gesture hints.
 
 Old links to the **assistant** page open Lixi.
 
@@ -66,7 +66,7 @@ The suggestion chips leave out modules your plan doesn't include.
 
 **Rules & gotchas**
 - Lixi remembers the last 20 messages of the current chat. A new chat starts fresh.
-- On a sales plan, asking about purchases, stock or expenses gets a short "that isn't in your plan" answer, often with a button to **Plan & billing**.
+- On a sales plan, asking about purchases, stock or expenses gets a short "that isn't in your plan" answer, often with a button to **Plan & Billing**.
 - If you ask too fast, you see *"Lixi needs a moment; try again shortly"*. Each person can send about 20 questions a minute.
 - If the model is down, you see the "can't reach the server" message above. That question isn't counted against the allowance.
 - In an archived business, Lixi can't answer: the business is read-only ([28](28-company-archive-and-data.md)).
@@ -119,13 +119,13 @@ Each business has a monthly allowance of **AI actions**. One Lixi question is on
 | Smart Business | 5,000 |
 
 **Steps**
-1. Open **More › Account › AI usage**.
+1. Open **More › Account › AI Usage**.
 2. Read **〈used〉 of 〈limit〉 used this month**, the bar, and the split **Lixi: 〈n〉 · Bill scans: 〈n〉**. Below that: **Your plan includes 〈limit〉 a month.**
 3. *Owner only:* turn on **Set a lower monthly budget**, enter **AI actions a month**, and tap **Save**. You see **AI budget saved**.
 
 **What happens**
 - The count starts again on the 1st of each month (India time).
-- When the allowance is used up, the screen shows *"The allowance is used up. Lixi and bill scanning pause until the 1st."* Lixi then answers *"This business has used its 〈limit〉 AI actions for 〈month〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)."*, with no **Try again**.
+- When the allowance is used up, the screen shows *"The allowance is used up. Lixi and bill scanning pause until the 1st."* Lixi then answers *"This business has used its 〈limit〉 AI actions for 〈month〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)."*, with no **Try Again**.
 
 **Rules & gotchas**
 - A budget can only be lower than the plan's allowance, never higher: *"Keep AI use below the plan's allowance. It can't go above it."*

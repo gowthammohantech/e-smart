@@ -1,6 +1,6 @@
 import { and, arrayContains, arrayOverlaps, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, lte, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { decide, needsApproval, notifyDecision, pendingApprovals, sendForApproval, type Approval } from './approvals';
+import { approvalRequestedAt, awaitingApproval, decide, needsApproval, notifyDecision, sendForApproval, type Approval } from './approvals';
 import { MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { hasModule } from '@esmart/core/domain/plan';
 import type { DocStatus, DocumentKind } from '@esmart/core/types';
@@ -10,7 +10,7 @@ import { RawBody, defineHandlers, type AuthUser, type Ctx } from '../../context'
 import { checkIfMatch, setEtag } from '../../http/etag';
 import { kindName, statusName } from '../../lib/names';
 import { conflict, forbidden, invalid, notFound, preconditionFailed, unprocessable, upstream } from '../../http/errors';
-import { keyset } from '../../http/pagination';
+import { expressionKeyset, keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
@@ -745,8 +745,42 @@ export const documentsHandlers = defineHandlers({
   },
 
   async listApprovals(ctx) {
-    const rows = await pendingApprovals(ctx.db, ctx.company.id);
-    return { data: await documentsToWire(ctx.db, rows.filter((r) => branchVisible(ctx.user, r.branchId)), ctx.now, ctx.company.baseCurrency.trim()) };
+    const q = ctx.query;
+    const kinds = splitList(q.kind);
+    const search = q.q?.trim();
+    // What waits, in the caller's branches, that the search finds. The kind chips count all of it; the
+    // page and its total keep to the kinds picked as well.
+    const waiting = and(
+      eq(D.companyId, ctx.company.id),
+      awaitingApproval(),
+      ctx.user.branchIds.length ? inArray(D.branchId, ctx.user.branchIds) : undefined,
+      search ? or(ilike(D.number, `%${search}%`), ilike(D.reference, `%${search}%`), ilike(P.name, `%${search}%`)) : undefined,
+    );
+    const requestedAt = approvalRequestedAt();
+    // Oldest request first: the one waiting longest is decided first.
+    const k = expressionKeyset({ cursor: q.cursor, limit: q.limit, sort: requestedAt, sortKey: 'requestedAt', id: D.id, order: 'asc' });
+    const [rows, byKind] = await Promise.all([
+      ctx.db
+        .select({ ...getTableColumns(D), partyName: P.name, requestedAt })
+        .from(D)
+        .innerJoin(P, eq(P.id, D.partyId))
+        .where(and(waiting, kinds.length ? inArray(D.kind, kinds) : undefined, k.where))
+        .orderBy(...k.orderBy)
+        .limit(k.take),
+      ctx.db
+        .select({ kind: D.kind, count: sql<number>`count(*)::int` })
+        .from(D)
+        .innerJoin(P, eq(P.id, D.partyId))
+        .where(waiting)
+        .groupBy(D.kind),
+    ]);
+    const page = rows.slice(0, k.take - 1) as SummaryRow[];
+    const items = (await summariesToWire(ctx.db, page, ctx.now)).map((d, i) => ({ ...d, requestedAt: rows[i].requestedAt }));
+    return {
+      ...k.page(items, rows),
+      total: byKind.filter((b) => !kinds.length || kinds.includes(b.kind)).reduce((a, b) => a + b.count, 0),
+      byKind: byKind.sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind)),
+    };
   },
 
   async approveDocument(ctx) {

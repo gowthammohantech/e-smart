@@ -11,9 +11,9 @@ Tests for Lixi: opening it, asking, prepared actions and confirmation, plan and 
 | LIXI-001 | Menu | Any / any | Vertex | **More › Tools › Ask Lixi** | Lixi opens: "What can I dig up?", greeting with a heads-up or "Your books look tidy today.", suggestion chips | happy [sim] |
 | LIXI-002 | Desktop panel | Any | Browser ≥ 768 px | Top bar **Ask Lixi** | Panel opens on the right beside the page; header with Lixi, "Answers from your books", close button | happy [sim] |
 | LIXI-003 | Hold a tab | Any | Phone, **Hold a tab** on | Hold the Stock tab | Lixi opens and asks "What is low on stock?" straight away | happy |
-| LIXI-004 | Swipe up, pull down, floating orb | Any | Phone | Use each gesture with its switch on, then off (**More › Account › AI usage › Ways to open Lixi**) | Opens when on; does nothing when off. With all off, the note points to More › Ask Lixi | happy |
+| LIXI-004 | Swipe up, pull down, floating orb | Any | Phone | Use each gesture with its switch on, then off (**More › Account › AI Usage › Ways to open Lixi**) | Opens when on; does nothing when off. With all off, the note points to More › Ask Lixi | happy |
 | LIXI-005 | Old assistant link | Any | | Open `/(app)/assistant` | Redirects to Lixi | edge |
-| LIXI-006 | Gesture settings hidden on desktop | Any | Browser ≥ 768 px | **AI usage** | No **Ways to open Lixi** card | edge |
+| LIXI-006 | Gesture settings hidden on desktop | Any | Browser ≥ 768 px | **AI Usage** | No **Ways to open Lixi** card | edge |
 | LIXI-007 | Suggestions follow the plan | Owner / Basic | Aurora | Open Lixi | No "What is low on stock?" or "What did I spend last month?" chips; greeting has no low-stock flag | plan [sim] |
 
 ### Asking
@@ -26,11 +26,11 @@ Tests for Lixi: opening it, asking, prepared actions and confirmation, plan and 
 | LIXI-013 | Document number | Owner / Pro | | "INV/2026-27/0012" | Its status and total; button opens the invoice | happy |
 | LIXI-014 | GST health | Accountant / Pro | Seeded rejection or expiring EWB | "Anything wrong with GST?" | Mentions the rejection or expiring e-way bill; matches the compliance register | happy |
 | LIXI-015 | Tamil | Any | App language Tamil | Ask in Tamil | Reply in Tamil | happy |
-| LIXI-016 | Buttons only for allowed screens | Owner / Basic | Aurora | Ask about payables | No button to a full-plan screen; a short "not in your plan" reply, possibly with a button to **Plan & billing** | plan |
+| LIXI-016 | Buttons only for allowed screens | Owner / Basic | Aurora | Ask about payables | No button to a full-plan screen; a short "not in your plan" reply, possibly with a button to **Plan & Billing** | plan |
 | LIXI-017 | New chat | Any | A conversation on screen | Tap **Start a new chat** while an answer is loading, then after | Disabled while loading; afterwards clears the chat. An answer arriving after the clear isn't shown | edge [sim] |
 | LIXI-018 | No business open | Any | Signed in, no company yet (mid-onboarding) | Ask | "Open or set up a business first, and I'll answer from its books." | edge [sim] |
-| LIXI-019 | Server unreachable | Any | Network off, or API stopped | Ask | "I can't reach the server right now, so I can't read your books. Check your connection and try again." + **Try again**; the AI usage count doesn't go up | edge [sim] |
-| LIXI-020 | Asking too fast | Any | `LIXI_RATE_LIMIT_PER_MINUTE` low (e.g. 2) | Ask 3 questions within a minute | Third: "Lixi needs a moment; try again shortly", no **Try again** | edge [sim] |
+| LIXI-019 | Server unreachable | Any | Network off, or API stopped | Ask | "I can't reach the server right now, so I can't read your books. Check your connection and try again." + **Try Again**; the AI usage count doesn't go up | edge [sim] |
+| LIXI-020 | Asking too fast | Any | `LIXI_RATE_LIMIT_PER_MINUTE` low (e.g. 2) | Ask 3 questions within a minute | Third: "Lixi needs a moment; try again shortly", no **Try Again** | edge [sim] |
 | LIXI-021 | Branch limits apply | Sales / Pro | Rahul limited to Pune | Ask about Mumbai sales | Answers only from what Rahul may see | permission |
 | LIXI-022 | No model in production | — | `NODE_ENV=production`, `ASSISTANT_PROVIDER=simulator` | Ask | API 502 `LIXI_UNAVAILABLE`; app shows the "can't reach the server" message | edge |
 | LIXI-023 | Fallback model | Owner | `LIXI_SECONDARY_MODEL` set, primary key wrong | Ask | Answer comes from the secondary model; the server log warns that the primary failed | edge |
@@ -58,12 +58,12 @@ Tests for Lixi: opening it, asking, prepared actions and confirmation, plan and 
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| LIXI-050 | Usage screen | Owner / Pro | Some Lixi questions this month | **More › Account › AI usage** | "〈n〉 of 1500 used this month", bar, "Lixi: 〈n〉 · Bill scans: 〈n〉", "Your plan includes 1500 a month." | happy [sim] |
-| LIXI-051 | Allowance per plan | Owner | Set the plan by override | Check **AI usage** on each plan | Free 30, Basic 300, Pro 1,500, Business 5,000 | plan [sim] |
+| LIXI-050 | Usage screen | Owner / Pro | Some Lixi questions this month | **More › Account › AI Usage** | "〈n〉 of 1500 used this month", bar, "Lixi: 〈n〉 · Bill scans: 〈n〉", "Your plan includes 1500 a month." | happy [sim] |
+| LIXI-051 | Allowance per plan | Owner | Set the plan by override | Check **AI Usage** on each plan | Free 30, Basic 300, Pro 1,500, Business 5,000 | plan [sim] |
 | LIXI-052 | Lower budget | Owner / Pro | | **Set a lower monthly budget** → 5 → **Save** | "AI budget saved"; usage shows "of 5" | happy [sim] |
 | LIXI-053 | Budget above the plan | Owner / Free | | Budget 100 on Free | Saved, but the limit stays 30 (never above the plan's) | edge [sim] |
-| LIXI-054 | Only the owner | Admin | | Open **AI usage** | Switch disabled; "Only the owner can change the budget."; no Save button | permission |
-| LIXI-055 | Allowance used up | Owner | Budget 2, two questions asked | Ask a third | "This business has used its 2 AI actions for 〈YYYY-MM〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)." with no **Try again**; **AI usage** shows "The allowance is used up. Lixi and bill scanning pause until the 1st." in red | edge [sim] |
+| LIXI-054 | Only the owner | Admin | | Open **AI Usage** | Switch disabled; "Only the owner can change the budget."; no Save button | permission |
+| LIXI-055 | Allowance used up | Owner | Budget 2, two questions asked | Ask a third | "This business has used its 2 AI actions for 〈YYYY-MM〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)." with no **Try Again**; **AI Usage** shows "The allowance is used up. Lixi and bill scanning pause until the 1st." in red | edge [sim] |
 | LIXI-056 | Bill scans count | Accountant / Pro | Browser (server OCR) | Scan a bill | Bill scans goes up by one; a bill the phone reads itself does not | happy |
 | LIXI-057 | Failed answer isn't counted | Any | Model returns an error | Ask | Count unchanged | edge |
 | LIXI-058 | Month rolls over | Owner | Usage at the limit | Move to the 1st (India time) | Count back to 0; Lixi answers again | edge |

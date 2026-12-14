@@ -21,7 +21,7 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| BKS-001 | Trial balance balances | Owner | Demo data | **Books › Trial balance**, this FY | Debits equal credits; every party, cash and bank account and system account listed | happy |
+| BKS-001 | Trial balance balances | Owner | Demo data | **Books › Trial Balance**, this FY | Debits equal credits; every party, cash and bank account and system account listed | happy |
 | BKS-002 | Invoice posts | | Issue a ₹10,000 + 18% invoice to Kumar Electronics | Open Kumar's account statement | Dr ₹11,800; Sales Cr ₹10,000; Output CGST and SGST Cr ₹900 each | happy |
 | BKS-003 | Blocked credit is a cost | | Bill with a line marked blocked | Trial balance | Its GST is in Purchases, not Input CGST/SGST | edge |
 | BKS-004 | Contra | Accountant | Cash holds ₹5,000 | New voucher › Contra, cash ₹5,000 to bank | Saved; cash down, bank up | happy |
@@ -29,31 +29,31 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 | BKS-006 | Unbalanced voucher | | | Journal ₹100 debit, ₹90 credit | Refused (`VOUCHER_UNBALANCED`) | validation |
 | BKS-007 | Voucher takes more than the cash holds | | Cash ₹0 | Journal crediting cash ₹100 | Refused (`INSUFFICIENT_BALANCE`) | validation |
 | BKS-008 | P&L and balance sheet agree | | Demo data | Open both for this FY | Net profit in P&L equals current-year profit under capital; balance sheet sides agree | happy |
-| BKS-009 | Viewer reads, can't post | Viewer | | Open Books; try **New voucher** | Statements visible; saving refused | role |
+| BKS-009 | Viewer reads, can't post | Viewer | | Open Books; try **New Voucher** | Statements visible; saving refused | role |
 | BKS-010 | Sales plan | Owner / Basic | | More menu | No Books entry | plan |
 
 ### Cost centres and closing the books
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| CC-001 | Add and tag | Owner | | **Books › Cost centres › Add** "Thane site"; tag an invoice and an expense with it | **Cost centre** field appears on invoice, expense and voucher line | happy |
-| CC-002 | Profit by centre | | CC-001 | **Profit by cost centre** | Thane site: the invoice's sales as income, the expense as expense | happy |
+| CC-001 | Add and tag | Owner | | **Books › Cost Centres › Add** "Thane site"; tag an invoice and an expense with it | **Cost centre** field appears on invoice, expense and voucher line | happy |
+| CC-002 | Profit by centre | | CC-001 | **Profit by Cost Centre** | Thane site: the invoice's sales as income, the expense as expense | happy |
 | CC-003 | Centre under itself | | Centre B under A | Edit A, set parent B | B isn't offered; the server refuses a loop with 422 | validation |
 | CC-004 | Delete one in use | | CC-001 | Delete via API | 409 `COST_CENTRE_IN_USE` | validation |
-| CLS-001 | Close the books | Owner | | **Books › Close the books**, through last month's end | "Books closed through …" | happy |
+| CLS-001 | Close the books | Owner | | **Books › Close the Books**, through last month's end | "Books closed through …" | happy |
 | CLS-002 | Change in a closed period | | CLS-001 | Edit an invoice, payment, expense or voucher dated in it | Refused (`PERIOD_LOCKED`) | validation |
 | CLS-003 | Not an owner | Admin | | Open the screen | "Only an owner can close or reopen the books." | role |
-| CLS-004 | Reopen | Owner | CLS-001 | **Reopen the books** | The period can be changed again | happy |
+| CLS-004 | Reopen | Owner | CLS-001 | **Reopen the Books** | The period can be changed again | happy |
 
 ### Foreign-currency account and Tally
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | FX-101 | USD account opening | Owner | No USD rate | Add a bank account, **Currency** USD, US$1,000 opening | Refused: "No USD→INR rate on or before …" | validation |
-| FX-102 | With a rate | | Rate ₹83 on the 1st | Add it again | Balance ₹83,000 in the trial balance and on **Payment accounts** | happy |
+| FX-102 | With a rate | | Rate ₹83 on the 1st | Add it again | Balance ₹83,000 in the trial balance and on **Payment Accounts** | happy |
 | FX-103 | Edit keeps the currency | | FX-102 | Open the USD account, change its name → **Save** | Still USD; opening US$1,000 | regression |
-| FX-104 | Sales plans | Owner / Basic | | **Add account** | No **Currency** field; the account is in INR | plan |
-| TLY-001 | Tally export | Owner | Demo data | **Backup & export › Tally XML** | Ledgers under Tally groups with GSTINs and openings; Sales, Purchase, Receipt, Payment, Journal vouchers, each balancing | happy |
+| FX-104 | Sales plans | Owner / Basic | | **Add Account** | No **Currency** field; the account is in INR | plan |
+| TLY-001 | Tally export | Owner | Demo data | **Backup & Export › Tally XML** | Ledgers under Tally groups with GSTINs and openings; Sales, Purchase, Receipt, Payment, Journal vouchers, each balancing | happy |
 | TLY-002 | Import into Tally | | TLY-001 | Tally Prime (education mode): Import masters, then transactions | Imports cleanly; Tally's trial balance equals the app's | happy |
 
 ### TDS, reverse charge, credit
@@ -99,14 +99,14 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| NTE-001 | Discount credit note | Owner | Issued invoice ₹11,800 | **Sales › Credit notes › New** against it, ₹1,180, reason Discount | Invoice owes ₹10,620; no stock moves; GSTR-1 CDNR row type C | happy |
+| NTE-001 | Discount credit note | Owner | Issued invoice ₹11,800 | **Sales › Credit Notes › New** against it, ₹1,180, reason Discount | Invoice owes ₹10,620; no stock moves; GSTR-1 CDNR row type C | happy |
 | NTE-002 | Too much | | NTE-001 | Another note for ₹11,000 | Refused (`NOTE_EXCEEDS_SOURCE`) | validation |
 | NTE-003 | Time-barred | | Invoice from FY 2024-25 | Credit note dated after 30 Nov 2025 | Refused (`NOTE_TIME_BARRED`) | validation |
-| NTE-004 | Direct note with GST | Owner | | **Credit notes › + › Without an invoice**, **With GST (s.34)**, no original number | Refused until **Original invoice number** and **Original date** are given; then GSTR-1 CDNR with them | validation |
+| NTE-004 | Direct note with GST | Owner | | **Credit Notes › + › Without an invoice**, **With GST (s.34)**, no original number | Refused until **Original invoice number** and **Original date** are given; then GSTR-1 CDNR with them | validation |
 | NTE-005 | Financial note | | | Direct credit note, **Financial note — no GST**, ₹5,000 | No tax on any line; Dr *Discount allowed*; not in GSTR-1 or 3B | happy |
 | NTE-006 | Direct note time bar | | | Direct note With GST, original date in FY 2024-25, note dated after 30 Nov 2025 | Refused (`NOTE_TIME_BARRED`) | validation |
 | NTE-007 | Note keeps the invoice's rate | | Invoice at 12% | Credit note against it | Lines at 12% | edge |
-| NTE-008 | Source picker | | Many invoices | **Credit notes › +**, pick a party, then an invoice; tap twice fast | Only that party's issued invoices; one draft created ("Note draft created") | edge |
+| NTE-008 | Source picker | | Many invoices | **Credit Notes › +**, pick a party, then an invoice; tap twice fast | Only that party's issued invoices; one draft created ("Note draft created") | edge |
 | ADJ-001 | Customer deducted TDS | | Invoice ₹11,800 | Record payment ₹11,600 + TDS deducted ₹200 | Invoice paid; TDS receivable ₹200 | happy |
 | ADJ-002 | Write-off by a sales user | Sales | | Payment with a write-off | Refused | role |
 | ADJ-003 | Apply a direct credit note | Owner / Pro | NTE-005 to Kumar; open invoice | **Money › Adjust advance** → Kumar, **As customer** → pick the note → apply ₹5,000 | "₹5,000 adjusted"; invoice owes less; no GST on advance, nothing posts | happy |
@@ -133,47 +133,47 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 | MSM-002 | Report and reminder | | Bill 50 days old, unpaid | **Reports › MSME payments due**; run `msme.reminders` twice | Listed as late with interest; one notification only | happy |
 | MSM-003 | 43B(h) list | | Bill paid after its due date in the same FY | Report as of 31 March | Listed under **Not paid in time this year** | edge |
 | MSM-004 | Standing terms aren't an agreement | | Micro supplier with 30-day payment terms | Bill whose due date comes from those terms | Due in 15 days (RULES 8.7) | edge |
-| MSM-005 | Bank rate setting | Admin | | **Business profile › RBI bank rate (%)** 6.5 | Interest on MSM-002 recalculated at 19.5% a year | edge |
+| MSM-005 | Bank rate setting | Admin | | **Business Profile › RBI bank rate (%)** 6.5 | Interest on MSM-002 recalculated at 19.5% a year | edge |
 
 ### GSTR-2B, GSTR-3B, filing [sim]
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| G2B-001 | Connect | Owner | GSTIN set | **Settings › GST & e-invoicing › GST portal connection**: username, **Send OTP**, `575757`, **Connect** | "Connected to the GST portal"; "As <user>, renews on its own until <date>." | happy |
+| G2B-001 | Connect | Owner | GSTIN set | **Settings › GST & e-invoicing › GST Portal Connection**: username, **Send OTP**, `575757`, **Connect** | "Connected to the GST portal"; "As <user>, renews on its own until <date>." | happy |
 | G2B-002 | Not yet made | | Before the 14th | **Download GSTR-2B** | "Not generated yet" (`GSTR2B_NOT_GENERATED`) | edge |
-| G2B-003 | Match and claim | | Simulator 2B with matching, differing and unknown lines | **GSTR-2B › Download GSTR-2B**; then **2B reconciliation**: **Accept** the differing one; **Not ours** the unknown; **Claim matched credit** → confirm | Statuses as decided; decisions kept after downloading again; "Credit claimed for the period" | happy |
-| G2B-004 | Upload the 2B file | Owner | No portal session | **GSTR-2B › Upload 2B file** → the portal's JSON | "GSTR-2B file read and matched"; totals by status with **All lines in 2B** | happy |
+| G2B-003 | Match and claim | | Simulator 2B with matching, differing and unknown lines | **GSTR-2B › Download GSTR-2B**; then **2B Reconciliation**: **Accept** the differing one; **Not Ours** the unknown; **Claim Matched Credit** → confirm | Statuses as decided; decisions kept after downloading again; "Credit claimed for the period" | happy |
+| G2B-004 | Upload the 2B file | Owner | No portal session | **GSTR-2B › Upload 2B File** → the portal's JSON | "GSTR-2B file read and matched"; totals by status with **All lines in 2B** | happy |
 | G2B-005 | Wrong file | | | Upload another GSTIN's or month's 2B; then a random PDF | Refused (`GSTR2B_WRONG_GSTIN` / `GSTR2B_WRONG_PERIOD`); "This is not a GSTR-2B file from the GST portal…" | validation |
 | G2B-006 | Dates differ within tolerance | | Tolerance 3 days; 2B line 2 days off a bill, amounts equal | Reconcile | **Matched, dates differ**, claimable without accepting; with tolerance 0 → **Mismatch** "Differs in date" | edge |
 | G2B-007 | Link to a bill | | A **Not in your books** line whose bill has another number | **Link to a bill** → pick it | **Linked by you**; claimable | happy |
-| G2B-008 | Add the bill | | **Not in your books** line | **Add the bill** | New bill filled from the line | happy |
-| G2B-009 | Chase suppliers | | A bill in the period not in 2B | **Ask the suppliers** | Share sheet with the list and the chase message | happy |
+| G2B-008 | Add the bill | | **Not in your books** line | **Add the Bill** | New bill filled from the line | happy |
+| G2B-009 | Chase suppliers | | A bill in the period not in 2B | **Ask the Suppliers** | Share sheet with the list and the chase message | happy |
 | G2B-010 | Credit not available | | 2B line marked ITC unavailable | Claim | "credit not available"; never claimed | edge |
 | G2B-011 | Plan | Owner / Basic | Aurora | Open `/gst/gstr2b` | Upgrade page; not in the GST tab | plan |
 | G2B-012 | Sales role | Sales | | Open GSTR-2B | Refused by the server | role |
 | G2B-013 | Disconnect | Owner | G2B-001 | **Disconnect** → confirm | "Disconnected from the GST portal"; **Not connected** | happy |
-| G3B-001 | 3B and set-off | | G2B-003 | **GST › GST returns** | Tables from the books; set-off uses credit before cash, never CGST for SGST; reverse charge in cash | happy |
-| G3B-002 | 3B before GSTR-1 | | 3B saved and set off | **File the return** on 3B | "File the period's GSTR-1 first." | validation |
+| G3B-001 | 3B and set-off | | G2B-003 | **GST › GST Returns** | Tables from the books; set-off uses credit before cash, never CGST for SGST; reverse charge in cash | happy |
+| G3B-002 | 3B before GSTR-1 | | 3B saved and set off | **File the Return** on 3B | "File the period's GSTR-1 first." | validation |
 | G3B-003 | File both | | | GSTR-1: save, freeze, EVC, file; then 3B: save, set off, EVC, file | Both **Filed** with ARN; books closed through the month; GST journal for the credit used | happy |
 | G3B-004 | Never twice | | G3B-003 | File GSTR-1 again via API | 409 `RETURN_FILED` | validation |
 | G3B-005 | Lost answer | | Simulator `loseNext('file')` | File 3B | Settled as filed from the portal's tracker | edge |
-| G3B-006 | Filing switched off | | `GST_FILING_ENABLED=false` (the default), portal connected | Open **GST returns**; save GSTR-1 and freeze it | "Filing through the app is not switched on yet. Save the returns here, then file them on the GST portal…"; **Save to the portal** and **Freeze for filing** work; no **Send the EVC**, **EVC code** or **File the return**; file via API → 503 `FILING_DISABLED` | edge |
+| G3B-006 | Filing switched off | | `GST_FILING_ENABLED=false` (the default), portal connected | Open **GST returns**; save GSTR-1 and freeze it | "Filing through the app is not switched on yet. Save the returns here, then file them on the GST portal…"; **Save to the portal** and **Freeze for Filing** work; no **Send the EVC**, **EVC code** or **File the Return**; file via API → 503 `FILING_DISABLED` | edge |
 | G3B-007 | Without a portal session | Owner / Basic | Not connected | **GST returns** | "Worked out from your books. Connect the GST portal to save and file it."; no save buttons | happy |
-| G3B-008 | No GSTIN | | Business without GSTIN | **GST returns** | **No GSTIN yet** with a **Business profile** link | edge |
+| G3B-008 | No GSTIN | | Business without GSTIN | **GST returns** | **No GSTIN yet** with a **Business Profile** link | edge |
 | G3B-009 | Detailed sheet and exports | | | **Detailed sheet** → **Export Excel**, **Export PDF**, **Export CSV** | Every portal row 3.1–6.1 (3.1.1 and 4D(2) nil) and the credit utilisation matrix; files download | happy |
 | G3B-010 | Breakup | | | Tap **3.1(a) · N** | "What makes up 3.1(a)": documents, expenses and advances adding up to the row | happy |
 | G3B-011 | Late fee cap | | Turnover ₹1.4 crore, period 60 days past due | Open | Late fee capped at ₹1,000 + ₹1,000; interest 18% on cash tax | edge |
 | G3B-012 | Viewer | Viewer | | Open GST returns | Refused by the server | role |
 | G3B-013 | Edit after GSTR-1 filed | Owner | GSTR-1 for the month filed | Open its latest invoice | "Can't edit: its GSTR-1 month is filed" | validation |
 | G3B-014 | Filing calendar | | | Home; 🖥 sidebar | **Filing calendar** with GSTR-1, GSTR-3B, TDS deposit (and IFF, PMT-06 under QRMP); **Next filing** card | happy |
-| UTL-001 | Record a GST challan | Accountant / Pro | Bank holds ₹50,000 | **GST › GST challan**: bank, CPIN 14 chars, paid on, CGST tax ₹10,000, SGST tax ₹10,000 → **Record challan** | "Challan recorded"; GST cash ledger CGST/SGST ₹10,000 each; bank down ₹20,000 | happy |
+| UTL-001 | Record a GST challan | Accountant / Pro | Bank holds ₹50,000 | **GST › GST Challan**: bank, CPIN 14 chars, paid on, CGST tax ₹10,000, SGST tax ₹10,000 → **Record Challan** | "Challan recorded"; GST cash ledger CGST/SGST ₹10,000 each; bank down ₹20,000 | happy |
 | UTL-002 | Challan checks | | | CPIN of 10 chars; then no amounts; then a future date | "The CPIN has 14 letters and digits"; "Enter what was paid under at least one head"; date refused | validation |
-| UTL-003 | Set off a period | | UTL-001; 3B liability with credit short of it | **GST › Utilization entry**, period, date after month end → **Post set-off** | Prefilled in rule 88A order; "Set-off posted"; GST journal Dr Output / Cr Input and Cr GST cash ledger | happy |
+| UTL-003 | Set off a period | | UTL-001; 3B liability with credit short of it | **GST › Utilization Entry**, period, date after month end → **Post Set-Off** | Prefilled in rule 88A order; "Set-off posted"; GST journal Dr Output / Cr Input and Cr GST cash ledger | happy |
 | UTL-004 | Cash ledger short | | Cash ledger empty | Post set-off with cash due | "The GST cash ledger holds too little. Record a challan first."; API `CASH_LEDGER_SHORT` | validation |
 | UTL-005 | Once a period | | UTL-003 | Post again | **Already set off**; API `SET_OFF_EXISTS`; **Reverse** → "Set-off reversed", then post afresh | validation |
 | UTL-006 | Rules on edits | | | Move CGST credit to SGST; put RCM against credit | Refused; "Reverse charge of ₹… is paid in cash, in full." | validation |
 | UTL-007 | Challan in use | | UTL-003 | Delete the challan voucher | Refused (`CHALLAN_USED`) until the set-off is reversed | validation |
 | UTL-008 | Output mismatch | | A manual GST journal to Output CGST in the month | Open Utilization | "Output tax in the books does not match the return" with the difference | edge |
 | UTL-009 | Filing doesn't double | | UTL-003 then G3B-003 | Trial balance | One set-off journal only | edge |
-| UTL-010 | GST journal menu | Accountant | | **GST › GST journal** | Voucher form of kind GST journal; a line off the GST ledgers is refused | happy |
+| UTL-010 | GST journal menu | Accountant | | **GST › GST Journal** | Voucher form of kind GST journal; a line off the GST ledgers is refused | happy |
 | UTL-011 | Plan | Owner / Basic | Aurora | Open `/gst/utilization` | Upgrade page | plan |

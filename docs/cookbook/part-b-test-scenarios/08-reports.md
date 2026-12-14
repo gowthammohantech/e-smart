@@ -8,7 +8,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| RPT-001 | Hub tiles | Owner / Pro | Vertex | 📱 **More › More sections › Reports**; 🖥 **Manage › Reports** | "Financial year to date · INR"; **Revenue (FY)**, **Net profit** with margin, **Receivable**, **Payable**; **Monthly profit** chart (last 6 months); **Snapshot**: Gross profit, Cost of goods sold, Operating expenses, Stock on hand | happy |
+| RPT-001 | Hub tiles | Owner / Pro | Vertex | 📱 **More › More Sections › Reports**; 🖥 **Manage › Reports** | "Financial year to date · INR"; **Revenue (FY)**, **Net profit** with margin, **Receivable**, **Payable**; **Monthly profit** chart (last 6 months); **Snapshot**: Gross profit, Cost of goods sold, Operating expenses, Stock on hand | happy |
 | RPT-002 | All 18 on Pro | Owner / Pro | No module switched off | List | **All reports**: Sales summary, Purchase summary, Expense summary, Receivable report, Payables, Stock report, Tax summary, Payments & cash, Advances, Profit snapshot, MSME payments due. **TDS & TCS**: TDS deducted, TDS payable, TDS receivable, Form 26Q deductees, TDS challans, TCS register, TCS payable | happy |
 | RPT-003 | 7 on Basic | Owner / Basic | Aurora | List | No tiles or chart; the hub starts at the list. **All reports**: Sales summary, Receivable report, Tax summary, Payments & cash, Advances. **TDS & TCS**: TDS receivable, TCS register | plan |
 | RPT-004 | Deep link to a gated report | Owner / Basic | Aurora | Open `/reports/profit` | Upgrade page; the API also refuses the figures (plan upgrade required) | plan |
@@ -25,7 +25,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 | RPT-015 | Stock basis | Owner / Pro | | Stock report | "Quantity derived from every stock movement; value at weighted average cost."; stock value, tracked / low / out counts | happy |
 | RPT-016 | Tax summary | | | Tax summary | "Output tax on sales less input tax on purchases."; **Net tax payable**; outward and inward by rate with CGST, SGST, IGST; includes expense input tax | happy |
 | RPT-017 | Payments & cash | | | Payments & cash | **Net cash movement**; By month, **By method**, **By account** | happy |
-| RPT-018 | Profit snapshot agrees with the books | Owner / Pro | | Profit snapshot, then **Books › Profit and loss** for the same range | Same net profit. "How it adds up": Revenue − Cost of goods sold = Gross profit (+ Other income if any) − Operating expenses = Net profit | happy |
+| RPT-018 | Profit snapshot agrees with the books | Owner / Pro | | Profit snapshot, then **Books › Profit and Loss** for the same range | Same net profit. "How it adds up": Revenue − Cost of goods sold = Gross profit (+ Other income if any) − Operating expenses = Net profit | happy |
 | RPT-019 | Branch filter | Owner / Pro | Vertex (2 branches) | Branch = Pune | Only PUN figures; basis line names the branch | happy |
 | RPT-020 | Contact filter | | | Sales summary → Contact = Kumar Electronics | Only their documents | happy |
 | RPT-021 | Foreign currency converted | | AED invoice | Sales summary | Converted at the rate stored on the document | edge |
@@ -47,7 +47,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| RPT-040 | Custom range | | | Date chip → **Custom range** → From 1 Jul, To 30 Sep → **Show this range** | Chip reads "01 Jul 2026 – 30 Sep 2026"; figures for that range | happy |
+| RPT-040 | Custom range | | | Date chip → **Custom range** → From 1 Jul, To 30 Sep → **Show This Range** | Chip reads "01 Jul 2026 – 30 Sep 2026"; figures for that range | happy |
 | RPT-041 | Custom range back to front | | | From after To | "Ends before it starts"; can't apply | validation |
 | RPT-042 | Range presets | | | Open the date chip | Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, Last 90 days, This financial year, Last financial year, All time, Custom range | happy |
 | RPT-043 | Clear a filter | | Branch filter set | Tap the × on the branch chip | Back to all branches | happy |

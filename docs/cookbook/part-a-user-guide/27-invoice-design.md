@@ -4,7 +4,7 @@ How your invoices, quotations and other documents look when printed, saved as PD
 
 *How your invoices, quotes and other documents look. GSTIN, HSN, tax, place of supply and the e-invoice always print.* The design only shapes the rest. One design applies to every document kind: invoices, quotations, proformas, orders, delivery notes, returns and notes.
 
-The design is used everywhere a document is drawn: the **Preview** tab, **Preview document**, **Print**, the PDF, the email the customer gets and the page behind a shared link.
+The design is used everywhere a document is drawn: the **Preview** tab, **Preview Document**, **Print**, the PDF, the email the customer gets and the page behind a shared link.
 
 | Template | In short | Default accent |
 |---|---|---|
@@ -68,7 +68,7 @@ Each template offers only the switches that change its page.
 **Who / plan:** Anyone who can open the document, on any plan.
 
 **Steps**
-1. Open the document. 📱 **Actions › Preview document**. 🖥 the **Preview** tab shows the page; **Actions › Preview document** opens the full preview with the pickers.
+1. Open the document. 📱 **Actions › Preview Document**. 🖥 the **Preview** tab shows the page; **Actions › Preview Document** opens the full preview with the pickers.
 2. At the top, **Template** shows the one this document prints in, and **Copy** which copy.
 3. Tap **Copy** and pick **Original for recipient**, **Duplicate for transporter**, **Triplicate for supplier**, or **All three**.
 4. Tap **Print**, or **Save as PDF** (🖥) / **Share PDF** (📱).
@@ -94,9 +94,9 @@ Each template offers only the switches that change its page.
 ### 27.5 Add your logo
 
 **Steps**
-1. **More › Settings › Business profile**.
-2. Tap **Add logo** and pick an image. *Your business logo. PNG or JPEG, up to 5 MB.*
-3. *Logo updated*. **Change logo** replaces it; **Remove** asks *Remove the logo?* first.
+1. **More › Settings › Business Profile**.
+2. Tap **Add Logo** and pick an image. *Your business logo. PNG or JPEG, up to 5 MB.*
+3. *Logo updated*. **Change Logo** replaces it; **Remove** asks *Remove the logo?* first.
 
 **Rules & gotchas**
 - *That image is over 5 MB. Choose a smaller one.* / *Use a PNG or JPEG image.*
@@ -109,9 +109,9 @@ Each template offers only the switches that change its page.
 **Who / plan:** Owner or Admin, on any plan.
 
 **Steps**
-1. **More › Settings › Business profile › Bank & signature**.
-2. Tap **Add signature** and pick a photo. *A photo of your signature on white paper works; a transparent PNG looks best.*
-3. **Check the signature** shows how it prints (*For Vertex Traders*). If it looks faint or cropped, pick a clearer photo. Tap **Use this signature**.
+1. **More › Settings › Business Profile › Bank & signature**.
+2. Tap **Add Signature** and pick a photo. *A photo of your signature on white paper works; a transparent PNG looks best.*
+3. **Check the signature** shows how it prints (*For Vertex Traders*). If it looks faint or cropped, pick a clearer photo. Tap **Use This Signature**.
 4. *Signature updated*. **Change** replaces it; **Remove** asks *Remove the signature?* (*Documents print without it from now on.*).
 
 Turn **Signature** off in Invoice design to keep it on file but not print it.
@@ -122,15 +122,15 @@ Turn **Signature** off in Invoice design to keep it on file but not print it.
 **Who / plan:** Owner or Admin, on any plan.
 
 **Steps**
-1. **More › Settings › Business profile › Bank & signature**.
-2. Pick **Account in your books**: the bank account under **Payment accounts** these details belong to. *Money customers pay against your invoices goes into this account by default.* If the account number field is empty, it is filled in from that account.
+1. **More › Settings › Business Profile › Bank & signature**.
+2. Pick **Account in your books**: the bank account under **Payment Accounts** these details belong to. *Money customers pay against your invoices goes into this account by default.* If the account number field is empty, it is filled in from that account.
 3. Fill in **Account holder name**, **Bank name**, **Branch**, **Account number**, **IFSC** and **UPI ID**.
 4. Save the business profile.
 
 **What happens**
 - The bank block prints on invoices, quotations, proformas and orders. *With a UPI ID, the invoice carries a QR code for the amount* (*Scan to pay with any UPI app*), on INR invoices only.
-- The editor's **Paid into** card shows these details, with **Change in settings**.
-- Payments received default to the linked account, and **Payment accounts** marks it **On invoices**.
+- The editor's **Paid into** card shows these details, with **Change in Settings**.
+- Payments received default to the linked account, and **Payment Accounts** marks it **On invoices**.
 
 **Rules & gotchas**
 - If the number you typed differs from the linked account's: *The account number above isn't the one saved for HDFC Current ({number}). Customers will pay into the number printed here.*
@@ -140,6 +140,6 @@ Turn **Signature** off in Invoice design to keep it on file but not print it.
 
 ### 27.8 Brands
 
-**More › Settings › Brands** keeps the makers of what you sell (*e.g. SKF*), to pick on each item. **Add brand**, tap one to rename it, or **Delete** it. *A brand that items carry can’t be deleted. Change those items’ brand first.* Brands don't print on documents. See [09 — Items & stock](09-items-and-stock.md).
+**More › Settings › Brands** keeps the makers of what you sell (*e.g. SKF*), to pick on each item. **Add Brand**, tap one to rename it, or **Delete** it. *A brand that items carry can’t be deleted. Change those items’ brand first.* Brands don't print on documents. See [09 — Items & stock](09-items-and-stock.md).
 
 **Related:** [05 — Sales](05-sales.md#511-share-print-and-send) · [13 — Settings](13-settings.md) · [11 — GST compliance](11-gst-compliance.md)

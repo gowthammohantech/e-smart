@@ -7,7 +7,7 @@ Contacts live in **People**. The hub is titled **Contacts** (*Customers and supp
 
 On a sales plan (Free, Smart Basic) the hub is titled **Customers** (*Who you sell to*) and shows only the customer list.
 
-Where to find it: 📱 **More › More sections › People**. 🖥 **People** in the sidebar.
+Where to find it: 📱 **More › More Sections › People**. 🖥 **People** in the sidebar.
 
 A contact can also be **Both**: a customer and a supplier on one account. It shows in the Customers list and in the Suppliers list.
 
@@ -21,7 +21,7 @@ You don't have to add contacts first: you can create one from inside a document 
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. Start from **People › Customers**, then tap **New customer** (the + button). You can also use **Home › Add customer**, or **Add new customer** in a document editor.
+1. Start from **People › Customers**, then tap **New customer** (the + button). You can also use **Home › Add Customer**, or **Add new customer** in a document editor.
 2. Choose the type at the top: **Customer**, **Supplier**, **Both** or **Other**. The hint under it says what each means. Supplier and Both need Smart Pro.
 3. **Business details**:
    - **Customer name** (required).
@@ -44,7 +44,7 @@ You don't have to add contacts first: you can create one from inside a document 
 
 6. Your business's **custom fields** for contacts, if any, appear next (see 8.10).
 7. **Notes and status**: internal **Notes**, and **Active**.
-8. Tap **Add customer**. You see *Customer added*, and the contact opens.
+8. Tap **Add Customer**. You see *Customer added*, and the contact opens.
    - 🖥 **Save & add another** (Shift+Ctrl+S) saves and clears the form for the next one. It keeps the currency, payment terms and state.
 
 **What happens**
@@ -98,7 +98,7 @@ Use **People › Suppliers › New supplier**, or **Add new supplier** in a purc
   - **Bills are under reverse charge**: for a goods transport agency or an advocate, for example.
   - **TDS section**, and a **Lower deduction certificate (s.197)** with its **Certificate rate (%)** and **Valid till** date.
 
-Tap **Add supplier**. You see *Supplier added*. A **Both** or **Other** contact is saved with **Add contact** and shows *Contact added*. TDS, reverse charge and MSME are explained in [20](20-tds-rcm-itc.md).
+Tap **Add Supplier**. You see *Supplier added*. A **Both** or **Other** contact is saved with **Add Contact** and shows *Contact added*. TDS, reverse charge and MSME are explained in [20](20-tds-rcm-itc.md).
 
 ### 8.5 Add another contact (landlord, auditor, transporter)
 
@@ -120,24 +120,24 @@ The tabs:
 | Tab | What it shows |
 |---|---|
 | **Open** | Unpaid documents, e.g. *12d overdue · ₹4,500 left*. *All settled* when nothing is owed. |
-| **Documents** | Quotations, sales orders, invoices and returns (or purchase orders, goods receipts, bills and returns), each with **See all** |
+| **Documents** | Quotations, sales orders, invoices and returns (or purchase orders, goods receipts, bills and returns), each with **See All** |
 | **Payments** | Their payments |
 | **Details** | Saved details. *Not registered* shows when they have no GSTIN. (📱 phone only; on a desktop the details sit beside the tabs.) |
 
-**Receive payment** (customer) or **Pay supplier** (supplier) records a payment against them ([07](07-payments.md)).
+**Receive Payment** (customer) or **Pay Supplier** (supplier) records a payment against them ([07](07-payments.md)).
 
 **Actions:**
 - **Edit contact**
 - **Statement of account** (8.8)
-- **New invoice**, **New quotation** and, when something is owed, **Send payment reminder** (customer)
-- **New purchase bill** (supplier); a contact that is Both has **New purchase bill** and **Pay supplier** too
+- **New Invoice**, **New quotation** and, when something is owed, **Send payment reminder** (customer)
+- **New Purchase Bill** (supplier); a contact that is Both has **New Purchase Bill** and **Pay Supplier** too
 - **Delete contact**
 
 An **Other** contact has no payments, documents or invoice shortcuts.
 
 ### 8.7 Edit or deactivate a contact
 
-**Edit contact**, change the fields, then tap **Save changes**. You see *Customer updated* or *Supplier updated*.
+**Edit contact**, change the fields, then tap **Save Changes**. You see *Customer updated* or *Supplier updated*.
 
 - A customer or supplier can be changed to **Both**. Once it has transactions it can't switch between customer and supplier: *A party with transactions cannot switch between customer and supplier; make it both instead*.
 - If the contact's opening balance comes from opening invoices or bills ([26](26-imports-and-opening-balances.md)), you can't also type an opening balance.
@@ -160,11 +160,11 @@ An **Other** contact has no payments, documents or invoice shortcuts.
 
 ### 8.9 Credit limits
 
-When an invoice would take a customer past their **Credit limit**, issuing it shows **Credit limit exceeded**: *Kumar Electronics has a credit limit of ₹10,000. With this invoice they would owe ₹12,400.* Tap **Continue anyway** to issue it, or go back. What they owe counts every open invoice plus this one. Only invoices are checked. See [05](05-sales.md).
+When an invoice would take a customer past their **Credit limit**, issuing it shows **Credit limit exceeded**: *Kumar Electronics has a credit limit of ₹10,000. With this invoice they would owe ₹12,400.* Tap **Continue Anyway** to issue it, or go back. What they owe counts every open invoice plus this one. Only invoices are checked. See [05](05-sales.md).
 
 ### 8.10 Custom fields on contacts
 
-An owner or admin can add your own fields, such as a drug licence number, under **More › Account › Custom fields** (entity **Contacts**). They appear on the contact form; required ones must be filled before saving. Fields marked **Printed on documents** print on the PDFs of documents to that contact. See [13](13-settings.md).
+An owner or admin can add your own fields, such as a drug licence number, under **More › Account › Custom Fields** (entity **Contacts**). They appear on the contact form; required ones must be filled before saving. Fields marked **Printed on documents** print on the PDFs of documents to that contact. See [13](13-settings.md).
 
 ### 8.11 Delete a contact
 
@@ -191,7 +191,7 @@ Use **Search customers**, **Search suppliers** or **Search contacts** at the top
 1. On **People**, tap **Import**.
 2. Choose **Type for rows that do not say**: **Customer**, **Supplier**, **Both** or **Other**.
 3. 🖥 **Choose a file** (a `.csv`), then **Match the columns**: each field (**Name** is required) is matched to a column by its heading, and you can change any match. Then **Check and import**.
-   📱 Tap **Choose CSV file** or paste the CSV into **Or paste the CSV here**.
+   📱 Tap **Choose CSV File** or paste the CSV into **Or paste the CSV here**.
 4. Tap **Check**. The server checks every row without saving: **Ready**, **Already there** or **Fix** with the reason.
 5. Tap **Import N**. You see *N contacts imported* and *N left out*.
 

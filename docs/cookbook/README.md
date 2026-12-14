@@ -67,7 +67,7 @@ The cookbook describes the app as it is built today, using the words that appear
 
 ## Conventions
 
-- **Bold text** is a label you see on screen, for example **Finalise** or **Record payment**.
+- **Bold text** is a label you see on screen, for example **Finalise** or **Record Payment**.
 - **›** separates menu steps, for example **More › Settings › Numbering**.
 - 📱 **Phone** and 🖥 **Desktop** mark steps that differ between the phone app and the web app. "Desktop" means a browser window 768 px or wider; a narrower browser window behaves like the phone app.
 - Examples use the demo businesses **Vertex Traders** (Mumbai, Maharashtra, state 27) and **Aurora Design Studio** (Bengaluru, Karnataka, state 29). See [Test setup & demo data](part-b-test-scenarios/00-test-setup.md#4-demo-data-cheat-sheet).

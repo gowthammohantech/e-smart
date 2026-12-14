@@ -43,7 +43,7 @@
    - **Net cash flow** (*Money in and out of cash and bank*): **In**, **Out** and **Net** per bucket.
    - **Invoices by status**: tap a status to open the invoice list filtered to it. *No invoices in this period* when empty.
 
-4. **Money owed to you**: **Total receivable**, with *… overdue* and *… due soon*. **View all** opens **Receivables**.
+4. **Money owed to you**: **Total receivable**, with *… overdue* and *… due soon*. **View All** opens **Receivables**.
 
 5. **You owe** (full plans): **Total payable**, *… overdue* and *N open bills*. Opens **Payables**.
 
@@ -67,7 +67,7 @@
 
 11. **Money in and out**: what was received, paid or spent in the period (*Received from …*, *Paid to …*, *… expense*), with **Export CSV**. *Nothing received, paid or spent in this period* when empty.
 
-12. **Recent invoices**: the latest invoices with their status. **View all** opens Invoices.
+12. **Recent invoices**: the latest invoices with their status. **View All** opens Invoices.
 
 🖥 On a desktop the charts take the wider column and the money cards sit beside them.
 
@@ -122,9 +122,9 @@
 - 📱 Swipe through **Quick actions** under the greeting, or tap the round **Create** button for the full list.
 - 🖥 Click **Create** in the page header; its menu opens under the button.
 
-The actions: **New invoice**, **New quote**, **Receive payment**, **Add expense** (full plans), **Add customer**, **Add item**.
+The actions: **New Invoice**, **New Quote**, **Receive Payment**, **Add Expense** (full plans), **Add Customer**, **Add Item**.
 
-**Rules & gotchas:** An action your plan can't open is hidden. For example, Aurora Design Studio (Smart Basic) has no **Add expense**.
+**Rules & gotchas:** An action your plan can't open is hidden. For example, Aurora Design Studio (Smart Basic) has no **Add Expense**.
 
 ---
 
@@ -134,7 +134,7 @@ The actions: **New invoice**, **New quote**, **Receive payment**, **Add expense*
 
 **When you see it:** A business with nothing in it yet shows a first-run Home instead of empty charts:
 - 📱 **Let's get you started** (*Raise your first invoice and this dashboard fills in…*), the quick actions, and the setup checklist.
-- 🖥 **Getting started**, **Welcome, {name}** (*{business} is ready…*), buttons for **Create your first invoice** and **Add customer**, the checklist, and the quick actions as a grid.
+- 🖥 **Getting started**, **Welcome, {name}** (*{business} is ready…*), buttons for **Create your first invoice** and **Add Customer**, the checklist, and the quick actions as a grid.
 
 **The setup checklist** (**Set up your business**, *2 of 7 done*). Each step opens where it's done and is ticked once it is:
 
@@ -154,4 +154,4 @@ Steps your plan or role can't open are left out. The checklist stays on Home, ab
 
 ### 4.7 Ask Lixi from Home
 
-📱 **Pull down on Home** to open Lixi, if that gesture is on under **Appearance & language** (see [16 — Lixi assistant](16-lixi-assistant.md)). For example, ask *"Who owes me the most?"* 🖥 Use **Ask Lixi** in the top bar.
+📱 **Pull down on Home** to open Lixi, if that gesture is on under **Appearance & Language** (see [16 — Lixi assistant](16-lixi-assistant.md)). For example, ask *"Who owes me the most?"* 🖥 Use **Ask Lixi** in the top bar.

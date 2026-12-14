@@ -1,5 +1,5 @@
 {
-  "title": "Bank reconciliation",
+  "title": "Bank Reconciliation",
   "tab": {
     "unmatched": "To explain",
     "matched": "Matched",
@@ -19,15 +19,15 @@
     "allExplained": "All explained",
     "emptyTitle": "No bank accounts yet",
     "emptyBody": "Add your bank account under Settings › Payment accounts, then import its statement here.",
-    "emptyAction": "Open payment accounts"
+    "emptyAction": "Open Payment Accounts"
   },
   "account": {
-    "import": "Import statement",
+    "import": "Import Statement",
     "reconcile": "Reconcile with the bank statement",
     "lastStatement": "Last statement {{from}} to {{to}} · bank balance {{balance}}",
     "noStatement": "No statement imported yet. Import one to start matching.",
     "notFound": "This bank account isn't here",
-    "back": "All bank accounts"
+    "back": "All Bank Accounts"
   },
   "amount": {
     "inA11y": "Money in, {{amount}}",
@@ -57,14 +57,14 @@
     "notes": "Notes",
     "optional": "Optional",
     "paymentHint": "The payment takes this line's date, amount and reference, through this bank account, and is matched to it.",
-    "savePayment": "Record and match",
+    "savePayment": "Record and Match",
     "paymentInSaved": "Payment received recorded and matched",
     "paymentOutSaved": "Payment made recorded and matched",
     "expenseTitle": "Record expense",
     "category": "Expense category",
     "pickCategory": "Choose a category",
     "noCategories": "Add an expense category under Settings first",
-    "saveExpense": "Record and match",
+    "saveExpense": "Record and Match",
     "expenseSaved": "Expense recorded and matched",
     "voucherInTitle": "Record money in to an account",
     "voucherOutTitle": "Record money out from an account",
@@ -74,7 +74,7 @@
     "narration": "Narration",
     "voucherInHint": "For money in that isn't a customer's payment, such as interest, a loan or capital brought in. A receipt voucher is recorded on this line's date and matched to it.",
     "voucherOutHint": "For money out that isn't a supplier's payment or an expense, such as drawings, a loan repaid or tax paid. A journal is recorded on this line's date and matched to it.",
-    "saveVoucher": "Record and match",
+    "saveVoucher": "Record and Match",
     "voucherSaved": "Voucher recorded and matched",
     "settlesInvoices": "Settles",
     "settlesBills": "Pays",
@@ -90,8 +90,8 @@
     "matched": "Matched",
     "noSuggestion": "Nothing in the books with this amount nearby",
     "find": "Find…",
-    "recordPayment": "Record payment",
-    "recordExpense": "Record expense",
+    "recordPayment": "Record Payment",
+    "recordExpense": "Record Expense",
     "exclude": "Exclude",
     "excludedToast": "Line excluded",
     "unmatch": "Unmatch",
@@ -104,8 +104,8 @@
     "matchedBadge": "Matched",
     "reason": "Excluded: {{reason}}",
     "noReason": "Excluded, no reason given",
-    "loadMore": "Load more",
-    "retry": "Try again",
+    "loadMore": "Load More",
+    "retry": "Try Again",
     "empty": {
       "unmatched": "Nothing to explain",
       "matched": "No matched lines yet",
@@ -143,7 +143,7 @@
     "balance": "Running balance"
   },
   "import": {
-    "screenTitle": "Import statement",
+    "screenTitle": "Import Statement",
     "title": "Import a statement into {{account}}",
     "hint": "Download the statement from your bank's net banking as Excel (.xlsx) or CSV. Lines already imported are skipped, and lines that clearly match a payment or expense are matched for you.",
     "noAmount": "Choose an amount column, or a debit or credit column.",
@@ -151,8 +151,8 @@
     "badAmount": "Can't read the amount \"{{value}}\"",
     "dryRun": "{{imported}} new, {{duplicates}} already imported, {{autoMatched}} will match on their own.",
     "duplicate": "Already imported",
-    "confirm_one": "Import {{count}} line",
-    "confirm_other": "Import {{count}} lines",
+    "confirm_one": "Import {{count}} Line",
+    "confirm_other": "Import {{count}} Lines",
     "done_one": "{{count}} line imported",
     "done_other": "{{count}} lines imported",
     "doneDetail": "{{duplicates}} already there, {{autoMatched}} matched on their own"
@@ -164,7 +164,7 @@
       "check": "Check and import"
     },
     "kinds": "Takes {{kinds}} files.",
-    "choose": "Choose a file",
+    "choose": "Choose a File",
     "sampleTitle": "Your file should look like this",
     "sampleHint": "The first row holds the column names, and each row under it is one record. Only Name is required; leave out the columns you don't need.",
     "reading": "Reading {{name}}…",
@@ -181,7 +181,7 @@
     "notInFile": "Not in this file",
     "sample": "e.g. {{value}}",
     "missing": "Choose a column for: {{fields}}",
-    "otherFile": "Another file",
+    "otherFile": "Another File",
     "next": "Next",
     "counts_one": "{{count}} row ready, {{problems}} can't be read",
     "counts_other": "{{count}} rows ready, {{problems}} can't be read",
@@ -198,8 +198,8 @@
     "more_other": "And {{count}} more rows",
     "back": "Back",
     "check": "Check",
-    "import_one": "Import {{count}} row",
-    "import_other": "Import {{count}} rows"
+    "import_one": "Import {{count}} Row",
+    "import_other": "Import {{count}} Rows"
   },
   "brs": {
     "asOf": "As of",
@@ -233,7 +233,7 @@
     "covers": "{{from}} to {{to}}",
     "counts": "{{lines}} lines: {{unmatched}} to explain, {{matched}} matched, {{excluded}} excluded",
     "on": "imported {{date}}",
-    "undo": "Undo import",
+    "undo": "Undo Import",
     "undoTitle": "Undo the import of {{name}}?",
     "undoBody": "Its {{count}} lines are taken away. Payments, expenses and vouchers they were matched to, or recorded from, stay in the books and can be matched again.",
     "undone": "Import undone"

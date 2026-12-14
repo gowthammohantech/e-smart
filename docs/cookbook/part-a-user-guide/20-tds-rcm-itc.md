@@ -21,11 +21,11 @@ How the app handles the tax on what you buy and sell beyond plain GST:
 
 | Where | Field | Why |
 |---|---|---|
-| **Business profile** | **TAN** | Without it no TDS is worked out on bills (RULES 4.1). It should look like `CHED12345A`. |
-| **Business profile** | **GST returns**: **Monthly** or **Quarterly (QRMP)** | Decides the return due dates |
-| **Business profile** | **RBI bank rate (%)** | MSME late-payment interest is three times this rate. Default 5.5%. |
-| **Business profile** | **GSTR-2B date tolerance (days)** | How far apart a 2B line and a bill may be dated and still match without anyone accepting it ([21](21-gst-returns.md#gstr-2b-matching-your-bills)). Default 3. |
-| **Business profile** | **LUT number (exports)**, **LUT valid till** | Zero-rates exports and SEZ supplies ([11](11-gst-compliance.md#exports-sez-supplies-and-the-lut)) |
+| **Business Profile** | **TAN** | Without it no TDS is worked out on bills (RULES 4.1). It should look like `CHED12345A`. |
+| **Business Profile** | **GST returns**: **Monthly** or **Quarterly (QRMP)** | Decides the return due dates |
+| **Business Profile** | **RBI bank rate (%)** | MSME late-payment interest is three times this rate. Default 5.5%. |
+| **Business Profile** | **GSTR-2B date tolerance (days)** | How far apart a 2B line and a bill may be dated and still match without anyone accepting it ([21](21-gst-returns.md#gstr-2b-matching-your-bills)). Default 3. |
+| **Business Profile** | **LUT number (exports)**, **LUT valid till** | Zero-rates exports and SEZ supplies ([11](11-gst-compliance.md#exports-sez-supplies-and-the-lut)) |
 | A supplier | **PAN** | TDS needs it. Filled from the GSTIN when left blank. Without one, TDS is at 20% (194Q: 5%, s.206AA). |
 | A supplier | **TDS section** | 194C, 194J(a), 194J(b), 194H, 194I(a), 194I(b), 194A or 194Q (table below) |
 | A supplier | **Lower deduction certificate (s.197)** | Its rate and valid-till date replace the section's rate while it is valid |
@@ -67,7 +67,7 @@ On a purchase bill from a supplier with a TDS section, the **TDS section** field
 - **Choosing the section yourself:** pick **No TDS** or another section on the bill.
 - **Notes and returns:** a supplier credit note or a purchase return gives the TDS back at the bill's rate. Cancelling the bill takes its TDS off.
 
-**TDS kept back on a payment.** On **Record payment** to a supplier, **You deducted TDS, or got a discount** opens the **TDS deducted** field per bill. Pick its **TDS section** (the supplier's by default); it is reported under that section in Form 26Q and TDS payable. Without a section you see **Pick the TDS section to save**.
+**TDS kept back on a payment.** On **Record Payment** to a supplier, **You deducted TDS, or got a discount** opens the **TDS deducted** field per bill. Pick its **TDS section** (the supplier's by default); it is reported under that section in Form 26Q and TDS payable. Without a section you see **Pick the TDS section to save**.
 
 **Paying it to the government:** record a **TDS challan** voucher in Books, with the **BSR code** (7 digits), **Challan serial number** and **Deposited on** date ([19](19-books.md#vouchers)). The same challan voucher can also clear *TCS payable*.
 
@@ -81,7 +81,7 @@ On a purchase bill from a supplier with a TDS section, the **TDS section** field
 
 **On the invoice (expected TDS).** If a customer deducts TDS from what they pay you, pick **TDS the customer will deduct** on the invoice and, if needed, the **TDS rate (%)**. The invoice shows **TDS expected 194J(b), 10%** and the net they should pay. Nothing is posted, and the invoice total and GST stay the same (RULES 4.14).
 
-**On the receipt.** On **Record payment** for a customer, **Customer deducted TDS, or a discount or write-off** opens three fields per invoice. An invoice with expected TDS fills **TDS deducted** for you:
+**On the receipt.** On **Record Payment** for a customer, **Customer deducted TDS, or a discount or write-off** opens three fields per invoice. An invoice with expected TDS fills **TDS deducted** for you:
 - **TDS deducted:** settles the invoice with no money moving. It goes to *TDS receivable* for its section, to claim against Form 26AS.
 - **Discount:** settles the rest as discount allowed.
 - **Write off:** settles the rest as a bad debt. Owner, admin or accountant only.
@@ -129,12 +129,12 @@ A bill line from a reverse-charge item, or any bill from a supplier marked **Bil
 
 ## Credit and debit notes without goods
 
-**Sales › Credit notes** and **Sales › Debit notes**, and **Purchases › Supplier credit notes** and **Supplier debit notes**, raise a note for a discount, a price change or a tax correction, with no stock movement.
+**Sales › Credit Notes** and **Sales › Debit Notes**, and **Purchases › Supplier Credit Notes** and **Supplier debit notes**, raise a note for a discount, a price change or a tax correction, with no stock movement.
 
 **Against one invoice or bill**
 1. Tap **+**, then pick the invoice (or the supplier's bill) it is against. You can narrow the list by party. Its lines are copied in.
 2. Change the lines to the amount being credited or charged, and pick a **Reason**.
-3. Tap **Issue credit note** (or **Record credit note** for a supplier's).
+3. Tap **Issue Credit Note** (or **Record Credit Note** for a supplier's).
 
 A note against an invoice keeps the invoice's GST rate and always carries GST.
 
@@ -143,7 +143,7 @@ A note against an invoice keeps the invoice's GST rate and always carries GST.
 2. Choose the **GST treatment**:
    - **With GST (s.34)**, the default. Enter the **Original invoice number** (or **Original bill number**) and **Original date**. It goes to GSTR-1 with them, and the 30 November deadline is checked on the date you enter.
    - **Financial note — no GST**: a commercial discount after the sale. No tax on any line; it posts to *Discount allowed* (or *Discount received*), and is left out of GSTR-1 and GSTR-3B (RULES 6.24).
-3. Its credit waits on the party like an advance. Apply it with **Adjust advance** (below).
+3. Its credit waits on the party like an advance. Apply it with **Adjust Advance** (below).
 
 **Rules & gotchas**
 - **Limit:** a note can't take more than the source's value, less earlier notes (`NOTE_EXCEEDS_SOURCE`).
@@ -167,7 +167,7 @@ You pay something on a customer's behalf, such as port charges or a government f
 When a customer pays before you invoice a service, GST is due on the advance when it arrives (s.13(2)).
 
 **Steps**
-1. Open **Money › Advance receipt**, or on **Record payment** with money left over after the invoices, turn on **Advance for services**.
+1. Open **Money › Advance receipt**, or on **Record Payment** with money left over after the invoices, turn on **Advance for services**.
 2. Enter the **SAC**, **GST rate**, **Cess %** and **Place of supply**. A rate you don't know is taken as 18%; a place of supply you don't know as another state (**Not known: another state (IGST)**).
 3. If the customer kept TDS back from the advance, enter **TDS deducted by the customer** and its section.
 4. The screen shows the tax split live: **GST on the advance: ₹…, inside the amount received**.

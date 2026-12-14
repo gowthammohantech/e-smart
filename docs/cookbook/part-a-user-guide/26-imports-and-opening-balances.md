@@ -9,10 +9,10 @@ Moving to Elixir Books Smart from Tally, Excel or another app: how to bring in y
 | What | Where | File | Plan |
 |---|---|---|---|
 | Contacts | **Contacts › Import** | CSV | Every plan |
-| Items | **Items & services › Import** | CSV | Every plan |
+| Items | **Items & Services › Import** | CSV | Every plan |
 | Journals | **Books › Journal and contra › Import** | CSV, or pasted | Full plans |
-| Opening invoices and bills | **Receivables** or **Payables › Import outstanding** | CSV | Full plans |
-| Bank statements | **Bank reconciliation › [account] › Import statement** | CSV or Excel | Full plans, see [22](22-banking-and-reconciliation.md#import-a-bank-statement) |
+| Opening invoices and bills | **Receivables** or **Payables › Import Outstanding** | CSV | Full plans |
+| Bank statements | **Bank Reconciliation › [account] › Import Statement** | CSV or Excel | Full plans, see [22](22-banking-and-reconciliation.md#import-a-bank-statement) |
 
 ---
 
@@ -23,14 +23,14 @@ Decide one day your books begin here, usually the first day of a financial year.
 | Opening | Where you enter it | Chapter |
 |---|---|---|
 | What a customer owes, or you owe a supplier, as one figure | The contact's **Opening balance** and **Dr/Cr**, or the contact import | [08](08-contacts.md) |
-| The same, invoice by invoice (so aging and allocation work) | **Import outstanding** (below) | this chapter |
-| Cash, bank and wallet balances | **Payment accounts › Opening balance** | [22](22-banking-and-reconciliation.md#add-a-bank-cash-or-wallet-account) |
+| The same, invoice by invoice (so aging and allocation work) | **Import Outstanding** (below) | this chapter |
+| Cash, bank and wallet balances | **Payment Accounts › Opening balance** | [22](22-banking-and-reconciliation.md#add-a-bank-cash-or-wallet-account) |
 | Stock on hand | The item's **Opening stock**, or the item import | [09](09-items-and-stock.md) |
-| Loans, capital, deposits, furniture and other accounts | **Chart of accounts › Add an account › Opening balance** | [19](19-books.md#chart-of-accounts) |
-| Depreciation already written off on an old asset | **Fixed assets › Bought before the books began here** | [23](23-fixed-assets.md) |
+| Loans, capital, deposits, furniture and other accounts | **Chart of Accounts › Add an Account › Opening balance** | [19](19-books.md#chart-of-accounts) |
+| Depreciation already written off on an old asset | **Fixed Assets › Bought before the books began here** | [23](23-fixed-assets.md) |
 | Anything else | A journal on the first day | [19](19-books.md#vouchers) |
 
-**What happens:** every opening sits at the start of the books, or on its **As on** date when you give one. Whatever doesn't balance goes to *Opening balances* under capital (RULES 6.4). Check **Books › Trial balance** on your first day: the *Opening balances* line should equal your capital as per the last balance sheet.
+**What happens:** every opening sits at the start of the books, or on its **As on** date when you give one. Whatever doesn't balance goes to *Opening balances* under capital (RULES 6.4). Check **Books › Trial Balance** on your first day: the *Opening balances* line should equal your capital as per the last balance sheet.
 
 **Rules & gotchas**
 - **Don't enter a party's debt twice.** A contact with an opening balance can't also have opening invoices imported, and the other way round.
@@ -52,7 +52,7 @@ Rows already there are marked **Already there**; up to 1,000 at a time. Details 
 **Goal:** bring in products and services.
 
 **Steps**
-1. **Items & services**, then **Import**.
+1. **Items & Services**, then **Import**.
 2. Choose a CSV and match: **Name** (required), **SKU**, **Goods or service**, **Unit**, **Sale price**, **Purchase price**, **GST rate**, **HSN/SAC**, **Barcode**, **Opening stock**, **Reorder level**, **Description**, plus columns for your own custom fields, headed by their names.
 3. Tap **Check**, then **Import N**. You see **N items imported**.
 
@@ -100,7 +100,7 @@ Date,Reference,Account,Debit,Credit,Narration
 - The business has a 0% tax rate under **Settings › Taxes** (it carries the amount).
 
 **Steps**
-1. **Money › Receivables** (or **Payables**), then **Import outstanding**.
+1. **Money › Receivables** (or **Payables**), then **Import Outstanding**.
 2. **These are**: **Owed to us (customer invoices)** or **Owed by us (supplier bills)**.
 3. Choose a CSV with one row per invoice or bill, and match the columns: **Party (name or GSTIN)**, **Invoice or bill number**, **Date**, **Due date** (optional) and **Amount outstanding**.
 4. Tap **Check**. You see "N ready, N already imported, N to fix". Rows already imported are marked **Already imported**; a row to fix shows why.

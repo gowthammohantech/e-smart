@@ -19,10 +19,10 @@ This chapter covers who can use a business, what each person may do, and what ea
 - Check the plan has a free seat ([Seat limits](#seat-limits)).
 
 **Steps**
-1. Open **More › Business setup › Users & roles**.
-2. Tap **Invite someone**.
+1. Open **More › Business Setup › Users & Roles**.
+2. Tap **Invite Someone**.
 3. Enter their **Name** and **Email**, and pick a **Role**. Each role shows a one-line description; see [Role matrix](#role-matrix).
-4. Tap **Send invitation**. You see **Invitation sent**.
+4. Tap **Send Invitation**. You see **Invitation sent**.
 
 **What happens**
 - The person appears in the list as **Invited**, with **Invitation pending**.
@@ -32,7 +32,7 @@ This chapter covers who can use a business, what each person may do, and what ea
 - Once they accept, they're listed with **Last active 〈when〉**.
 
 **Rules & gotchas**
-- **Seat limits count pending invitations.** When every seat is taken, you see **Upgrade to invite more people** with a **See plans** button. For example: *"Your Smart Basic plan includes 2 users, and every seat is taken (pending invitations count). Upgrade to invite more people."*
+- **Seat limits count pending invitations.** When every seat is taken, you see **Upgrade to invite more people** with a **See Plans** button. For example: *"Your Smart Basic plan includes 2 users, and every seat is taken (pending invitations count). Upgrade to invite more people."*
 - Inviting an email that is already on your team: *"This person is already on your team"*. Edit their role instead.
 - Inviting someone from another account who already has access: *"〈Name〉 already has access to 〈business〉"*.
 - If the email can't be sent, the invitation is still saved: *"The invitation for 〈email〉 was saved, but the email could not be sent. Use "Resend invite" to try again."*
@@ -48,7 +48,7 @@ This chapter covers who can use a business, what each person may do, and what ea
 
 **Steps**
 
-On **Users & roles**, tap the person, then:
+On **Users & Roles**, tap the person, then:
 - **Resend invite:** for an invitation that hasn't been accepted. You see **Invitation sent again**. The button then counts down (**Resend in 〈N〉s**): you can send it again after a minute.
 - **Edit user:** change their **Name** or **Role**, then **Save**. You see **User updated**.
 - **Remove:** confirm **Remove 〈name〉?**. You see **User removed**.
@@ -131,7 +131,7 @@ GSTR-2B, bank reconciliation, budgets, fixed assets, vouchers and the cash forec
 | Integrations; backup & export; automatic backup settings | ✓ | ✓ | — | — | — |
 | Invite, edit and remove team members | ✓ | ✓¹ | — | — | — |
 | Switch modules on or off (**Modules**) | ✓ | — | — | — | — |
-| Set a lower AI budget (**AI usage**) | ✓ | —² | — | — | — |
+| Set a lower AI budget (**AI Usage**) | ✓ | —² | — | — | — |
 | Archive or restore the business | ✓³ | — | — | — | — |
 | Create another business | ✓⁴ | — | — | — | — |
 | Change plan, billing, cancel subscription | ✓⁵ | — | — | — | — |
@@ -163,7 +163,7 @@ The in-app descriptions, under **What each role can do**:
 **Who / plan:** any role · any plan.
 
 **Steps**
-1. Open **More › Account › Plan & billing**. 🖥 On the desktop, open **Settings** and pick **Plan & billing**.
+1. Open **More › Account › Plan & Billing**. 🖥 On the desktop, open **Settings** and pick **Plan & Billing**.
 2. The top card shows your plan with **Active**, and your usage:
    - **Businesses**: how many you can open;
    - **Invoices this year**;
@@ -201,7 +201,7 @@ What the plan cards say, plan by plan:
   - **Receivables, reminders and GSTR-1** work on Free too.
   - **Role-based access, backup and audit export** work on every plan.
   - **Google Drive backup** is **Coming soon** on every plan ([13](13-settings.md)).
-- **Currencies & rates** opens on every plan, and a customer set up in another currency can be invoiced in it on any plan. Picking a different currency on a document is a full-plan feature.
+- **Currencies & Rates** opens on every plan, and a customer set up in another currency can be invoiced in it on any plan. Picking a different currency on a document is a full-plan feature.
 - **Branches** opens on every plan, so Free and Basic can name their one branch. Adding more branches needs Pro.
 - An owner can also switch modules off for the business under **More › Account › Modules**. A module that is off behaves as if it weren't in the plan; its records stay.
 
@@ -210,12 +210,12 @@ What the plan cards say, plan by plan:
 **Goal:** move to a plan with more modules or seats, or down to a cheaper one.
 **Who / plan:** owner.
 
-> **Not available yet in the app.** Online plan payments aren't live, so the plan page has no **Choose this plan**, **Downgrade** or **Cancel subscription** buttons. Only the current plan shows a (disabled) **Current plan** button. Every new business starts on **Free**.
+> **Not available yet in the app.** Online plan payments aren't live, so the plan page has no **Choose this plan**, **Downgrade** or **Cancel subscription** buttons. Only the current plan shows a (disabled) **Current Plan** button. Every new business starts on **Free**.
 
 **Steps (today)**
 1. Contact Elixir Books support (**More › Account › About › Support**) and say which plan you want.
 2. A platform operator changes the plan from the admin console ([17](17-admin-console.md#override-a-companys-plan)).
-3. Reopen the app, or reload the page on the web. The new plan shows on **Plan & billing**, and the modules open.
+3. Reopen the app, or reload the page on the web. The new plan shows on **Plan & Billing**, and the modules open.
 
 **What happens on a downgrade**
 - Moving from Pro or Business to Free or Basic hides purchases, stock, expenses and the books. **Nothing is deleted**.
@@ -229,7 +229,7 @@ What the plan cards say, plan by plan:
 
 Opening something your plan doesn't include (purchases, suppliers, payables, payments made, stock, expenses, OCR, the books, receipts, GSTR-2B matching, or a full-plan report) shows the upgrade page.
 - It reads, for example: **Purchases is on Smart Pro**. Below that: *"Smart Basic covers selling and GST. Upgrade to buy, stock and track expenses in the same books — anything you recorded before stays as it was."*
-- Tap **See plans** to go to **Plan & billing**, or **Go back**.
+- Tap **See Plans** to go to **Plan & Billing**, or **Go Back**.
 
 Menu entries for locked modules are hidden, so you mostly reach this page from an old link or from one of Lixi's suggestions.
 

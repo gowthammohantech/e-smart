@@ -6,7 +6,7 @@ The fixed asset register: machinery, computers, vehicles and furniture the busin
 - **Roles:** reading the register and the schedule: every role. Adding, editing, disposing of and removing assets: **owner, admin or accountant**.
 - **Online only.**
 
-Where to find it: 📱 **More › Money › Fixed assets**. 🖥 **Money › Fixed assets** in the sidebar (under **Accounts**).
+Where to find it: 📱 **More › Money › Fixed Assets**. 🖥 **Money › Fixed Assets** in the sidebar (under **Accounts**).
 
 ---
 
@@ -37,7 +37,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
 1. Open the bill. Under the totals you see "Capital goods worth ₹… on this bill are in your fixed assets. Add them to the register so they depreciate."
 2. Tap **Add to fixed asset register**.
 3. The form opens filled in: the line names as **Asset**, their taxable value (in base currency) as **Cost**, the bill's date as **Acquired on** and **Put to use on**, and "Bought on bill [number]" in **Notes**.
-4. Check the dates and the depreciation method (below), then tap **Add asset**.
+4. Check the dates and the depreciation method (below), then tap **Add Asset**.
 
 **What happens:** you see **Asset added to the register** and its page opens. The asset is linked to the bill, and the prompt no longer shows on it.
 
@@ -46,7 +46,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
 **Goal:** register an asset whose cost was posted by a voucher, or bought before the books began here.
 
 **Steps**
-1. **Fixed assets › Add asset**.
+1. **Fixed Assets › Add Asset**.
 2. Fill in:
    - **Asset** (for example *CNC lathe*), **Kind of asset** (**Plant and machinery**, **Computers**, **Furniture and fittings**, **Vehicles**, **Office equipment**, **Buildings**; optional) and **Asset code** (for example *PM-001*; optional).
    - **Cost is in**: the fixed-asset account its bill or voucher put the cost in. *Plant and machinery* by default, or one of your own under **Fixed assets** ([19](19-books.md#chart-of-accounts)).
@@ -55,7 +55,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
    - **Depreciation**: **Straight line** with **Useful life (years)** (5 by default), or **Written down value** with **Rate (% a year)** (15 by default).
    - **Bought before the books began here**: turn on and give **Written off already** and **As of**, the day that figure stood at.
    - **Notes**.
-3. Tap **Add asset**.
+3. Tap **Add Asset**.
 
 **Rules & gotchas**
 - "Give the asset a name", "Enter what it cost", "It is put to use on or after the day it was acquired", "Enter its useful life", "Enter a rate from 0 to 100".
@@ -65,7 +65,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
 
 ## Read the register
 
-**Fixed assets** shows **In use**, **Disposed of** or **All**, with totals for **Cost**, **Written off** and **Book value**. Each row shows the code, kind, method ("Straight line, 5 years" or "Written down, 15% a year") and "In use from [date]" or "Disposed of [date]".
+**Fixed Assets** shows **In use**, **Disposed of** or **All**, with totals for **Cost**, **Written off** and **Book value**. Each row shows the code, kind, method ("Straight line, 5 years" or "Written down, 15% a year") and "In use from [date]" or "Disposed of [date]".
 
 Tap an asset for its page: status badge, "Acquired [date] · in use from [date]", **Cost**, **Written off**, **Book value**, and **Depreciation by year** (at the start, depreciation, at the end). **Edit** opens the form.
 
@@ -86,7 +86,7 @@ Tap an asset for its page: status badge, "Acquired [date] · in use from [date]"
 
 ## Remove an asset from the register
 
-Open the asset, **Edit**, then **Remove from register** and confirm. Its depreciation comes out of the books; its cost stays where its bill or voucher put it. You see **Asset removed from the register**. Use this for an asset entered by mistake; use **Disposed of** for one that has gone.
+Open the asset, **Edit**, then **Remove from Register** and confirm. Its depreciation comes out of the books; its cost stays where its bill or voucher put it. You see **Asset removed from the register**. Use this for an asset entered by mistake; use **Disposed of** for one that has gone.
 
 ## Closed periods
 
@@ -94,7 +94,7 @@ An edit or removal that would change what the asset posts on or before the books
 
 ## Fixed asset schedule
 
-**Fixed assets › Fixed asset schedule** shows, for the period you pick, as the notes to the accounts do:
+**Fixed Assets › Fixed Asset Schedule** shows, for the period you pick, as the notes to the accounts do:
 - **Cost:** **Cost at start**, **Bought**, **Disposed of**, **Cost at end**;
 - **Depreciation:** **Written off at start**, **For the period**, **On disposals**, **Written off at end**;
 - **Book value at end**.

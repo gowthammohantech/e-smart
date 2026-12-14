@@ -26,7 +26,7 @@ Messages are grouped by where you meet them. A short code, for example `PLAN_LIM
 | *No account uses this phone number. Sign up first.* | Phone sign-in for a number that isn't registered | Sign up, or sign in by email |
 | *Enter the code from your authenticator app* (`MFA_REQUIRED`) | You turned on sign-in security | Enter the 6-digit code, or a recovery code ([01](01-getting-started.md)) |
 | *This person is already on your team* | Inviting someone who is already a member | Edit their role instead |
-| *This invite link is invalid or has expired* (`INVITE_INVALID`) | Old (over 7 days), used or mistyped invitation | Ask the owner or admin to **Resend invite** |
+| *This invite link is invalid or has expired* (`INVITE_INVALID`) | Old (over 7 days), used or mistyped invitation | Ask the owner or admin to **Resend Invite** |
 | *This user has been disabled* (`USER_DISABLED`) | Your access to the business was switched off, or a platform operator disabled your login | Contact the business owner, or support |
 | *This account has been suspended. Contact support.* (`ACCOUNT_SUSPENDED`) | A platform operator suspended the account | Contact support |
 | *This business has been suspended. Contact support.* | You're a guest in a business whose account was suspended | Contact the business owner. Your own businesses still work. |
@@ -56,7 +56,7 @@ Messages are grouped by where you meet them. A short code, for example `PLAN_LIM
 | You see | Why | What to do |
 |---|---|---|
 | *〈Item〉: 3 Nos in stock at this branch on 〈date〉, 10 needed* (`INSUFFICIENT_STOCK`) | Finalising would sell more than the branch holds on that date | Record the purchase or receipt, transfer stock from another branch, or turn on **Allow negative stock** ([13](13-settings.md#business-profile)) |
-| **Credit limit exceeded**: *"… With this invoice they would owe …"* | The customer would go over their credit limit | **Continue anyway**, or collect a payment first. This is a warning, not a block. |
+| **Credit limit exceeded**: *"… With this invoice they would owe …"* | The customer would go over their credit limit | **Continue Anyway**, or collect a payment first. This is a warning, not a block. |
 | A document waits for approval instead of being issued | The owner set an approval rule and you aren't an owner or admin | An owner or admin approves it ([25](25-approvals.md)) |
 | *HSN/SAC code is required for a GST-registered business* | A line has no HSN/SAC | Add it to the line, or to the item so it fills in next time |
 | *HSN/SAC code should be 4, 6 or 8 digits* | Malformed code | Fix the code. From ₹5 crore turnover, e-invoicing wants 6 digits. |
@@ -75,7 +75,7 @@ Messages are grouped by where you meet them. A short code, for example `PLAN_LIM
 | **Fix N problems before reporting** | The pre-check found problems: GSTIN, HSN, number length, place of supply, totals | Fix each listed problem, then generate again |
 | **The portal refused the invoice** (`IRP_REJECTED`) | The IRP rejected it. Reasons are listed. | Fix and resubmit. Rejections also show on Home. |
 | **The bill could not be raised** (`EWB_REJECTED`) | The e-way bill portal rejected it | Check the vehicle number, PIN codes, distance (max 4,000 km) and GSTINs |
-| **Could not sign in to the portal** | Wrong portal username or password | Re-enter them in **E-invoicing & e-way bill › Portal credentials** and **Test connection** |
+| **Could not sign in to the portal** | Wrong portal username or password | Re-enter them in **E-invoicing & e-way bill › Portal credentials** and **Test Connection** |
 | *The GST gateway refused this application's credentials* (`GSP_AUTH`) / gateway not configured (`GSP_NOT_CONFIGURED`) | The server's GSP setup is incomplete | Server-side; contact support |
 | *The GST gateway is unavailable* (`GSP_UNAVAILABLE`) | The government or GSP side is down | Try again later. Watch the e-way bill validity. |
 | *Connect to the internet to reach the GST portal, then try again.* | No connection | Reconnect |
@@ -87,7 +87,7 @@ Messages are grouped by where you meet them. A short code, for example `PLAN_LIM
 
 | You see | Why | What to do |
 |---|---|---|
-| *I can't reach the server right now, so I can't read your books…* | No connection, or the AI model is down or not set up | **Try again**. The question isn't counted against the allowance. |
+| *I can't reach the server right now, so I can't read your books…* | No connection, or the AI model is down or not set up | **Try Again**. The question isn't counted against the allowance. |
 | *Lixi needs a moment; try again shortly* | About 20 questions a minute per person | Wait a few seconds |
 | *That expired. Ask me again and I'll prepare it afresh.* | A prepared action is valid for 5 minutes | Ask again |
 | *That didn't go through: …* | The change was refused (role, plan or a missing field) | Read the reason; fix it or ask someone with the right role |
@@ -103,11 +103,11 @@ Messages are grouped by where you meet them. A short code, for example `PLAN_LIM
 | *The export is taking longer than expected…* | A large export | Try again shortly |
 | *Can't reach the server. Check your connection and try again.* | The save didn't reach the server | Reconnect and save again. Nothing waits to be sent later. |
 | **No internet connection** in the header | The server can't be reached | Reconnect. What's on screen stays readable; nothing is saved until you're back online. |
-| **You're offline**: *"Elixir Books Smart needs an internet connection…"* when opening the app | No connection at launch | Reconnect, then tap **Try again** |
+| **You're offline**: *"Elixir Books Smart needs an internet connection…"* when opening the app | No connection at launch | Reconnect, then tap **Try Again** |
 | **The server is busy**: *"It couldn't open your books just now…"* | The server is overloaded or restarting | It retries on its own in a few seconds |
 | A toast saying the server refused the change, and the screen goes back | The server refused the save. The change was undone. | Read the reason, fix it and save again |
 | The record changed elsewhere and your edit was refused | Someone else saved it first | The screen now shows the server's copy. Make your change again on it. |
-| **Update required** | This version of the app is no longer supported | Tap **Update the app** (or **Reload** on the web) and install the latest version |
+| **Update required** | This version of the app is no longer supported | Tap **Update the App** (or **Reload** on the web) and install the latest version |
 | *The server returned an incomplete session. Sign in again.* | Session problem | Sign out and back in. Your books are on the server, so nothing is lost. |
 | *GSTIN should look like 27AABCV1234F1ZO* / *This GSTIN fails its check digit — look for a typo* | Mistyped GSTIN | Re-check all 15 characters |
 | *PIN code 〈pin〉 is in 〈state〉, not 〈state〉. Check the PIN code or the state.* | PIN and state don't match | Fix one of them |
@@ -147,7 +147,7 @@ Not yet. New businesses come from onboarding on a new account, or are added on t
 Nothing is deleted. Purchases, stock, expenses and the books are hidden until the plan goes up again.
 
 **Why did Lixi stop answering?**
-Either the server can't be reached, or the business has used its monthly AI allowance. Check **More › Account › AI usage** ([16](16-lixi-assistant.md#ai-usage-and-the-monthly-allowance)).
+Either the server can't be reached, or the business has used its monthly AI allowance. Check **More › Account › AI Usage** ([16](16-lixi-assistant.md#ai-usage-and-the-monthly-allowance)).
 
 **Who can approve documents and payments?**
 Owners and admins. Only the owner sets the rules ([25](25-approvals.md)).
@@ -159,13 +159,13 @@ Most screens, yes, and PDFs are generated in your chosen language. Lixi answers 
 On full plans: the balance sheet, trial balance and P&L are under **More › Books** ([19](19-books.md)); TDS and reverse charge are worked out on bills ([20](20-tds-rcm-itc.md)); GSTR-2B and GSTR-3B are under **Data & compliance** ([21](21-gst-returns.md)). Payroll and batch/serial tracking are still outside the product.
 
 **How do I close the books for a period?**
-**Books › Close the books**, owner only ([19](19-books.md#close-the-books)). Filing GSTR-3B through the app closes its month on its own. Once closed, any change dated in that period is refused with `PERIOD_LOCKED`.
+**Books › Close the Books**, owner only ([19](19-books.md#close-the-books)). Filing GSTR-3B through the app closes its month on its own. Once closed, any change dated in that period is refused with `PERIOD_LOCKED`.
 
 **Can I file GSTR-1 and GSTR-3B from the app?**
 The app saves both to the portal. Filing from the app stays switched off until a chartered accountant signs off the rules and the GSP's returns routes pass its sandbox. Until then, file on the portal, where the saved return is waiting.
 
 **How do I delete my account?**
-**More › Account › Your profile › Delete account** ([01](01-getting-started.md)). If others use your businesses, make one of them an owner first. Records stay locked for 8 years, as GST law requires, then are erased.
+**More › Account › Your Profile › Delete account** ([01](01-getting-started.md)). If others use your businesses, make one of them an owner first. Records stay locked for 8 years, as GST law requires, then are erased.
 
 ---
 
@@ -177,15 +177,15 @@ These features are planned or partly built. They are **not working today**, and 
 
 | Feature | Status today | Workaround |
 |---|---|---|
-| **Buying, changing or cancelling a plan in the app** | Online plan payments aren't live; no buttons on **Plan & billing**, and the phone apps don't sell plans | Contact support; an operator changes the plan |
+| **Buying, changing or cancelling a plan in the app** | Online plan payments aren't live; no buttons on **Plan & Billing**, and the phone apps don't sell plans | Contact support; an operator changes the plan |
 | **Adding a second business in the app** | Only through onboarding on a new account | Contact support |
-| **Integrations other than the GST portals** (Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup) | Shown as **Coming soon** on **Integrations**; they can't be switched on | The UPI QR prints from your bank details; Tally XML is under **Backup & export**; WhatsApp sends open your own WhatsApp with the link filled in |
+| **Integrations other than the GST portals** (Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup) | Shown as **Coming soon** on **Integrations**; they can't be switched on | The UPI QR prints from your bank details; Tally XML is under **Backup & Export**; WhatsApp sends open your own WhatsApp with the link filled in |
 | **Filing GSTR-1 and GSTR-3B from the app** | Built; switched off until CA sign-off and the GSP sandbox | Save from the app, file on the portal |
 | **Filing with a DSC** | EVC only, once filing is switched on | Save from the app and file on the portal |
 | **Scheduled payment reminders to customers** | No automatic runs. The daily overdue job only notifies your own team. | Use **Remind** on Receivables |
 | **Camera barcode scanning** | The scan screen accepts a typed or pasted code only | Type or paste the code |
 | **Google sign-in** | Not built | Use email and password, or phone OTP |
-| **Limiting a person to certain branches from the app** | The server supports branch limits, but **Users & roles** has no branch picker | Ask support |
+| **Limiting a person to certain branches from the app** | The server supports branch limits, but **Users & Roles** has no branch picker | Ask support |
 | **Live bank feeds** | Only statement files can be imported and reconciled ([22](22-banking-and-reconciliation.md)) | Download the statement from your bank and import it |
 | **Operator controls for the AI allowance, archive or purge** | Not in the admin console | Owners manage these in the app; purges run on the server |
 

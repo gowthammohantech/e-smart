@@ -7,11 +7,11 @@ A **payment** records money moving. Each payment has three parts:
 
 You then **apply** the payment to one or more open documents. Any part you don't apply is kept as an **advance** against that contact.
 
-Everything about money sits in the **Money** section: 📱 **More › Money**, 🖥 **Money** in the sidebar. Its pages are grouped as **Cash flow** (Payments received, Advance receipt, Payments made, Receipts, Adjust advance, Transfer), **Dues** (Receivables, Payables) and **Spending** (Expenses), plus the books pages covered in [19](19-books.md), [22](22-banking-and-reconciliation.md), [23](23-fixed-assets.md) and [24](24-budgets-and-forecasts.md).
+Everything about money sits in the **Money** section: 📱 **More › Money**, 🖥 **Money** in the sidebar. Its pages are grouped as **Cash Flow** (Payments received, Advance receipt, Payments made, Receipts, Adjust advance, Transfer), **Dues** (Receivables, Payables) and **Spending** (Expenses), plus the books pages covered in [19](19-books.md), [22](22-banking-and-reconciliation.md), [23](23-fixed-assets.md) and [24](24-budgets-and-forecasts.md).
 
 | | Received from customers | Paid to suppliers |
 |---|---|---|
-| List | **Money › Payments received** | **Money › Payments made** |
+| List | **Money › Payments received** | **Money › Payments Made** |
 | Plan | All plans | Smart Pro and above |
 | Settles | Invoices, debit notes, opening invoices | Purchase bills, supplier debit notes, opening bills |
 | Who can record | Owner, Admin, Accountant, Sales | Owner, Admin, Accountant, Sales |
@@ -20,7 +20,7 @@ Everything about money sits in the **Money** section: 📱 **More › Money**, �
 | Waits for approval? | Never | Over the business's payment rule, when made by an Accountant or Sales ([25](25-approvals.md)) |
 | Number series | `PAY/…` | `PAY/…` |
 
-The app is online only. **Record payment** is disabled while you have no connection, and nothing is saved until the server has checked it.
+The app is online only. **Record Payment** is disabled while you have no connection, and nothing is saved until the server has checked it.
 
 ---
 
@@ -31,9 +31,9 @@ The app is online only. **Record payment** is disabled while you have no connect
 
 **Steps**
 1. Start the payment from any of these:
-   - **Home › Receive payment**
-   - **Record payment** on an issued invoice
-   - **Record payment** on a customer, in **Receivables**, or in a row's menu on the 🖥 invoice list
+   - **Home › Receive Payment**
+   - **Record Payment** on an issued invoice
+   - **Record Payment** on a customer, in **Receivables**, or in a row's menu on the 🖥 invoice list
    - **Money › Payments received › +**
 2. **Select contact**, if it isn't filled in already.
 3. Fill in **Payment details**:
@@ -53,7 +53,7 @@ The app is online only. **Record payment** is disabled while you have no connect
    - Tap **Auto-allocate** to spread the amount oldest first, or **Settle all** to apply everything owed (the amount rises to match).
 5. For TDS the customer kept back, a discount or a write-off, tap **Customer deducted TDS, or a discount or write-off** under a ticked document ([20](20-tds-rcm-itc.md#tds-customers-keep-back)).
 6. Check the **Summary**: **Payment amount**, **Allocated**, and **Unallocated (advance)**.
-7. Tap **Record payment**. You see *Payment recorded*, and the payment opens.
+7. Tap **Record Payment**. You see *Payment recorded*, and the payment opens.
 
 **What happens**
 - Each document's status updates by itself: **Partly paid** if some is still due, **Paid** when nothing is.
@@ -76,7 +76,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 - You can't allocate more than the payment: *Over-allocated by …*. And *All of it is applied. Increase the amount first*.
 - A document can't take more than it still owes. The server refuses it with what is outstanding.
 - Only finalised documents can be paid. Drafts, and documents waiting for approval, don't appear.
-- A second tap on **Record payment** does nothing while the first is being saved.
+- A second tap on **Record Payment** does nothing while the first is being saved.
 
 **Example:** Sunrise Retail pays ₹30,000 by UPI into **HDFC Current — 8842** against two invoices of ₹21,240 and ₹12,000.
 - **Auto-allocate** settles the older invoice in full (₹21,240) and puts ₹8,760 against the newer one.
@@ -96,11 +96,11 @@ The app is online only. **Record payment** is disabled while you have no connect
 **Who / plan:** Owner, Admin, Accountant or Sales, on Smart Pro and above.
 
 **Steps**
-1. Start from **Pay supplier** on an issued purchase bill (or on the toast after recording one), **Pay supplier** in **Payables**, or **Money › Payments made › +**. The screen is titled **Pay supplier**.
+1. Start from **Pay Supplier** on an issued purchase bill (or on the toast after recording one), **Pay Supplier** in **Payables**, or **Money › Payments Made › +**. The screen is titled **Pay Supplier**.
 2. Fill in the payment as in 7.1. The account field is **Pay from**, and each account shows its **Balance**.
 3. Under **Apply to**, allocate against the supplier's open bills (each shows **Supplier no. …**). **Pay all** applies everything owed.
 4. For TDS you kept back or a discount you got, tap **You deducted TDS, or got a discount** under a bill. When TDS is kept back, pick the **TDS section**: *The TDS kept back here is reported under this section in 26Q and TDS payable.*
-5. Tap **Record payment**. You see *Payment made*.
+5. Tap **Record Payment**. You see *Payment made*.
 
 **What happens:** The bills' statuses update, and the account's balance goes down.
 
@@ -111,7 +111,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 - A bill that already kept back TDS under its section takes no more TDS on the payment.
 - *Pick the TDS section to save* when TDS is entered without a section.
 - Write-off is for customers only.
-- If the business has a payment rule and you are an Accountant or Sales, a payment over the amount isn't recorded yet. You see *Sent for approval. It's recorded once an owner or admin approves.* and the app opens **Waiting for approval**. See [25 — Approvals](25-approvals.md).
+- If the business has a payment rule and you are an Accountant or Sales, a payment over the amount isn't recorded yet. You see *Sent for approval. It's recorded once an owner or admin approves.* and the app opens **Waiting for Approval**. See [25 — Approvals](25-approvals.md).
 - MSME suppliers must be paid within their limit; see [20](20-tds-rcm-itc.md#paying-micro-and-small-suppliers-on-time).
 
 ### 7.4 Use an advance against new documents
@@ -119,7 +119,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 **Goal:** Use money the customer paid earlier (or money you paid a supplier in advance) against a new invoice or bill.
 
 **Steps** (any one of these)
-- **On the document:** an invoice or bill with a balance shows **Adjust advance (₹…)** when the contact holds an advance. It opens **Adjust advance** for that document.
+- **On the document:** an invoice or bill with a balance shows **Adjust advance (₹…)** when the contact holds an advance. It opens **Adjust Advance** for that document.
 - **On a new payment** for the same contact: **Advance available: ₹…** is shown. Tap **Adjust** to spread earlier advances over the open documents, oldest first, or **Use advance (₹…) on this** on one document. The adjustment applies straight away (*₹… adjusted from advances*); you don't need to save a payment for it.
 - **On the advance payment:** open it and tap **Adjust**. You see *₹… adjusted from advances*, or *No advance could be adjusted* if nothing is open.
 - **Money › Adjust advance:** *Apply what a party has paid in advance, or a credit note not raised against an invoice, to what they still owe.*
@@ -186,8 +186,8 @@ The app is online only. **Record payment** is disabled while you have no connect
 
 **Money › Receipts** is for money in that isn't from an invoice: *interest, rent, a refund, capital brought in*. It works like an expense the other way round, and posts as a receipt voucher (`RV/…`).
 
-1. **New receipt**: **Amount received**, **Received for** (an income or other account: *Interest, rent, a refund. Taxable income goes on an invoice.*), **Received into** (cash or bank), and optionally **Received from**, **Party**, reference, cost centre and a photo of the slip (**Attach the slip**).
-2. **Save receipt**. You see *Receipt saved*.
+1. **New Receipt**: **Amount received**, **Received for** (an income or other account: *Interest, rent, a refund. Taxable income goes on an invoice.*), **Received into** (cash or bank), and optionally **Received from**, **Party**, reference, cost centre and a photo of the slip (**Attach the slip**).
+2. **Save Receipt**. You see *Receipt saved*.
 
 You can edit or delete a receipt from its page. Money moved between your own cash and bank accounts is a **Transfer** ([19 — Books](19-books.md#vouchers)).
 
@@ -206,18 +206,18 @@ You can edit or delete a receipt from its page. Money moved between your own cas
 4. The **Aging** bar splits the outstanding amount into **Current**, **1–30**, **31–60**, **61–90** and **90+** days late. Tap a bucket to filter by it; **Clear** removes it.
 5. Each contact shows what is open, with its oldest item (*oldest 42d late*). Tap a document to open it.
 6. Act on a contact:
-   - **Record payment**
+   - **Record Payment**
    - **Remind**: choose **WhatsApp** or **Email**. A polite message listing the invoices and the total opens ready to send: *Hi …, a gentle reminder that invoices … totalling ₹… are still open…*. *The message is prepared for you — you send it yourself, so nothing leaves the app without your say-so.*
 
 **What happens:** Outstanding is the invoice total less what has been paid or credited by returns and notes. It is never below zero.
 
 **Rules & gotchas**
 - The business also gets a notification once when an invoice falls overdue (for invoices that fell due in the past week).
-- **Import outstanding** at the top brings in invoices that were unpaid when you started these books ([26](26-imports-and-opening-balances.md)).
+- **Import Outstanding** at the top brings in invoices that were unpaid when you started these books ([26](26-imports-and-opening-balances.md)).
 - A statement for one customer is on their page ([08](08-contacts.md)).
 
 ### 7.10 See what you owe (Payables)
 
-**Money › Payables** (Smart Pro and above) is the same screen for supplier bills, with **Total payable**. Use **Pay supplier** on a supplier to open a payment. There is no **Remind** on payables. **Import outstanding** brings in bills you owed before you started.
+**Money › Payables** (Smart Pro and above) is the same screen for supplier bills, with **Total payable**. Use **Pay Supplier** on a supplier to open a payment. There is no **Remind** on payables. **Import Outstanding** brings in bills you owed before you started.
 
 **Related:** [05 — Sales](05-sales.md) · [06 — Purchases](06-purchases.md) · [08 — Customers & suppliers](08-contacts.md) · [12 — Reports](12-reports.md) (the Receivables, Payables and Payments reports) · [20 — TDS, reverse charge, credit & adjustments](20-tds-rcm-itc.md) · [22 — Banking & reconciliation](22-banking-and-reconciliation.md) · [25 — Approvals](25-approvals.md)

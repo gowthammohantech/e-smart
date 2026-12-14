@@ -57,7 +57,7 @@ All findings are listed at once, with "Fix N problems before reporting."
 | EIN-047 | Cancellable-until hint | | Fresh IRN | Open the compliance panel | "Cancellable until <date>, <time>" (generation + 24 h) | happy |
 | EIN-048 | Sales role | Sales (Rahul) | | Generate an IRN | Refused by the server (owner, admin or accountant). The FRD matrix lets sales do this; see the report | permission |
 | EIN-049 | Viewer | Viewer | | Generate | Refused | permission |
-| EIN-050 | Portal refusal | | Simulator configured to reject | Generate | "The portal refused the invoice"; status **Rejected**; the button reads **Try again**; shown on Home, in the register and as a count beside **GST compliance** in the menu | edge [sim] |
+| EIN-050 | Portal refusal | | Simulator configured to reject | Generate | "The portal refused the invoice"; status **Rejected**; the button reads **Try Again**; shown on Home, in the register and as a count beside **GST compliance** in the menu | edge [sim] |
 | EIN-051 | No edit after IRN | Owner | Latest invoice in its series, IRN generated | Open detail | No **Edit**; "Can't edit: it has an IRN (e-invoice)" | validation |
 | EIN-052 | Cancel order: IRN before invoice | | IRN live, no e-way bill | Cancel the invoice | "Cancel the e-invoice (IRN) before cancelling this document" | validation |
 
@@ -65,7 +65,7 @@ All findings are listed at once, with "Fix N problems before reporting."
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| EWB-001 | Required above ₹50,000 | | Issued invoice: BRG-6203 qty 300 @ ₹180 (taxable ₹54,000 + 18% = ₹63,720) | Open | E-way status **Not raised**; **Generate e-way bill** offered | happy |
+| EWB-001 | Required above ₹50,000 | | Issued invoice: BRG-6203 qty 300 @ ₹180 (taxable ₹54,000 + 18% = ₹63,720) | Open | E-way status **Not raised**; **Generate E-Way Bill** offered | happy |
 | EWB-002 | Exactly ₹50,000 isn't above | | One-off goods line, ₹50,000 rate-inclusive | Open | **Not required** ("at or below the threshold") | edge |
 | EWB-003 | Services only | | Invoice of SRV-INST worth ₹80,000 | Open | Not required ("The document has no goods on it") | edge |
 | EWB-004 | Delivery note | | Delivered note over ₹50,000 | Open | E-way bill can be raised | happy |
@@ -78,7 +78,7 @@ All findings are listed at once, with "Fix N problems before reporting."
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| EWB-010 | Generate by road | Accountant | EWB-001 to Kumar Electronics | **Generate e-way bill** → mode **Road**, transporter Konkan Roadlines, vehicle `MH12AB1234`, distance 640 → **Generate e-way bill** | "E-way bill generated"; validity preview "4 days · valid to <date>" (one day per 200 km, ending at midnight) | happy [sim] |
+| EWB-010 | Generate by road | Accountant | EWB-001 to Kumar Electronics | **Generate E-Way Bill** → mode **Road**, transporter Konkan Roadlines, vehicle `MH12AB1234`, distance 640 → **Generate E-Way Bill** | "E-way bill generated"; validity preview "4 days · valid to <date>" (one day per 200 km, ending at midnight) | happy [sim] |
 | EWB-011 | Validity edges | | | Distance 200, then 201, then 400, then 401 | 1 day, 2 days, 2 days, 3 days | edge |
 | EWB-012 | Over-dimensional cargo | | | Cargo **Over-dimensional**, 1,180 km | 59 days ("one day per 20 km, or part thereof") | edge |
 | EWB-013 | Distance limit | | | 4,001 km | "The portal accepts at most 4000 km on one bill" | validation |
@@ -107,7 +107,7 @@ All findings are listed at once, with "Fix N problems before reporting."
 | EWB-034 | Extend inside the window | | Demo "expiring soon" bill (within 8 h) | **Extend validity** → reason **Transhipment**, distance left 150, current place and PIN → **Continue** | "Validity extended"; new validity counted from now for 150 km (1 day); History "Extended · Transhipment" | happy [sim] |
 | EWB-035 | Extend up to 8 h after expiry | | Expired less than 8 h ago | Extend | Allowed | edge |
 | EWB-036 | Extend too late | | Expired more than 8 h ago | Extend | "Extension closed eight hours after expiry" | validation |
-| EWB-037 | Cancel within 24 h | Accountant | Fresh bill | **Cancel this bill** → reason **Order cancelled** → **Cancel the bill** | "E-way bill cancelled"; status **Cancelled**; intro text shows the deadline | happy [sim] |
+| EWB-037 | Cancel within 24 h | Accountant | Fresh bill | **Cancel This Bill** → reason **Order cancelled** → **Cancel the Bill** | "E-way bill cancelled"; status **Cancelled**; intro text shows the deadline | happy [sim] |
 | EWB-038 | Cancel after 24 h | | Bill over 24 h old | Cancel | "The 24-hour cancellation window has closed" | validation |
 | EWB-039 | Cancel twice | | Cancelled | Cancel | "The bill has already been cancelled" | validation |
 | EWB-040 | Regenerate after cancel | | EWB-037 | **Raise a new e-way bill** | New bill linked to the same document (demo has a "regenerated" case) | happy [sim] |
@@ -158,16 +158,16 @@ All findings are listed at once, with "Fix N problems before reporting."
 |---|---|---|---|---|---|---|
 | GST-030 | Switches and thresholds | Admin | | **Settings › GST & e-invoicing › E-invoicing & e-way bill** → change turnover, thresholds, window → **Save** | "Compliance settings saved" | happy |
 | GST-031 | Credentials | Admin | | Enter usernames and passwords → **Save credentials** | "Credentials saved. They are encrypted on the server and never shown again."; later "Connected as <username>" | happy |
-| GST-032 | Test without credentials | | Blank | **Test connection** | "Enter the portal username and password first." | validation |
-| GST-033 | Test connection | | GST-031 | **Test connection** | "Connected." or "Could not sign in to the portal." [sim] | happy |
+| GST-032 | Test without credentials | | Blank | **Test Connection** | "Enter the portal username and password first." | validation |
+| GST-033 | Test connection | | GST-031 | **Test Connection** | "Connected." or "Could not sign in to the portal." [sim] | happy |
 | GST-034 | Accountant can't change settings | Accountant | | Save settings | Refused (owner or admin) | permission |
-| GST-035 | Add a transporter | Accountant | | **Settings › GST & e-invoicing › Transporters › Add a transporter** → name, ID `27AABCT5512M1Z6` | "Transporter added"; offered in Part-B and as **Default transporter** | happy |
+| GST-035 | Add a transporter | Accountant | | **Settings › GST & e-invoicing › Transporters › Add a Transporter** → name, ID `27AABCT5512M1Z6` | "Transporter added"; offered in Part-B and as **Default transporter** | happy |
 | GST-036 | Bad transporter ID | | | ID `XYZ` | "Transporter ID must be a valid 15-character GSTIN or TRANSIN" | validation |
 | GST-037 | GSTIN lookup | | Production | Look up a GSTIN | Falls back to manual entry if the lookup is unavailable (503). **Blocked** for PIN and distance lookup | edge |
 | GST-038 | Credentials per portal | Admin | | **Portal credentials**: tabs **E-invoice** and **E-way bill**; save a different login on each | Each tab shows its own "Connected as <username>" | happy |
 | GST-039 | Keep a saved password | | GST-031 | Save again with the password blank | "Already saved. Type a new password only to change the login." | edge |
 | GST-040 | Duplicate transporter ID | | GST-035 | Add another with the same ID | "Another transporter already has this ID" | validation |
-| GST-041 | Vehicles master | Accountant | | **Settings › Business setup › Vehicles › Add vehicle** `MH04XY1111` | "Vehicle saved"; offered on expenses and documents, not on the e-way bill (vehicle number is typed there) | happy |
+| GST-041 | Vehicles master | Accountant | | **Settings › Business Setup › Vehicles › Add Vehicle** `MH04XY1111` | "Vehicle saved"; offered on expenses and documents, not on the e-way bill (vehicle number is typed there) | happy |
 
 ### Exports, SEZ and the LUT
 

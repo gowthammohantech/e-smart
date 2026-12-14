@@ -20,7 +20,7 @@ Where your books are kept, how to take a copy of them, and what happens to them 
 **Goal:** take a full copy of one business's books, for an auditor, for Tally, or for safekeeping.
 **Who / plan:** owner or admin · every plan · needs a connection.
 
-**More › Data › Backup & export**
+**More › Data › Backup & Export**
 
 **Steps**
 1. Check **What's included**: counts of **Customers & suppliers**, **Items**, **Documents**, **Payments**, **Expenses**, **Stock movements** and **Audit events**.
@@ -28,7 +28,7 @@ Where your books are kept, how to take a copy of them, and what happens to them 
    - **Machine-readable JSON**: full records, ready to import elsewhere.
    - **CSV files**: every table as a CSV file, zipped together.
    - **Tally XML**: ledgers and vouchers to import into Tally.
-   - The **Export this business** button at the foot exports JSON.
+   - The **Export This Business** button at the foot exports JSON.
 3. Confirm **Export company data?** with **Export**. The package contains customer details and financial records, so share it only with people who should see them.
 4. You see **Preparing your export…**, then **Export package prepared**. 📱 The file is offered for sharing. 🖥 It downloads in a new tab.
 
@@ -49,12 +49,12 @@ Where your books are kept, how to take a copy of them, and what happens to them 
 **Who / plan:** owner or admin · every plan.
 
 **Steps**
-1. **Backup & export › Automatic backup**.
+1. **Backup & Export › Automatic backup**.
 2. Switch on **Back up automatically**. The card shows **Nightly**.
 
 **What happens**
 - About once a day the server makes a JSON backup of the business and keeps it for 35 days.
-- You get a **Backup ready** notification. Tapping it opens **Backup & export**.
+- You get a **Backup ready** notification. Tapping it opens **Backup & Export**.
 - The card shows **Last backup 〈when〉**, or **No backup has run yet.**
 - Backups stop while a business is archived, and never run for the public demo.
 
@@ -91,12 +91,12 @@ Financial records under statutory retention are kept even if you remove them fro
 - Take an export first if you'll need the records ([Export a business](#export-a-business)).
 
 **Steps**
-1. **More › Business setup › Business profile**, scroll to **Close this business**.
+1. **More › Business Setup › Business Profile**, scroll to **Close this business**.
 2. Tap **Archive this business**.
 3. Read **Archive 〈name〉?**. Tap **Download a backup first** if you want one.
 4. **Type 〈name〉 to confirm.** Upper or lower case doesn't matter.
 5. Prove it's you: enter your password, or ask for a code by text and enter it.
-6. Tap **Archive business**. You see **Archiving…**, then **Business archived**.
+6. Tap **Archive Business**. You see **Archiving…**, then **Business archived**.
 
 **What happens**
 - Its subscription is cancelled now, and the business moves to the Free plan.
@@ -118,7 +118,7 @@ Financial records under statutory retention are kept even if you remove them fro
 **Who / plan:** the owner, on the account the business belongs to.
 
 **Steps**
-1. Open any open business, then **Business profile › Close this business**.
+1. Open any open business, then **Business Profile › Close this business**.
 2. Each archived business is listed with **Archived 〈date〉 · erased after 〈date〉**.
 3. Tap **Restore**. You see **Business restored**.
 
@@ -146,10 +146,10 @@ To look at an archived business's books, or export them, restore it first. The a
 **Who / plan:** everyone, for themselves · needs a connection.
 
 **Steps**
-1. **Your profile › Delete account**.
+1. **Your Profile › Delete account**.
 2. Read **Delete your account?**. Tap **Download a backup first** if you'll need the records.
 3. Enter **Your password**, or tap **Use a code sent to my phone instead** and **Send a code to 〈phone〉**.
-4. **Type DELETE to confirm**, then tap **Delete my account**. You see **Your account was deleted.**
+4. **Type DELETE to confirm**, then tap **Delete My Account**. You see **Your account was deleted.**
 
 **What happens**
 - Your name, email, phone and logins are erased, and you're signed out on every device. This can't be undone.

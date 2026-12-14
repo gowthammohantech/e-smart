@@ -46,8 +46,8 @@ The app is online only. Saving, finalising, sharing and every other action needs
 
 **Steps** (📱 the phone uses a 4-step wizard: **Who → What → Tax & terms → Review**. 🖥 Desktop shows **Who**, **What** and **Tax & terms** on one page, with the review summary and totals kept in view on the right.)
 
-1. **Sales › Invoices › New invoice**, or **+ Invoice** on the Sales tab, or **Home › New invoice**.
-2. **Who:** tap **Select customer**.
+1. **Sales › Invoices › New Invoice**, or **+ Invoice** on the Sales tab, or **Home › New Invoice**.
+2. **Who:** tap **Select Customer**.
    - Search your contacts, or tap **Add new customer**. The customer you save becomes the invoice's customer.
    - The card shows the customer's terms badge (*30d terms*), and their currency if it isn't yours.
 3. Check the header fields:
@@ -61,20 +61,20 @@ The app is online only. Saving, finalising, sharing and every other action needs
    | **Place of supply** | Defaults to the customer's billing state. *Decides whether IGST or CGST + SGST applies.* |
    | **Currency** | Smart Pro and above; see 5.9 |
 
-4. **What:** tap **Add item**.
+4. **What:** tap **Add Item**.
    - Choose from the catalogue. You can tick several items, then tap **Add 3 items**.
-   - Or tap **One-off line**, or **New item** to create an item and come back with it on the invoice.
+   - Or tap **One-Off Line**, or **New Item** to create an item and come back with it on the invoice.
    - The picker shows the stock at this branch on the invoice date: *12 Nos in stock*, *Low stock · 3 Nos left* or *Out of stock*. An out-of-stock item can't be picked unless negative stock is allowed.
    - **Rates are**: **Before tax** or **Tax included** sets every line at once. If the lines disagree you see *Some lines include tax and some don’t. Pick one to set them all.*
 5. Edit a line:
    - 📱 Change the quantity with the − / + buttons on the line, or tap the line to open it.
    - 🖥 Type straight into the line grid. *Enter moves down a column; on the last line it adds an item.* **More details** opens the full line.
-   - In the full line: **Quantity**, **Unit**, **Rate**, **Rate includes tax**, **Discount** (% or amount), **Tax rate**, **HSN code** / **SAC code** (*Taken from the item master*) and **Description**. Then tap **Save line**. **Remove** asks *Remove this line?* first.
+   - In the full line: **Quantity**, **Unit**, **Rate**, **Rate includes tax**, **Discount** (% or amount), **Tax rate**, **HSN code** / **SAC code** (*Taken from the item master*) and **Description**. Then tap **Save Line**. **Remove** asks *Remove this line?* first.
 6. **Tax & terms:**
    - **Reverse charge**, for a supply where *The buyer pays this GST to the government*.
    - **TDS the customer will deduct** and **TCS (income tax)**: see 5.17.
    - **Cost centre** and **Vehicle**, when your business uses them, and your own custom fields.
-   - **Paid into** shows the bank details printed on the invoice, with **Change in settings** (or **Add bank details**). With a UPI ID on an INR invoice: *UPI QR for the total prints on the invoice*. See [27 — Invoice design](27-invoice-design.md#277-bank-details-and-the-upi-qr).
+   - **Paid into** shows the bank details printed on the invoice, with **Change in Settings** (or **Add Bank Details**). With a UPI ID on an INR invoice: *UPI QR for the total prints on the invoice*. See [27 — Invoice design](27-invoice-design.md#277-bank-details-and-the-upi-qr).
    - **Discount on total**, as % or an amount.
    - **Other charges**: freight, packing or installation. See 5.18 for how they are taxed.
    - **Round off the total**: **Auto**, or **Manual** with a **Round-off amount**. A negative amount rounds down, for example −0.40.
@@ -83,9 +83,9 @@ The app is online only. Saving, finalising, sharing and every other action needs
 7. **Review:** check the number the invoice will get, the tax badge (**CGST + SGST**, **IGST**, **Zero-rated** or **No tax**), and the totals:
    - Subtotal → line discounts → **Taxable value** → tax → discount on total → other charges → TCS → round off → **Total**.
    - If the invoice takes the customer past their credit limit, a warning shows here already.
-8. Tap **Save draft** to finish later, **Save invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
+8. Tap **Save Draft** to finish later, **Save Invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
    - **Finalise this invoice?** asks you to confirm: *A permanent number will be assigned and the invoice can no longer be edited freely.*
-   - 📱 **Save draft** is also in the header on every step before Review.
+   - 📱 **Save Draft** is also in the header on every step before Review.
    - 🖥 **Ctrl/⌘+S** saves the draft and **Ctrl/⌘+Enter** opens the issue confirmation.
    - Leaving with unsaved changes asks you first.
 
@@ -107,7 +107,7 @@ The app is online only. Saving, finalising, sharing and every other action needs
 | *Not enough stock on {date}: …* | Add stock, change the branch, or turn on **Allow negative stock** in the business profile |
 | *Can't be before {date}, the opening stock date of {item}* | Date the invoice on or after the item's opening stock date |
 | *Can't be before the document date, {date}* | The due date is before the invoice date |
-| **Credit limit exceeded**: *… has a credit limit of … With this invoice they would owe …* | A warning only. Tap **Continue anyway** |
+| **Credit limit exceeded**: *… has a credit limit of … With this invoice they would owe …* | A warning only. Tap **Continue Anyway** |
 | *Round-off must be less than ₹1.00 either way.* | Manual round-off is limited to less than one unit |
 | *Not saved: can't reach the server. Try again when online.* | You lost the connection; nothing was saved and no number was used |
 
@@ -145,9 +145,9 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. **Sales › Quotations › New quotation**, or **Home › New quote**.
+1. **Sales › Quotations › New quotation**, or **Home › New Quote**.
 2. Fill it in as for an invoice (5.1). Quotations have **Valid until** (default: 15 days) instead of a due date.
-3. **Save draft**, or **Mark as sent**. This numbers the quotation (`QT/2026-27/…`) and sets it to **Sent**. **Save & send** does the same and emails it.
+3. **Save Draft**, or **Mark as Sent**. This numbers the quotation (`QT/2026-27/…`) and sets it to **Sent**. **Save & send** does the same and emails it.
 
 **What happens**
 - Sending a draft quotation by email from the app also numbers it and marks it **Sent**.
@@ -165,9 +165,9 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. **Sales › Proforma invoices › New**, or on a quotation **Actions › Make a proforma invoice**.
+1. **Sales › Proforma Invoices › New**, or on a quotation **Actions › Make a proforma invoice**.
 2. Fill it in like a quotation, with **Valid until**.
-3. **Mark as sent** numbers it (`PI/2026-27/…`).
+3. **Mark as Sent** numbers it (`PI/2026-27/…`).
 4. Record any advance the customer pays as a payment against the customer (see [07 — Payments](07-payments.md)).
 5. When you deliver or bill, use **Convert to sales order** or **Convert to invoice**.
 
@@ -180,8 +180,8 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Goal:** Confirm what the customer has ordered before you deliver.
 
 **Steps**
-1. **Sales › Sales orders › New sales order**, or convert a quotation or proforma.
-2. **Confirm order**. The order is numbered and goes straight to **Confirmed**.
+1. **Sales › Sales Orders › New sales order**, or convert a quotation or proforma.
+2. **Confirm Order**. The order is numbered and goes straight to **Confirmed**.
 3. When everything has gone out, use **Change status** to mark it **Fulfilled**.
 
 ### 5.6 Create a delivery note
@@ -190,7 +190,7 @@ The total is the same; only the split changes. If the goods are delivered somewh
 
 **Steps**
 1. **Sales › Delivery notes › New delivery note**, or **Create delivery note** from a sales order.
-2. **Mark delivered**. The note is numbered and goes straight to **Delivered**.
+2. **Mark Delivered**. The note is numbered and goes straight to **Delivered**.
 
 **What happens**
 - The stock leaves when the delivery note is marked delivered.
@@ -206,7 +206,7 @@ Open any document from its list.
 - 📱 The screen shows the header, what is outstanding, the lines, totals, payments, compliance and notes. The bar at the foot has **Actions** and the main action.
 - 🖥 The page has **Details** and **Preview** tabs. **Edit**, **Actions** and the main action sit in the page header.
 
-The main action is **Save invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
+The main action is **Save Invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
 
 ### 5.7 Convert to the next step
 
@@ -235,7 +235,7 @@ The main action is **Save invoice** (or the kind's own finalise word) on a draft
 - **Edit** works on any draft.
 - **Delete draft** asks *Delete this draft?* (*Drafts are not numbered, so nothing is left behind.*) and then shows *Draft deleted*.
 - An issued quotation, order, delivery note, return or note can't be edited. Tapping **Edit** says *An issued quotation can't be changed. Duplicate it to start again, or cancel it.* Issued invoices are different: see 5.16.
-- 🖥 In a list, tick several rows to **Export CSV**, **Mark sent** (quotations and proformas) or **Delete drafts** in one go. Rows that aren't drafts are left alone.
+- 🖥 In a list, tick several rows to **Export CSV**, **Mark Sent** (quotations and proformas) or **Delete Drafts** in one go. Rows that aren't drafts are left alone.
 
 ### 5.10 Invoice in a foreign currency
 
@@ -243,9 +243,9 @@ The main action is **Save invoice** (or the kind's own finalise word) on a draft
 **Who / plan:** Smart Pro or Smart Business. Multi-currency is a Pro feature; on Free and Basic the **Currency** field isn't shown.
 
 **Example:** **Harbour Supplies FZE** (Dubai, AED).
-1. Start a **New invoice** and pick **Harbour Supplies FZE**. The prices of the items are converted into AED.
+1. Start a **New Invoice** and pick **Harbour Supplies FZE**. The prices of the items are converted into AED.
 2. **Place of supply** shows **Other country (export)**, because the contact is overseas.
-3. **Currency** shows *AED · 1 AED = 23.8500 INR*. The **Exchange rate** comes from **Settings › Currencies & rates** for the invoice date, and you can change it on this invoice. *The rate is stored on the document so it stays reproducible.*
+3. **Currency** shows *AED · 1 AED = 23.8500 INR*. The **Exchange rate** comes from **Settings › Currencies & Rates** for the invoice date, and you can change it on this invoice. *The rate is stored on the document so it stays reproducible.*
 4. The totals show *≈ ₹… at 1 AED = 23.85 INR*. The issued invoice carries the badge *AED @ 23.85*.
 
 **What happens**
@@ -260,7 +260,7 @@ From a finalised document's **Actions** (or the main button for the PDF):
 | Action | What happens |
 |---|---|
 | **Share PDF** (📱) / **Save as PDF** (🖥) | The server makes the PDF in the document's template, in English or Tamil to match your app language. It includes the IRN, signed QR, e-way bill number and UPI QR when present. 📱 It opens the share sheet; 🖥 it downloads (*PDF downloaded*). |
-| **Preview document** | Opens the print preview, where you can pick the **Template** and the **Copy**, then **Print** or save the PDF. See [27 — Invoice design](27-invoice-design.md). |
+| **Preview Document** | Opens the print preview, where you can pick the **Template** and the **Copy**, then **Print** or save the PDF. See [27 — Invoice design](27-invoice-design.md). |
 | **Send by email** | If the customer has an email address, the server emails them a designed message with the business logo, the amount, and buttons to view the document and download the PDF: *On its way to the customer*. Without an email address on file, your own mail app opens with the message filled in. |
 | **Send on WhatsApp** | Your own WhatsApp opens (📱 the app, 🖥 WhatsApp Web) with *Invoice INV/… — ₹…* and a link to the document, addressed to the customer's phone number. You press send. |
 | **Copy link** (🖥) / **Share link** (📱) | A link to the PDF, valid for 7 days (*Link copied*). |
@@ -279,7 +279,7 @@ From a finalised document's **Actions** (or the main button for the PDF):
 
 ### 5.12 Record a payment against an invoice
 
-On an issued invoice with a balance, tap **Record payment** in the outstanding card. The payment form opens with the customer and invoice already filled in (see [07 — Payments](07-payments.md)).
+On an issued invoice with a balance, tap **Record Payment** in the outstanding card. The payment form opens with the customer and invoice already filled in (see [07 — Payments](07-payments.md)).
 - If the customer holds an advance, **Adjust advance (₹…)** applies it instead.
 - On a draft: *Issue it first to record a payment.*
 - On a paid invoice: *Nothing is due on this document.*
@@ -293,7 +293,7 @@ On an issued invoice with a balance, tap **Record payment** in the outstanding c
 
 **Cancel**
 1. **Actions › Cancel invoice** (the kind's own name).
-2. Confirm **Cancel INV/…?** with **Cancel document**.
+2. Confirm **Cancel INV/…?** with **Cancel Document**.
 
 *The number stays reserved and the document is kept for your audit trail, but it no longer counts towards your books.*
 
@@ -319,12 +319,12 @@ More rules:
 
 **Steps**
 1. Start the return in one of two ways:
-   - **Sales › Sales returns › New sales return**: *Pick the invoice being returned.* Search by number or party.
+   - **Sales › Sales Returns › New sales return**: *Pick the invoice being returned.* Search by number or party.
    - On the invoice: **Actions › Create a return**.
 2. If the invoice has several lines, **Which lines?** asks which ones are coming back (*Untick the lines this doesn't cover*). Tap **Create return**: *Return draft created*.
 3. Lower the quantities to what is actually coming back. The most you can return on a line is the quantity invoiced: *Up to 10 can be returned*.
-4. **Save draft**. An unfinalised return shows as **Requested**.
-5. **Approve return**. The return is numbered (`CRN/2026-27/…`) and becomes **Approved**.
+4. **Save Draft**. An unfinalised return shows as **Requested**.
+5. **Approve Return**. The return is numbered (`CRN/2026-27/…`) and becomes **Approved**.
 6. When it is settled, use **Change status** to mark it **Processed**.
 
 **What happens**
@@ -343,10 +343,10 @@ More rules:
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. On the invoice: **Actions › Raise a credit note** or **Raise a debit note**. Or **Sales › Credit notes › New credit note** (or **Debit notes**) and pick the invoice. A note can also be raised **Without an invoice**, *for a discount over a period or a rate change that isn't against one invoice*.
+1. On the invoice: **Actions › Raise a credit note** or **Raise a debit note**. Or **Sales › Credit Notes › New credit note** (or **Debit notes**) and pick the invoice. A note can also be raised **Without an invoice**, *for a discount over a period or a rate change that isn't against one invoice*.
 2. The invoice's lines are copied in. Change them to the amount being credited or charged.
 3. Pick the **Reason**: **Discount after the sale**, **Price change**, **Tax charged wrongly**, **Short or faulty supply** or **Other**. It prints on the note.
-4. **Issue credit note** / **Issue debit note**.
+4. **Issue Credit Note** / **Issue Debit Note**.
 
 **What happens:** a credit note lowers what the invoice still owes; a debit note is a new amount the customer owes and is paid like an invoice. The GST treatment, direct notes "with GST" or "no GST", and applying a direct credit note to invoices are covered in [20 — TDS, reverse charge, credit & adjustments](20-tds-rcm-itc.md).
 
@@ -358,7 +358,7 @@ More rules:
 **Steps**
 1. Open the invoice and tap **Edit** (or **Edit this invoice** on the toast after issuing).
 2. Change anything: customer, date, lines, charges, TCS, expected TDS.
-3. Tap **Save changes**: *Invoice updated*.
+3. Tap **Save Changes**: *Invoice updated*.
 
 **What happens:** the invoice is worked out again under the same number and branch. Its stock is taken back and posted again, the books are updated, and the audit trail keeps the invoice before and after (RULES 6.23).
 
@@ -442,14 +442,14 @@ Invoices your customers still owed when you started using the app are imported a
 - **Filters**: **Status** chips, **Date range** (Today, Last 7 days, This month, Last 90 days, This financial year, Custom, …), **Branch** and customer. Tap **Apply**, or **Reset**.
 - The list follows the branch picked in the top bar (*Branch: Mumbai — Head office*; clear it to see all branches).
 - 📱 Each issued invoice row shows what it still owes (*₹2,124.00 due 12 Dec*).
-- The list footer shows the count and total of what you're looking at. **Load more** fetches the next page.
+- The list footer shows the count and total of what you're looking at. **Load More** fetches the next page.
 - 🖥 Desktop shows a sortable table with **Number, Customer, Date, Due, Status, Amount, Balance due**.
 
 Filters are kept in the page address, so a filtered list can be bookmarked or shared with a colleague.
 
 ### 5.22 Start a sale from somewhere else
 
-- From an item: **Sell this item** (see [09 — Items & stock](09-items-and-stock.md)).
+- From an item: **Sell This Item** (see [09 — Items & stock](09-items-and-stock.md)).
 - From a customer: open them in **People**, then start a new document. The customer is filled in.
 - From **Receivables**, to chase what is already owed (see [07 — Payments](07-payments.md)).
 

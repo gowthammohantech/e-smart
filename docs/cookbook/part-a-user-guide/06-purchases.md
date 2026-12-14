@@ -29,11 +29,11 @@ The Finalise button says what it does for each kind:
 
 | Kind | Finalise button | Status after |
 |---|---|---|
-| Purchase order | **Confirm order** | Confirmed |
-| Goods receipt | **Mark received** | Received |
-| Purchase bill | **Record bill** | Issued |
-| Purchase return | **Approve return** | Approved |
-| Supplier credit or debit note | **Record credit note** / **Record debit note** | Issued |
+| Purchase order | **Confirm Order** | Confirmed |
+| Goods receipt | **Mark Received** | Received |
+| Purchase bill | **Record Bill** | Issued |
+| Purchase return | **Approve Return** | Approved |
+| Supplier credit or debit note | **Record Credit Note** / **Record Debit Note** | Issued |
 
 A draft has no number yet; the list shows it as a draft. The number is given when it is finalised.
 
@@ -47,8 +47,8 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Before you start:** The supplier exists, or you add them from the editor. For TDS on bills, your TAN is in the business profile.
 
 **Steps**
-1. **Buy › Purchase bills › New purchase bill**, or **+ Bill** on the Buy tab.
-2. **Select supplier**, or add a new one.
+1. **Buy › Purchase Bills › New Purchase Bill**, or **+ Bill** on the Buy tab.
+2. **Select Supplier**, or add a new one.
 3. Fill in the header:
 
    | Field | Notes |
@@ -65,14 +65,14 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
    - **Input Service Distributor invoice**, for a credit your ISD passed on (registered supplier, not an import).
    - Bill of entry, for imports (6.8).
    - Vehicle, cost centre, notes, attachments and custom fields.
-6. Tap **Record bill** and confirm.
+6. Tap **Record Bill** and confirm.
 
 **What happens**
 - The bill gets your own number, for example `BILL/2026-27/0011`, and becomes **Issued**.
 - It appears in **Payables** and on the supplier's statement ([08](08-contacts.md)).
 - Stock-tracked goods come into stock at the bill's branch, unless a goods receipt already brought them in (6.3).
 - The purchase cost feeds the item's cost (moving average, or first in, first out if the business uses FIFO; see [09 — Items & stock](09-items-and-stock.md#912-how-stock-is-valued)). GST that can't be claimed on stocked goods is part of their cost (RULES 6.27).
-- The toast offers **Pay supplier**.
+- The toast offers **Pay Supplier**.
 - If the bill has capital-goods lines, the bill shows *Capital goods worth ₹… on this bill are in your fixed assets. Add them to the register so they depreciate.* with **Add to fixed asset register** (see [23 — Fixed assets](23-fixed-assets.md)).
 
 **Rules & gotchas**
@@ -97,9 +97,9 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Who / plan:** Owner, Admin, Accountant or Sales, on Smart Pro and above.
 
 **Steps**
-1. **Buy › Purchase orders › New purchase order**.
-   - Or from **Stock › Low stock › Raise a purchase order**, which suggests quantities to bring each item up to twice its reorder level.
-2. Fill it in, then tap **Confirm order**. It is numbered (`PO/…`) and becomes **Confirmed**.
+1. **Buy › Purchase Orders › New Purchase Order**.
+   - Or from **Stock › Low Stock › Raise a purchase order**, which suggests quantities to bring each item up to twice its reorder level.
+2. Fill it in, then tap **Confirm Order**. It is numbered (`PO/…`) and becomes **Confirmed**.
 3. Share the PDF with the supplier (**Share PDF** or send it by email).
 4. When the goods arrive, use **Actions › Create goods receipt**. If the bill comes with the goods, use **Convert to bill** instead.
 
@@ -119,9 +119,9 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Steps**
 1. Start the receipt either way:
    - From the purchase order: **Actions › Create goods receipt**. You see *Created a draft goods receipt* with the order's lines.
-   - **Buy › Goods receipts › New goods receipt**.
-2. Change the quantities to what actually arrived, then tap **Mark received**. It is numbered (`GRN/…`) and becomes **Received**.
-3. When the supplier's bill arrives, open the receipt and tap **Convert to bill**. Check the draft bill, enter **Supplier document number**, and tap **Record bill**.
+   - **Buy › Goods Receipts › New goods receipt**.
+2. Change the quantities to what actually arrived, then tap **Mark Received**. It is numbered (`GRN/…`) and becomes **Received**.
+3. When the supplier's bill arrives, open the receipt and tap **Convert to bill**. Check the draft bill, enter **Supplier document number**, and tap **Record Bill**.
 4. Mark the receipt **Billed** with **Change status** if you want the list to show it as done. It doesn't change by itself.
 
 **What happens**
@@ -141,9 +141,9 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Steps**
 1. Start the return either way:
    - On the bill: **Actions › Create a return**.
-   - **Buy › Purchase returns › New purchase return**, then pick the bill: *Pick the bill being returned. Its lines are copied into the return, where you can reduce quantities or remove lines.*
+   - **Buy › Purchase Returns › New purchase return**, then pick the bill: *Pick the bill being returned. Its lines are copied into the return, where you can reduce quantities or remove lines.*
 2. Reduce the quantities to what is going back. You can't return more than was billed: *Cannot exceed …, the quantity on the original document*.
-3. Saved as a draft, it shows as **Requested**. Tap **Approve return**: it is numbered (`DRN/…`) and becomes **Approved**.
+3. Saved as a draft, it shows as **Requested**. Tap **Approve Return**: it is numbered (`DRN/…`) and becomes **Approved**.
 4. Mark it **Processed** with **Change status** when the supplier has settled it.
 
 **What happens** (when it is approved)
@@ -161,23 +161,23 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Goal:** Skip typing: photograph the bill and let the app read it.
 
 **Steps**
-1. **Buy › Scan a bill**.
+1. **Buy › Scan a Bill**.
    - 📱 Take a photo or choose one.
    - 🖥 Choose a clear photo or scan of the bill. If it can't be read in the browser, scan it with the phone app.
-2. Check the fields, then tap **Create bill**.
-3. A **New purchase bill** opens, filled in: the supplier (found by GSTIN or name), the date, their number and the lines read off it, with the image attached. Check it, then **Record bill**.
+2. Check the fields, then tap **Create Bill**.
+3. A **New Purchase Bill** opens, filled in: the supplier (found by GSTIN or name), the date, their number and the lines read off it, with the image attached. Check it, then **Record Bill**.
 
 Nothing is saved until you finish the form. The full recipe is in [10 — Expenses & bill scanning](10-expenses-and-ocr.md).
 
 ### 6.6 Buy a particular item
 
-Open the item under **Stock** and tap **Buy this item**. A new purchase bill opens with that item on it (see [09 — Items & stock](09-items-and-stock.md)).
+Open the item under **Stock** and tap **Buy This Item**. A new purchase bill opens with that item on it (see [09 — Items & stock](09-items-and-stock.md)).
 
 ### 6.7 Pay a supplier
 
-On an issued bill with a balance, the payment card shows **Outstanding** and **Paid**, and the button **Pay supplier** (see [07 — Payments](07-payments.md#73-pay-a-supplier)). If the supplier holds an advance you paid earlier, **Adjust advance (₹…)** applies it to this bill instead ([07](07-payments.md#74-use-an-advance-against-new-documents)).
+On an issued bill with a balance, the payment card shows **Outstanding** and **Paid**, and the button **Pay Supplier** (see [07 — Payments](07-payments.md#73-pay-a-supplier)). If the supplier holds an advance you paid earlier, **Adjust advance (₹…)** applies it to this bill instead ([07](07-payments.md#74-use-an-advance-against-new-documents)).
 
-On 🖥 the Purchase bills list, a bill with a balance has **Pay supplier** in its row menu.
+On 🖥 the Purchase bills list, a bill with a balance has **Pay Supplier** in its row menu.
 
 ### 6.8 Record an import bill
 
@@ -186,19 +186,19 @@ On 🖥 the Purchase bills list, a bill with a balance has **Pay supplier** in i
 **Steps**
 1. New purchase bill from an overseas supplier, or with place of supply **96**. You see *Import from abroad — no GST on the supplier's bill (IGST is paid at customs).*
 2. Enter the bill of entry: **Bill of entry number**, **Bill of entry date**, **Port code**, **Assessable value**, **IGST paid at customs** and **Cess paid at customs**.
-3. **Record bill**.
+3. **Record Bill**.
 
 **What happens:** The customs IGST and cess are your input credit (GSTR-3B 4A(1)), matched to GSTR-2B on the bill of entry number (RULES 7.11; see [21 — GST returns](21-gst-returns.md)).
 
 ### 6.9 Bring in bills you owed before you started
 
-Bills that were still unpaid when you started these books are imported one by one as **opening bills**: **Money › Payables › Import outstanding** (RULES 6.12). They go on the supplier's account and in Payables, and are paid like any bill, but never count as purchases or GST. See [26 — Imports & opening balances](26-imports-and-opening-balances.md).
+Bills that were still unpaid when you started these books are imported one by one as **opening bills**: **Money › Payables › Import Outstanding** (RULES 6.12). They go on the supplier's account and in Payables, and are paid like any bill, but never count as purchases or GST. See [26 — Imports & opening balances](26-imports-and-opening-balances.md).
 
 ### 6.10 Cancel or delete a purchase document
 
 - **Delete draft** removes a draft. Drafts have no number, so nothing is left behind.
-- **Cancel document** on an issued bill: *The number stays reserved and the document is kept for your audit trail, but it no longer counts towards your books.* It is refused while a payment or a live return stands against the bill. Delete the payment or cancel the return first.
-- 🖥 On a list, tick drafts and use **Delete drafts** to remove several at once. **Export CSV** exports the ticked rows.
+- **Cancel Document** on an issued bill: *The number stays reserved and the document is kept for your audit trail, but it no longer counts towards your books.* It is refused while a payment or a live return stands against the bill. Delete the payment or cancel the return first.
+- 🖥 On a list, tick drafts and use **Delete Drafts** to remove several at once. **Export CSV** exports the ticked rows.
 
 ---
 

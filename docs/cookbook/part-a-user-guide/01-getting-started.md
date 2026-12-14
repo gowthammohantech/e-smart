@@ -3,14 +3,14 @@
 One Elixir Books Smart account can hold as many businesses as you need. The same account works in the web app, on Android and on iPhone. The app is online only: it needs an internet connection to sign in and to save anything, and it keeps nothing on the device. This chapter covers trying the demo, creating an account, signing in and out, and keeping your sign-in safe.
 
 When you open the app you land on one of these screens:
-- **Not signed in:** the **Welcome** screen (*Invoices, payments and stock — with Lixi, your AI assistant, keeping an eye on the books.*), with **Get started** and **I already have an account**.
+- **Not signed in:** the **Welcome** screen (*Invoices, payments and stock — with Lixi, your AI assistant, keeping an eye on the books.*), with **Get Started** and **I already have an account**.
 - **Signed in, business not set up yet:** [Onboarding](02-onboarding.md).
 - **Signed in and set up:** your **Home** dashboard ([04](04-home-dashboard.md)).
 
 While the app opens it may show one of these instead:
-- **You're offline** (*Elixir Books Smart needs an internet connection…*) with **Try again**. Your sign-in is kept; tap **Try again** once you are back online.
+- **You're offline** (*Elixir Books Smart needs an internet connection…*) with **Try Again**. Your sign-in is kept; tap **Try Again** once you are back online.
 - **The server is busy** (*It couldn't open your books just now. We'll try again in a few seconds.*). It retries by itself.
-- **Update required** (*This version of the app is no longer supported…*) with **Update the app** (opens the app store) or, in a browser, **Reload**. See 1.11.
+- **Update required** (*This version of the app is no longer supported…*) with **Update the App** (opens the app store) or, in a browser, **Reload**. See 1.11.
 - **Loading your books…** in the header, while the business's setup arrives after sign-in. Screens show grey placeholders (shimmer) until their data is in, never zeroes or another business's data.
 
 ---
@@ -28,7 +28,7 @@ While the app opens it may show one of these instead:
 
 **What happens**
 - You are signed in to the public demo. A blue **Demo** chip shows in the header (top bar on desktop).
-- Tap **Demo** to read *You're exploring a demo*: *Eight sample businesses, one of each type, with six months of sales, purchases, payments, stock, books and GST.* From there choose **Create your free account** (signs you out of the demo and opens sign-up) or **Keep exploring**.
+- Tap **Demo** to read *You're exploring a demo*: *Eight sample businesses, one of each type, with six months of sales, purchases, payments, stock, books and GST.* From there choose **Create your free account** (signs you out of the demo and opens sign-up) or **Keep Exploring**.
 - The eight businesses, one per business type, all on the Smart Business plan so every module is open:
 
   | Business | Type | Branches |
@@ -61,14 +61,14 @@ While the app opens it may show one of these instead:
 **Before you start:** Have an email address you can open, and your mobile number.
 
 **Steps**
-1. On **Welcome**, tap **Get started**. (Or on **Welcome back**, tap **Create an account** under **New here?**)
+1. On **Welcome**, tap **Get Started**. (Or on **Welcome back**, tap **Create an account** under **New here?**)
 2. On **Create your account** (*One account can hold as many businesses as you need.*), fill in:
    - **Your name**
    - **Email**
    - **Mobile number** (*Saved to your profile. OTP sign-in works only once the number is verified.*)
    - **Password** (*At least 8 characters*)
 3. Tick **I accept the terms and privacy policy**. **Read the terms** and **Read the privacy policy** open them.
-4. Tap **Create account**.
+4. Tap **Create Account**.
 
 **What happens:** You are signed in and taken to [Onboarding](02-onboarding.md) to set up your first business.
 
@@ -106,9 +106,9 @@ While the app opens it may show one of these instead:
 
 **Steps**
 1. On **Welcome back**, switch to the **Phone OTP** tab.
-2. Enter your **Mobile number** and tap **Send code**. *We'll text you a 6-digit code.*
+2. Enter your **Mobile number** and tap **Send Code**. *We'll text you a 6-digit code.*
 3. On **Enter the code** (*We sent a 6-digit code to …*), type or paste the six digits. Pasting into the first box fills all six.
-4. Tap **Verify and continue**.
+4. Tap **Verify and Continue**.
 
 **What happens:** You are signed in.
 - If the number has no account yet, the app takes you to **Create your account** with the number already filled in and marked *Verified by OTP.* Finish sign-up within 15 minutes, or you must verify the number again.
@@ -129,10 +129,10 @@ While the app opens it may show one of these instead:
 **Who / plan:** Any user with an email address on their account.
 
 **Steps**
-1. On **Welcome back**, tap **Forgot password?**
-2. On **Reset your password**, enter your **Email** and tap **Send reset link**.
+1. On **Welcome back**, tap **Forgot Password?**
+2. On **Reset your password**, enter your **Email** and tap **Send Reset Link**.
 3. The screen changes to **Check your inbox** with the badge *Reset link sent*. Open the email **on this device**.
-4. On **Choose a new password** (*Every device you were signed in on will sign out.*), enter the **New password** and **Confirm new password**, then tap **Set password**.
+4. On **Choose a new password** (*Every device you were signed in on will sign out.*), enter the **New password** and **Confirm new password**, then tap **Set Password**.
 5. You see *Password changed. Sign in with the new one.* Sign in as in 1.3.
 
 **Rules & gotchas**
@@ -153,12 +153,12 @@ While the app opens it may show one of these instead:
 2. **Join {business}** (*{inviter} invited you to this business on Elixir Books.*) shows the **Business** and **Your role**: Owner, Admin, Accountant, Sales or Viewer.
 3. What you do next depends on whether you already have an account:
    - **New to Elixir Books:** enter a **Password** and **Confirm password**, then tap **Join**.
-   - **Already have an account:** tap **Accept invitation**.
+   - **Already have an account:** tap **Accept Invitation**.
 
 **What happens:** *You joined {business}.* The business appears in your business picker (see [03 — Finding your way around](03-navigation.md)). What you can do there depends on your role (see [14 — Team, roles & plans](14-team-roles-plans.md)).
 
 **Rules & gotchas**
-- An expired or withdrawn invitation shows **Invitation unavailable** (*This invitation is invalid or has expired. Ask for a new one.*). Ask the person who invited you to **Resend invite**.
+- An expired or withdrawn invitation shows **Invitation unavailable** (*This invitation is invalid or has expired. Ask for a new one.*). Ask the person who invited you to **Resend Invite**.
 - *By accepting, you agree to the terms and privacy policy.*
 
 ---
@@ -168,10 +168,10 @@ While the app opens it may show one of these instead:
 **Goal:** Change your name or contact details, see your businesses, and manage your sign-in, devices and privacy, all on one page.
 
 **Steps**
-1. Open **Your profile**:
+1. Open **Your Profile**:
    - 📱 **More**, then tap your name card at the top
-   - 🖥 Account menu (your avatar, top-right) › **Your profile**
-2. Edit **Name**, **Email** or **Phone**, then tap **Save changes** (*Profile updated*).
+   - 🖥 Account menu (your avatar, top-right) › **Your Profile**
+2. Edit **Name**, **Email** or **Phone**, then tap **Save Changes** (*Profile updated*).
 3. Under **Your businesses**, the one you're in is marked **Active**. Tap another to switch to it.
 4. Further down the same page:
    - **Sign-in security** (1.8)
@@ -179,7 +179,7 @@ While the app opens it may show one of these instead:
    - Your devices (1.10)
    - **Delete account** (1.13)
 
-**Rules & gotchas:** Old links to **Devices & sessions** or **Sign-in security** now open **Your profile**.
+**Rules & gotchas:** Old links to **Devices & sessions** or **Sign-in security** now open **Your Profile**.
 
 ---
 
@@ -189,14 +189,14 @@ While the app opens it may show one of these instead:
 **Who / plan:** Any user.
 
 **Steps**
-1. **Your profile › Sign-in security › Authenticator app › Turn on**.
+1. **Your Profile › Sign-in security › Authenticator app › Turn on**.
 2. *Scan this with your authenticator app, then type the 6-digit code it shows.* (*Can't scan? Enter this key instead: …*)
 3. Type the **Code from the app** and tap **Turn on**.
-4. **Save your recovery codes.** *They are shown only now; keep them somewhere safe.* Use **Copy codes**, then **I have saved them**.
+4. **Save your recovery codes.** *They are shown only now; keep them somewhere safe.* Use **Copy Codes**, then **I have saved them**.
 
 **What happens:** *Each time you sign in on a new device, you also give a code from your authenticator app.* The page shows how many recovery codes are left.
 
-**Rules & gotchas:** To turn it off, tap **Turn off** and give a **Code or recovery code** (*Authenticator turned off*).
+**Rules & gotchas:** To turn it off, tap **Turn Off** and give a **Code or recovery code** (*Authenticator turned off*).
 
 ---
 
@@ -204,7 +204,7 @@ While the app opens it may show one of these instead:
 
 **Goal:** Choose whether the app sends anonymous usage data.
 
-**Steps:** **Your profile › Share usage data**: switch it on or off. *What is shared* explains it: which screens and features you use, the app version and crash reports, tied to an ID (not your name or email) and kept in the EU. Never amounts, customers or tax numbers.
+**Steps:** **Your Profile › Share usage data**: switch it on or off. *What is shared* explains it: which screens and features you use, the app version and crash reports, tied to an ID (not your name or email) and kept in the EU. Never amounts, customers or tax numbers.
 
 ---
 
@@ -214,9 +214,9 @@ While the app opens it may show one of these instead:
 **Who / plan:** Any user.
 
 **Steps**
-1. Go to **Your profile** and scroll to the devices list.
+1. Go to **Your Profile** and scroll to the devices list.
 2. Each device shows *Active now* or *Last active …*. Yours is marked **This device**.
-3. Tap a device › **Sign out**, then confirm in **Sign out {device}?** (*That device will need to sign in again to reach your books.*)
+3. Tap a device › **Sign Out**, then confirm in **Sign out {device}?** (*That device will need to sign in again to reach your books.*)
 
 **What happens:** The device is signed out at once (*Device signed out*). Sign-in tokens are kept in the phone's secure keychain, never in plain storage.
 
@@ -226,7 +226,7 @@ While the app opens it may show one of these instead:
 
 **Goal:** Know what to do when the app asks for an update.
 
-When the server stops supporting an old version of the phone app, every screen is replaced by **Update required** (*This version of the app is no longer supported. Update to version … or later to keep working.*). Tap **Update the app** to open the App Store or Play Store. The web app is always the latest version; in the rare case it asks, tap **Reload**.
+When the server stops supporting an old version of the phone app, every screen is replaced by **Update required** (*This version of the app is no longer supported. Update to version … or later to keep working.*). Tap **Update the App** to open the App Store or Play Store. The web app is always the latest version; in the rare case it asks, tap **Reload**.
 
 Builds from before 1.0.5 (the old offline builds) always get this screen.
 
@@ -236,9 +236,9 @@ Builds from before 1.0.5 (the old offline builds) always get this screen.
 
 **Steps**
 1. Sign out from either place:
-   - 📱 **More › Sign out**
-   - 🖥 Account menu › **Sign out**
-   - During onboarding, **Sign out** at the top of the wizard.
+   - 📱 **More › Sign Out**
+   - 🖥 Account menu › **Sign Out**
+   - During onboarding, **Sign Out** at the top of the wizard.
 2. Confirm in **Sign out?** (*You can sign back in at any time. Your books stay safe on the server.*)
 
 **Rules & gotchas:** Nothing is waiting on the device: every change was saved to the server when you made it.
@@ -251,9 +251,9 @@ Builds from before 1.0.5 (the old offline builds) always get this screen.
 **Who / plan:** Any user. Not available in the demo.
 
 **Steps**
-1. **Your profile › Delete account**.
+1. **Your Profile › Delete account**.
 2. Read **Delete your account?** Use **Download a backup first** if you'll need your records.
-3. Confirm with **Your password** (or **Use a code sent to my phone instead**), type `DELETE` in **Type DELETE to confirm**, then tap **Delete my account**.
+3. Confirm with **Your password** (or **Use a code sent to my phone instead**), type `DELETE` in **Type DELETE to confirm**, then tap **Delete My Account**.
 
 **What happens:** *Your name, email, phone and logins are erased, and you're signed out on every device.* If you are the only person on the account, the account closes too: the subscription is cancelled, and the invoices and records are kept locked for 8 years, as GST law requires, then erased.
 

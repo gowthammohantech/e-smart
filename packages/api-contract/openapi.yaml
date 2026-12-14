@@ -2429,16 +2429,39 @@ paths:
     get:
       tags: [Documents]
       operationId: listApprovals
-      summary: Documents waiting for an owner or admin to approve them, oldest first
+      summary: Documents waiting for an owner or admin to approve them, oldest request first
+      description: '`total` counts what matches the search and the kinds asked for; `byKind` counts what matches the search, whatever the kinds, for the kind chips.'
+      parameters:
+        - name: kind
+          in: query
+          description: One or more kinds, comma-separated
+          style: form
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/DocumentKind' } }
+        - { name: q, in: query, description: "Searches the document's number and reference, and the party's name", schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data: { type: array, items: { $ref: '#/components/schemas/BusinessDocument' } }
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [data, total, byKind]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/ApprovalDocument' } }
+                      total: { type: integer }
+                      byKind:
+                        type: array
+                        items:
+                          type: object
+                          required: [kind, count]
+                          properties:
+                            kind: { $ref: '#/components/schemas/DocumentKind' }
+                            count: { type: integer }
   /companies/{companyId}/documents/{id}/approve:
     parameters:
       - { $ref: '#/components/parameters/CompanyId' }
@@ -3341,18 +3364,25 @@ paths:
     get:
       tags: [Payments]
       operationId: listPaymentRequests
-      summary: Payments waiting for approval (or decided), oldest request first; others see only their own
+      summary: Payments waiting for approval (oldest request first) or decided (latest first); others see only their own
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected], default: pending } }
+        - { name: q, in: query, description: "Searches the party's name and the payment's reference", schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
-          description: OK
+          description: OK; `total` counts every request that matches, not only this page
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data: { type: array, items: { $ref: '#/components/schemas/PaymentRequest' } }
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [data, total]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/PaymentRequest' } }
+                      total: { type: integer }
   /companies/{companyId}/payment-requests/{id}/approve:
     parameters:
       - { $ref: '#/components/parameters/CompanyId' }
@@ -8450,6 +8480,14 @@ components:
         eInvoiceStatus: { $ref: '#/components/schemas/EInvoiceStatus' }
         irn: { type: string, description: The IRN once one is issued }
         ewayBillStatus: { type: string, enum: [notApplicable, notRequired, pending, generated, cancelled, expired] }
+    ApprovalDocument:
+      description: A document waiting for approval, as the waiting list shows it
+      allOf:
+        - $ref: '#/components/schemas/DocumentSummary'
+        - type: object
+          required: [requestedAt]
+          properties:
+            requestedAt: { type: string, format: date-time, description: When it was sent for approval }
     DocumentDetail:
       allOf:
         - $ref: '#/components/schemas/BusinessDocument'

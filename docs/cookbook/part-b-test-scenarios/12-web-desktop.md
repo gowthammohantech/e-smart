@@ -12,15 +12,15 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 | WEB-002 | Narrow window | | Width under 768 | Resize | Switches to the phone layout (header, bottom tab bar, step-by-step editor) | edge |
 | WEB-003 | 768–1023 px | | Width 900 | Resize | Sidebar shows icons only; hovering an icon shows its name; the latency badge hides | edge |
 | WEB-004 | Fold the sidebar | | 1280 | **Collapse sidebar** → reload | Stays folded in this browser; the page column grows into the space; **Expand sidebar** brings it back | edge |
-| WEB-005 | Section drop-down | Owner / Pro | | Click **Sell** | Its pages drop down under the row: "Sell overview", then **Documents** (Invoices, Quotations, Proforma invoices, Waiting for approval, Sales orders, Delivery notes) and **Adjustments** (Sales returns, Credit notes, Debit notes); click Sell again to close | happy |
+| WEB-005 | Section drop-down | Owner / Pro | | Click **Sell** | Its pages drop down under the row: "Sell Overview", then **Documents** (Invoices, Quotations, Proforma Invoices, Waiting for Approval, Sales Orders, Delivery Challans) and **Adjustments** (Sales Returns, Credit Notes, Debit Notes); click Sell again to close | happy |
 | WEB-006 | Sales plan sidebar | Owner / Basic | Aurora | Look at the sidebar and open each section | No Buy; Stock shows only Items & services; Money has no Books, Payables, Payments made or Expenses | plan |
 | WEB-007 | Business picker | Owner | | Top bar business picker → Aurora | Menu **Businesses** lists each with type and currency; picking one shows "Switched to Aurora Design Studio"; books, numbering and sidebar switch; no Vertex data flashes during the switch | happy |
 | WEB-008 | Settings navigation | | | Click **Settings** in the sidebar foot | Settings side menu listing every settings page by group; the main sidebar folds to icons for the visit | happy |
 | WEB-009 | No horizontal scroll | | 768, 1024 and 1440 | Visit every page | No page-level horizontal scroll | edge |
-| WEB-030 | One section open at a time | | | Open Sell, then click Money | Sell closes, Money opens with its headings (Accounts, Cash flow, Dues, Spending) | happy |
+| WEB-030 | One section open at a time | | | Open Sell, then click Money | Sell closes, Money opens with its headings (Accounts, Cash Flow, Dues, Spending) | happy |
 | WEB-031 | Arriving opens the section | | | Open an invoice from search | Sell drops down with Invoices highlighted (tinted, not filled) | happy |
 | WEB-032 | "+" beside a page | | | Hover Invoices in the drop-down → click **+** | A new invoice opens | happy |
-| WEB-033 | Section actions | Owner / Pro | | Open Buy and Money | **Scan a bill** at the end of Buy; **Advance receipt** at the end of Money's actions | happy |
+| WEB-033 | Section actions | Owner / Pro | | Open Buy and Money | **Scan a Bill** at the end of Buy; **Advance receipt** at the end of Money's actions | happy |
 | WEB-034 | Badges roll up | Owner / Pro | A rejected e-invoice exists | Close GST | The GST row shows the count; open it and the count moves to **GST compliance** | edge |
 | WEB-035 | Folded panel | | Sidebar folded at 1280 | Click the Money icon | A panel opens beside the sidebar with Money overview and the pages in columns by heading, each with **+**; focus moves into it | happy |
 | WEB-036 | Panel closes | | WEB-035 | Press **Esc**; reopen and click outside; reopen and pick a page | Each closes it; Esc returns focus to the Money icon | edge |
@@ -49,8 +49,8 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 | WEB-013 | "/" while typing | | Focus in a text field | Type "/" | Typed as a character; palette doesn't open | edge |
 | WEB-014 | Connection badge | | Network off | Top bar | "No internet connection"; save buttons disabled; turning the network on clears it | offline |
 | WEB-015 | Ask Lixi panel | | | **Ask Lixi** | Right-hand panel; the page stays usable beside it; top-bar buttons keep their size | happy |
-| WEB-016 | Notifications | | | Bell | Latest notifications, **Mark all read**, **View all**; "You're all caught up" when none (placeholders while loading, never a false "caught up") | happy |
-| WEB-017 | Account menu | | | Avatar | Name and email, then **Your profile**, **Plan & billing**, **Appearance & language**, **All settings**, **Sign out** (with "Sign out?" confirm) | happy |
+| WEB-016 | Notifications | | | Bell | Latest notifications, **Mark All Read**, **View All**; "You're all caught up" when none (placeholders while loading, never a false "caught up") | happy |
+| WEB-017 | Account menu | | | Avatar | Name and email, then **Your Profile**, **Plan & Billing**, **Appearance & Language**, **All settings**, **Sign Out** (with "Sign out?" confirm) | happy |
 | WEB-018 | Pages in the palette | | | Type "budg" | **Pages** lists Budgets with its section; Enter opens it | happy |
 | WEB-019 | Branch picker | Owner / Pro | Vertex | Branch picker → Pune — Warehouse | "Now showing Pune — Warehouse"; lists, stock and Home follow; **All branches** puts it back | happy |
 | WEB-046 | Pickers shorten | Owner | Width 1024, Lixi panel open | Look at the top bar | Business and branch names shorten; search keeps its room; nothing overlaps | edge |
@@ -64,11 +64,11 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 |---|---|---|---|---|---|---|
 | WEB-020 | Sortable tables | | | Invoices list → sort by date, amount, **Balance due** | Rows sort; the sort indicator shows | happy |
 | WEB-021 | One-page editor | | | New invoice | All sections on one page, head laid out like an invoice, totals beside the lines; Ctrl/⌘+Enter finalises (with confirmation) | happy |
-| WEB-022 | More as a card grid | | | Open `/more` | Grid of cards: the sections that aren't on the phone tab bar, More sections, Tools, Business setup, GST & e-invoicing, Data, Account | happy |
+| WEB-022 | More as a card grid | | | Open `/more` | Grid of cards: the sections that aren't on the phone tab bar, More Sections, Tools, Business Setup, GST & E-Invoicing, Data, Account | happy |
 | WEB-023 | Desktop variants | Owner / Pro | | Open payment detail, e-way bill detail and form, plan, transporters, item new/edit, stock adjust, transfer, opening stock, movements | Each uses the wide desktop layout | happy |
 | WEB-024 | Copy link | | Issued invoice | **Copy link** | Copied to the clipboard; "Link copied" | happy |
 | WEB-025 | Email and WhatsApp on the web | | | **Send by email** / **Send on WhatsApp** | Opens your mail app / `wa.me`; nothing sent by the server | edge |
-| WEB-026 | OCR unavailable | | | **Scan a bill** | "Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser…" | edge |
+| WEB-026 | OCR unavailable | | | **Scan a Bill** | "Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser…" | edge |
 | WEB-027 | Deep links and refresh | | | Reload on `/sales/invoices/<id>` | Same page reopens after the session restores; no flash of Home or Welcome | edge |
 | WEB-028 | Browser back | | Editor → detail → list | Back | Goes back through the history; unsaved edits ask "Leave without saving?" | edge |
 | WEB-029 | Keyboard only | | | Tab through sign-in, the sidebar, the palette and the invoice editor | Focus visible; every control reachable; menus move with the arrow keys | edge |
@@ -78,7 +78,7 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 | WEB-063 | Readable widths | | 1440+ | Open sign-in, a form, a report and a settings list | Sign-in and forms keep a narrow column; reports and lists cap at the content width; settings pages use the full width with tables and three fields to a row | edge |
 | WEB-064 | Home on desktop | Owner / Pro | | Open Home | Charts in the wider column, money cards beside; no swipeable quick-action row (they are in **Create**) | happy |
 | WEB-065 | Onboarding rail | New owner | 🖥 | Sign up → onboarding | Left rail "Set up your business" with the three steps ticked as you go; finished steps can be clicked | happy |
-| WEB-066 | First-run Home | New owner | Just onboarded | Open Home | "Getting started", "Welcome, {name}", **Create your first invoice**, **Add customer**, the checklist three to a row, quick actions as a grid | happy |
+| WEB-066 | First-run Home | New owner | Just onboarded | Open Home | "Getting started", "Welcome, {name}", **Create your first invoice**, **Add Customer**, the checklist three to a row, quick actions as a grid | happy |
 
 ### Desktop shell (Tauri)
 
