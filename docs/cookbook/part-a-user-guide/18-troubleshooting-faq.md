@@ -147,7 +147,7 @@ Not yet. New businesses come from onboarding on a new account, or are added on t
 Nothing is deleted. Purchases, stock, expenses and the books are hidden until the plan goes up again.
 
 **Why did Lixi stop answering?**
-Either the server can't be reached, or the business has used its monthly AI allowance. Check **More › Account › AI usage** ([16](16-lixi-assistant.md#ai-usage-and-the-monthly-allowance)).
+Either the server can't be reached, or the business has used its monthly AI allowance. Check **More › Account › AI Usage** ([16](16-lixi-assistant.md#ai-usage-and-the-monthly-allowance)).
 
 **Who can approve documents and payments?**
 Owners and admins. Only the owner sets the rules ([25](25-approvals.md)).
@@ -165,7 +165,7 @@ On full plans: the balance sheet, trial balance and P&L are under **More › Boo
 The app saves both to the portal. Filing from the app stays switched off until a chartered accountant signs off the rules and the GSP's returns routes pass its sandbox. Until then, file on the portal, where the saved return is waiting.
 
 **How do I delete my account?**
-**More › Account › Your profile › Delete account** ([01](01-getting-started.md)). If others use your businesses, make one of them an owner first. Records stay locked for 8 years, as GST law requires, then are erased.
+**More › Account › Your Profile › Delete account** ([01](01-getting-started.md)). If others use your businesses, make one of them an owner first. Records stay locked for 8 years, as GST law requires, then are erased.
 
 ---
 
@@ -179,13 +179,13 @@ These features are planned or partly built. They are **not working today**, and 
 |---|---|---|
 | **Buying, changing or cancelling a plan in the app** | Online plan payments aren't live; no buttons on **Plan & billing**, and the phone apps don't sell plans | Contact support; an operator changes the plan |
 | **Adding a second business in the app** | Only through onboarding on a new account | Contact support |
-| **Integrations other than the GST portals** (Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup) | Shown as **Coming soon** on **Integrations**; they can't be switched on | The UPI QR prints from your bank details; Tally XML is under **Backup & export**; WhatsApp sends open your own WhatsApp with the link filled in |
+| **Integrations other than the GST portals** (Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export, Google Drive backup) | Shown as **Coming soon** on **Integrations**; they can't be switched on | The UPI QR prints from your bank details; Tally XML is under **Backup & Export**; WhatsApp sends open your own WhatsApp with the link filled in |
 | **Filing GSTR-1 and GSTR-3B from the app** | Built; switched off until CA sign-off and the GSP sandbox | Save from the app, file on the portal |
 | **Filing with a DSC** | EVC only, once filing is switched on | Save from the app and file on the portal |
 | **Scheduled payment reminders to customers** | No automatic runs. The daily overdue job only notifies your own team. | Use **Remind** on Receivables |
 | **Camera barcode scanning** | The scan screen accepts a typed or pasted code only | Type or paste the code |
 | **Google sign-in** | Not built | Use email and password, or phone OTP |
-| **Limiting a person to certain branches from the app** | The server supports branch limits, but **Users & roles** has no branch picker | Ask support |
+| **Limiting a person to certain branches from the app** | The server supports branch limits, but **Users & Roles** has no branch picker | Ask support |
 | **Live bank feeds** | Only statement files can be imported and reconciled ([22](22-banking-and-reconciliation.md)) | Download the statement from your bank and import it |
 | **Operator controls for the AI allowance, archive or purge** | Not in the admin console | Owners manage these in the app; purges run on the server |
 

@@ -47,7 +47,7 @@ The app is online only. Saving, finalising, sharing and every other action needs
 **Steps** (📱 the phone uses a 4-step wizard: **Who → What → Tax & terms → Review**. 🖥 Desktop shows **Who**, **What** and **Tax & terms** on one page, with the review summary and totals kept in view on the right.)
 
 1. **Sales › Invoices › New invoice**, or **+ Invoice** on the Sales tab, or **Home › New invoice**.
-2. **Who:** tap **Select customer**.
+2. **Who:** tap **Select Customer**.
    - Search your contacts, or tap **Add new customer**. The customer you save becomes the invoice's customer.
    - The card shows the customer's terms badge (*30d terms*), and their currency if it isn't yours.
 3. Check the header fields:
@@ -83,9 +83,9 @@ The app is online only. Saving, finalising, sharing and every other action needs
 7. **Review:** check the number the invoice will get, the tax badge (**CGST + SGST**, **IGST**, **Zero-rated** or **No tax**), and the totals:
    - Subtotal → line discounts → **Taxable value** → tax → discount on total → other charges → TCS → round off → **Total**.
    - If the invoice takes the customer past their credit limit, a warning shows here already.
-8. Tap **Save draft** to finish later, **Save invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
+8. Tap **Save Draft** to finish later, **Save Invoice** to issue it, or **Save & send** to issue it and email it straight away (5.11).
    - **Finalise this invoice?** asks you to confirm: *A permanent number will be assigned and the invoice can no longer be edited freely.*
-   - 📱 **Save draft** is also in the header on every step before Review.
+   - 📱 **Save Draft** is also in the header on every step before Review.
    - 🖥 **Ctrl/⌘+S** saves the draft and **Ctrl/⌘+Enter** opens the issue confirmation.
    - Leaving with unsaved changes asks you first.
 
@@ -147,7 +147,7 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Steps**
 1. **Sales › Quotations › New quotation**, or **Home › New quote**.
 2. Fill it in as for an invoice (5.1). Quotations have **Valid until** (default: 15 days) instead of a due date.
-3. **Save draft**, or **Mark as sent**. This numbers the quotation (`QT/2026-27/…`) and sets it to **Sent**. **Save & send** does the same and emails it.
+3. **Save Draft**, or **Mark as Sent**. This numbers the quotation (`QT/2026-27/…`) and sets it to **Sent**. **Save & send** does the same and emails it.
 
 **What happens**
 - Sending a draft quotation by email from the app also numbers it and marks it **Sent**.
@@ -165,9 +165,9 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. **Sales › Proforma invoices › New**, or on a quotation **Actions › Make a proforma invoice**.
+1. **Sales › Proforma Invoices › New**, or on a quotation **Actions › Make a proforma invoice**.
 2. Fill it in like a quotation, with **Valid until**.
-3. **Mark as sent** numbers it (`PI/2026-27/…`).
+3. **Mark as Sent** numbers it (`PI/2026-27/…`).
 4. Record any advance the customer pays as a payment against the customer (see [07 — Payments](07-payments.md)).
 5. When you deliver or bill, use **Convert to sales order** or **Convert to invoice**.
 
@@ -180,8 +180,8 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Goal:** Confirm what the customer has ordered before you deliver.
 
 **Steps**
-1. **Sales › Sales orders › New sales order**, or convert a quotation or proforma.
-2. **Confirm order**. The order is numbered and goes straight to **Confirmed**.
+1. **Sales › Sales Orders › New sales order**, or convert a quotation or proforma.
+2. **Confirm Order**. The order is numbered and goes straight to **Confirmed**.
 3. When everything has gone out, use **Change status** to mark it **Fulfilled**.
 
 ### 5.6 Create a delivery note
@@ -190,7 +190,7 @@ The total is the same; only the split changes. If the goods are delivered somewh
 
 **Steps**
 1. **Sales › Delivery notes › New delivery note**, or **Create delivery note** from a sales order.
-2. **Mark delivered**. The note is numbered and goes straight to **Delivered**.
+2. **Mark Delivered**. The note is numbered and goes straight to **Delivered**.
 
 **What happens**
 - The stock leaves when the delivery note is marked delivered.
@@ -206,7 +206,7 @@ Open any document from its list.
 - 📱 The screen shows the header, what is outstanding, the lines, totals, payments, compliance and notes. The bar at the foot has **Actions** and the main action.
 - 🖥 The page has **Details** and **Preview** tabs. **Edit**, **Actions** and the main action sit in the page header.
 
-The main action is **Save invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
+The main action is **Save Invoice** (or the kind's own finalise word) on a draft, **Convert to invoice** on a sent quotation, order or delivery note, and **Save as PDF** (🖥) / **Share PDF** (📱) otherwise. A document made from another one shows *Against Quotation QT/2026-27/0004*; tap it to open the source.
 
 ### 5.7 Convert to the next step
 
@@ -245,7 +245,7 @@ The main action is **Save invoice** (or the kind's own finalise word) on a draft
 **Example:** **Harbour Supplies FZE** (Dubai, AED).
 1. Start a **New invoice** and pick **Harbour Supplies FZE**. The prices of the items are converted into AED.
 2. **Place of supply** shows **Other country (export)**, because the contact is overseas.
-3. **Currency** shows *AED · 1 AED = 23.8500 INR*. The **Exchange rate** comes from **Settings › Currencies & rates** for the invoice date, and you can change it on this invoice. *The rate is stored on the document so it stays reproducible.*
+3. **Currency** shows *AED · 1 AED = 23.8500 INR*. The **Exchange rate** comes from **Settings › Currencies & Rates** for the invoice date, and you can change it on this invoice. *The rate is stored on the document so it stays reproducible.*
 4. The totals show *≈ ₹… at 1 AED = 23.85 INR*. The issued invoice carries the badge *AED @ 23.85*.
 
 **What happens**
@@ -319,12 +319,12 @@ More rules:
 
 **Steps**
 1. Start the return in one of two ways:
-   - **Sales › Sales returns › New sales return**: *Pick the invoice being returned.* Search by number or party.
+   - **Sales › Sales Returns › New sales return**: *Pick the invoice being returned.* Search by number or party.
    - On the invoice: **Actions › Create a return**.
 2. If the invoice has several lines, **Which lines?** asks which ones are coming back (*Untick the lines this doesn't cover*). Tap **Create return**: *Return draft created*.
 3. Lower the quantities to what is actually coming back. The most you can return on a line is the quantity invoiced: *Up to 10 can be returned*.
-4. **Save draft**. An unfinalised return shows as **Requested**.
-5. **Approve return**. The return is numbered (`CRN/2026-27/…`) and becomes **Approved**.
+4. **Save Draft**. An unfinalised return shows as **Requested**.
+5. **Approve Return**. The return is numbered (`CRN/2026-27/…`) and becomes **Approved**.
 6. When it is settled, use **Change status** to mark it **Processed**.
 
 **What happens**
@@ -343,10 +343,10 @@ More rules:
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. On the invoice: **Actions › Raise a credit note** or **Raise a debit note**. Or **Sales › Credit notes › New credit note** (or **Debit notes**) and pick the invoice. A note can also be raised **Without an invoice**, *for a discount over a period or a rate change that isn't against one invoice*.
+1. On the invoice: **Actions › Raise a credit note** or **Raise a debit note**. Or **Sales › Credit Notes › New credit note** (or **Debit notes**) and pick the invoice. A note can also be raised **Without an invoice**, *for a discount over a period or a rate change that isn't against one invoice*.
 2. The invoice's lines are copied in. Change them to the amount being credited or charged.
 3. Pick the **Reason**: **Discount after the sale**, **Price change**, **Tax charged wrongly**, **Short or faulty supply** or **Other**. It prints on the note.
-4. **Issue credit note** / **Issue debit note**.
+4. **Issue Credit Note** / **Issue Debit Note**.
 
 **What happens:** a credit note lowers what the invoice still owes; a debit note is a new amount the customer owes and is paid like an invoice. The GST treatment, direct notes "with GST" or "no GST", and applying a direct credit note to invoices are covered in [20 — TDS, reverse charge, credit & adjustments](20-tds-rcm-itc.md).
 
@@ -358,7 +358,7 @@ More rules:
 **Steps**
 1. Open the invoice and tap **Edit** (or **Edit this invoice** on the toast after issuing).
 2. Change anything: customer, date, lines, charges, TCS, expected TDS.
-3. Tap **Save changes**: *Invoice updated*.
+3. Tap **Save Changes**: *Invoice updated*.
 
 **What happens:** the invoice is worked out again under the same number and branch. Its stock is taken back and posted again, the books are updated, and the audit trail keeps the invoice before and after (RULES 6.23).
 

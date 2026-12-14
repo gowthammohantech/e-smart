@@ -60,7 +60,7 @@ New settings scenarios (SET-052 to SET-097) are in [16 — Settings & data](16-s
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| TEAM-001 | List users | Owner / Pro | Vertex | **More › Business setup › Users & roles** | Gowtham (Owner), Meera (Accountant), Rahul (Sales), Priya (Invited, "Invitation pending"); **What each role can do** lists the five roles | happy |
+| TEAM-001 | List users | Owner / Pro | Vertex | **More › Business Setup › Users & Roles** | Gowtham (Owner), Meera (Accountant), Rahul (Sales), Priya (Invited, "Invitation pending"); **What each role can do** lists the five roles | happy |
 | TEAM-002 | Invite | Owner | Seats free (Pro = 6) | **Invite someone** → name, email, role Sales → **Send invitation** | "Invitation sent"; email in Mailpit with a link valid 7 days; row "Invited" | happy |
 | TEAM-003 | Email already in the team | | | Invite `meera@vertextraders.in` | "This person is already on your team" | validation |
 | TEAM-004 | Resend | | Priya invited, last sent over a minute ago | **Resend invite** | "Invitation sent again"; the button shows "Resend in 〈N〉s" for a minute | happy |
@@ -83,7 +83,7 @@ New settings scenarios (SET-052 to SET-097) are in [16 — Settings & data](16-s
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| PLAN-001 | Plan screen (web) | Owner | Browser | **More › Account › Plan & billing** | "Plan & billing"; current plan with **Active**; Free ₹0, Smart Basic ₹399, Smart Pro ₹899 ("Popular"), Smart Business ₹1,799; usage Businesses, Invoices this year, Users, Pending invitations (only when there are some) | happy |
+| PLAN-001 | Plan screen (web) | Owner | Browser | **More › Account › Plan & Billing** | "Plan & billing"; current plan with **Active**; Free ₹0, Smart Basic ₹399, Smart Pro ₹899 ("Popular"), Smart Business ₹1,799; usage Businesses, Invoices this year, Users, Pending invitations (only when there are some) | happy |
 | PLAN-002 | Yearly toggle | | Browser | **Monthly** ↔ **Yearly · save 2 months** | ₹3,990, ₹8,990, ₹17,990 per year; monthly prices per month | happy |
 | PLAN-003 | No plan-change buttons | Owner / Basic | Aurora | Look at every plan card | Only the current plan has a button, **Current plan**, disabled. No **Choose this plan**, **Downgrade** or **Cancel subscription** (payments not live) | edge |
 | PLAN-004 | Checkout API | Owner | | Call `startCheckout` | Owner only (admin → 403). Not reachable from the app today; record what it returns for the billing team | edge |
@@ -97,7 +97,7 @@ New settings scenarios (SET-052 to SET-097) are in [16 — Settings & data](16-s
 | PLAN-012 | Free invoice cap | Owner / Free | 20 invoices finalised this month | Finalise a 21st | "Your free plan includes 20 invoices a month. Upgrade your plan to issue more."; saving a draft still works | plan |
 | PLAN-013 | Server refuses a gated module | Owner / Basic | Aurora | Call `createExpense` | 403 `PLAN_UPGRADE_REQUIRED` "The expenses module needs the pro plan" | plan |
 | PLAN-014 | Module switched off | Owner / Pro | **Modules**: Expenses off | Open Expenses; call `createExpense` | Hidden in the menu; server 403 `MODULE_OFF` "expenses is switched off for this business; an owner can switch it on in Settings" | plan |
-| PLAN-015 | Currencies on a sales plan | Owner / Basic | Aurora, a customer in USD | Open **Currencies & rates**; invoice the USD customer | Both work; the invoice is in USD. A base-currency customer's invoice shows no currency picker | plan |
+| PLAN-015 | Currencies on a sales plan | Owner / Basic | Aurora, a customer in USD | Open **Currencies & Rates**; invoice the USD customer | Both work; the invoice is in USD. A base-currency customer's invoice shows no currency picker | plan |
 | PLAN-016 | Branches on a sales plan | Owner / Basic | Aurora | Open **Branches**, rename the branch, then **Add branch** | Page opens and rename saves; adding is refused (`PLAN_UPGRADE_REQUIRED`, branches) | plan |
 | PLAN-017 | New business starts on Free | — | Fresh sign-up | Finish onboarding | Plan & billing shows Free | happy |
 

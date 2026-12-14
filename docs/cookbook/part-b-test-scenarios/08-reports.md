@@ -8,7 +8,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| RPT-001 | Hub tiles | Owner / Pro | Vertex | 📱 **More › More sections › Reports**; 🖥 **Manage › Reports** | "Financial year to date · INR"; **Revenue (FY)**, **Net profit** with margin, **Receivable**, **Payable**; **Monthly profit** chart (last 6 months); **Snapshot**: Gross profit, Cost of goods sold, Operating expenses, Stock on hand | happy |
+| RPT-001 | Hub tiles | Owner / Pro | Vertex | 📱 **More › More Sections › Reports**; 🖥 **Manage › Reports** | "Financial year to date · INR"; **Revenue (FY)**, **Net profit** with margin, **Receivable**, **Payable**; **Monthly profit** chart (last 6 months); **Snapshot**: Gross profit, Cost of goods sold, Operating expenses, Stock on hand | happy |
 | RPT-002 | All 18 on Pro | Owner / Pro | No module switched off | List | **All reports**: Sales summary, Purchase summary, Expense summary, Receivable report, Payables, Stock report, Tax summary, Payments & cash, Advances, Profit snapshot, MSME payments due. **TDS & TCS**: TDS deducted, TDS payable, TDS receivable, Form 26Q deductees, TDS challans, TCS register, TCS payable | happy |
 | RPT-003 | 7 on Basic | Owner / Basic | Aurora | List | No tiles or chart; the hub starts at the list. **All reports**: Sales summary, Receivable report, Tax summary, Payments & cash, Advances. **TDS & TCS**: TDS receivable, TCS register | plan |
 | RPT-004 | Deep link to a gated report | Owner / Basic | Aurora | Open `/reports/profit` | Upgrade page; the API also refuses the figures (plan upgrade required) | plan |

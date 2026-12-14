@@ -7,11 +7,11 @@ A **payment** records money moving. Each payment has three parts:
 
 You then **apply** the payment to one or more open documents. Any part you don't apply is kept as an **advance** against that contact.
 
-Everything about money sits in the **Money** section: 📱 **More › Money**, 🖥 **Money** in the sidebar. Its pages are grouped as **Cash flow** (Payments received, Advance receipt, Payments made, Receipts, Adjust advance, Transfer), **Dues** (Receivables, Payables) and **Spending** (Expenses), plus the books pages covered in [19](19-books.md), [22](22-banking-and-reconciliation.md), [23](23-fixed-assets.md) and [24](24-budgets-and-forecasts.md).
+Everything about money sits in the **Money** section: 📱 **More › Money**, 🖥 **Money** in the sidebar. Its pages are grouped as **Cash Flow** (Payments received, Advance receipt, Payments made, Receipts, Adjust advance, Transfer), **Dues** (Receivables, Payables) and **Spending** (Expenses), plus the books pages covered in [19](19-books.md), [22](22-banking-and-reconciliation.md), [23](23-fixed-assets.md) and [24](24-budgets-and-forecasts.md).
 
 | | Received from customers | Paid to suppliers |
 |---|---|---|
-| List | **Money › Payments received** | **Money › Payments made** |
+| List | **Money › Payments received** | **Money › Payments Made** |
 | Plan | All plans | Smart Pro and above |
 | Settles | Invoices, debit notes, opening invoices | Purchase bills, supplier debit notes, opening bills |
 | Who can record | Owner, Admin, Accountant, Sales | Owner, Admin, Accountant, Sales |
@@ -96,7 +96,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 **Who / plan:** Owner, Admin, Accountant or Sales, on Smart Pro and above.
 
 **Steps**
-1. Start from **Pay supplier** on an issued purchase bill (or on the toast after recording one), **Pay supplier** in **Payables**, or **Money › Payments made › +**. The screen is titled **Pay supplier**.
+1. Start from **Pay supplier** on an issued purchase bill (or on the toast after recording one), **Pay supplier** in **Payables**, or **Money › Payments Made › +**. The screen is titled **Pay supplier**.
 2. Fill in the payment as in 7.1. The account field is **Pay from**, and each account shows its **Balance**.
 3. Under **Apply to**, allocate against the supplier's open bills (each shows **Supplier no. …**). **Pay all** applies everything owed.
 4. For TDS you kept back or a discount you got, tap **You deducted TDS, or got a discount** under a bill. When TDS is kept back, pick the **TDS section**: *The TDS kept back here is reported under this section in 26Q and TDS payable.*

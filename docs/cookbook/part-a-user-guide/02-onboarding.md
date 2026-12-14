@@ -70,7 +70,7 @@ Nearly everything can be changed later under **Settings**. The exceptions are li
 2. Choose whether to **Include financial year** (*Adds 26-27 to every number and restarts the sequence each year.*).
 3. Check the preview, **Your next invoice will be** `INV/26-27/0001`, then tap **Continue** (or **Skip** to keep the defaults).
 
-**What happens:** The prefix and start number apply to the **invoice** series. Every other document (quotes, proforma invoices, orders, delivery notes, returns, credit and debit notes, purchase documents, payments, receipts, expenses, journals, challans and so on) gets its own series with its own default prefix, for example `QT`, `BILL`, `PAY`, `EXP`, starting at 1 with a yearly restart, and with the financial year on or off as you chose here. Tune each one later under **Settings › Document numbering** ([13 — Settings](13-settings.md)).
+**What happens:** The prefix and start number apply to the **invoice** series. Every other document (quotes, proforma invoices, orders, delivery notes, returns, credit and debit notes, purchase documents, payments, receipts, expenses, journals, challans and so on) gets its own series with its own default prefix, for example `QT`, `BILL`, `PAY`, `EXP`, starting at 1 with a yearly restart, and with the financial year on or off as you chose here. Tune each one later under **Settings › Document Numbering** ([13 — Settings](13-settings.md)).
 
 **Rules & gotchas**
 - The year is written short: `26-27` for April 2026 to March 2027.

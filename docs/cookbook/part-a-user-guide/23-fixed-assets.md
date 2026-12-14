@@ -6,7 +6,7 @@ The fixed asset register: machinery, computers, vehicles and furniture the busin
 - **Roles:** reading the register and the schedule: every role. Adding, editing, disposing of and removing assets: **owner, admin or accountant**.
 - **Online only.**
 
-Where to find it: 📱 **More › Money › Fixed assets**. 🖥 **Money › Fixed assets** in the sidebar (under **Accounts**).
+Where to find it: 📱 **More › Money › Fixed Assets**. 🖥 **Money › Fixed Assets** in the sidebar (under **Accounts**).
 
 ---
 
@@ -46,7 +46,7 @@ The register itself posts no cost: the bill already did. Depreciation shows in t
 **Goal:** register an asset whose cost was posted by a voucher, or bought before the books began here.
 
 **Steps**
-1. **Fixed assets › Add asset**.
+1. **Fixed Assets › Add asset**.
 2. Fill in:
    - **Asset** (for example *CNC lathe*), **Kind of asset** (**Plant and machinery**, **Computers**, **Furniture and fittings**, **Vehicles**, **Office equipment**, **Buildings**; optional) and **Asset code** (for example *PM-001*; optional).
    - **Cost is in**: the fixed-asset account its bill or voucher put the cost in. *Plant and machinery* by default, or one of your own under **Fixed assets** ([19](19-books.md#chart-of-accounts)).
@@ -94,7 +94,7 @@ An edit or removal that would change what the asset posts on or before the books
 
 ## Fixed asset schedule
 
-**Fixed assets › Fixed asset schedule** shows, for the period you pick, as the notes to the accounts do:
+**Fixed Assets › Fixed asset schedule** shows, for the period you pick, as the notes to the accounts do:
 - **Cost:** **Cost at start**, **Bought**, **Disposed of**, **Cost at end**;
 - **Depreciation:** **Written off at start**, **For the period**, **On disposals**, **Written off at end**;
 - **Book value at end**.

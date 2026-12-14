@@ -84,7 +84,7 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| ARC-001 | Archive a business | Owner / Pro | Two businesses on the account | **Business profile › Close this business › Archive this business** → type the name → password → **Archive business** | "Business archived"; it leaves the business list for everyone; plan becomes Free; subscription cancelled | happy |
+| ARC-001 | Archive a business | Owner / Pro | Two businesses on the account | **Business Profile › Close this business › Archive this business** → type the name → password → **Archive business** | "Business archived"; it leaves the business list for everyone; plan becomes Free; subscription cancelled | happy |
 | ARC-002 | Only open business | Owner | One business | Open the section | Row greyed: "This is your only open business. To close it, delete your account under Profile instead." | negative |
 | ARC-003 | Wrong name | Owner | | Type a different name | **Archive business** stays disabled; API returns NAME_MISMATCH | validation |
 | ARC-004 | Wrong password or code | Owner | | Wrong password | "That password isn't right."; nothing archived | negative |
@@ -104,7 +104,7 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| PRV-001 | Default on | Any | New user | **Your profile › Privacy and usage data** | **Share usage data** on; "What is shared" text shown | happy |
+| PRV-001 | Default on | Any | New user | **Your Profile › Privacy and usage data** | **Share usage data** on; "What is shared" text shown | happy |
 | PRV-002 | Opt out | Any | PostHog keys set | Switch off | Saved; no more app or server events for this user | happy |
 | PRV-003 | Opt back in | Any | PRV-002 | Switch on | Events resume | happy |
 | PRV-004 | Opt-out kept across devices | Any | PRV-002 | Sign in on another device | Switch is off there too (stored on the server) | edge |

@@ -19,7 +19,7 @@ This chapter covers who can use a business, what each person may do, and what ea
 - Check the plan has a free seat ([Seat limits](#seat-limits)).
 
 **Steps**
-1. Open **More › Business setup › Users & roles**.
+1. Open **More › Business Setup › Users & Roles**.
 2. Tap **Invite someone**.
 3. Enter their **Name** and **Email**, and pick a **Role**. Each role shows a one-line description; see [Role matrix](#role-matrix).
 4. Tap **Send invitation**. You see **Invitation sent**.
@@ -48,7 +48,7 @@ This chapter covers who can use a business, what each person may do, and what ea
 
 **Steps**
 
-On **Users & roles**, tap the person, then:
+On **Users & Roles**, tap the person, then:
 - **Resend invite:** for an invitation that hasn't been accepted. You see **Invitation sent again**. The button then counts down (**Resend in 〈N〉s**): you can send it again after a minute.
 - **Edit user:** change their **Name** or **Role**, then **Save**. You see **User updated**.
 - **Remove:** confirm **Remove 〈name〉?**. You see **User removed**.
@@ -163,7 +163,7 @@ The in-app descriptions, under **What each role can do**:
 **Who / plan:** any role · any plan.
 
 **Steps**
-1. Open **More › Account › Plan & billing**. 🖥 On the desktop, open **Settings** and pick **Plan & billing**.
+1. Open **More › Account › Plan & Billing**. 🖥 On the desktop, open **Settings** and pick **Plan & billing**.
 2. The top card shows your plan with **Active**, and your usage:
    - **Businesses**: how many you can open;
    - **Invoices this year**;
@@ -201,7 +201,7 @@ What the plan cards say, plan by plan:
   - **Receivables, reminders and GSTR-1** work on Free too.
   - **Role-based access, backup and audit export** work on every plan.
   - **Google Drive backup** is **Coming soon** on every plan ([13](13-settings.md)).
-- **Currencies & rates** opens on every plan, and a customer set up in another currency can be invoiced in it on any plan. Picking a different currency on a document is a full-plan feature.
+- **Currencies & Rates** opens on every plan, and a customer set up in another currency can be invoiced in it on any plan. Picking a different currency on a document is a full-plan feature.
 - **Branches** opens on every plan, so Free and Basic can name their one branch. Adding more branches needs Pro.
 - An owner can also switch modules off for the business under **More › Account › Modules**. A module that is off behaves as if it weren't in the plan; its records stay.
 

@@ -82,7 +82,7 @@ Tests for the welcome and launch screens, the public demo, sign-up, sign-in (ema
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| AUTH-093 | Turn on | Owner | Authenticator app on a phone | **Your profile › Sign-in security › Turn on** → scan → code → **Turn on** | "Save your recovery codes" with **Copy codes** and **I have saved them**; status **On** with the codes left | happy |
+| AUTH-093 | Turn on | Owner | Authenticator app on a phone | **Your Profile › Sign-in security › Turn on** → scan → code → **Turn on** | "Save your recovery codes" with **Copy codes** and **I have saved them**; status **On** with the codes left | happy |
 | AUTH-094 | Code asked on a new device | Owner | AUTH-093 | Sign in from another browser | "Enter your code" after the password; a correct code or a recovery code continues; a wrong one is refused | happy |
 | AUTH-095 | Recovery code used once | Owner | AUTH-093 | Sign in with a recovery code, then try the same code again | First works; second is refused; the count of codes left drops by one | edge |
 | AUTH-096 | Turn off | Owner | AUTH-093 | **Turn off** → a code → confirm | "Authenticator turned off"; the next sign-in asks no code | happy |
@@ -112,16 +112,16 @@ Tests for the welcome and launch screens, the public demo, sign-up, sign-in (ema
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| AUTH-070 | List devices | Owner | Signed in on 2 devices | **Your profile** (📱 More › name card; 🖥 account menu › **Your profile**) → devices list | Both listed with "Active now" / "Last active …"; the current one is marked "This device" | happy |
+| AUTH-070 | List devices | Owner | Signed in on 2 devices | **Your Profile** (📱 More › name card; 🖥 account menu › **Your Profile**) → devices list | Both listed with "Active now" / "Last active …"; the current one is marked "This device" | happy |
 | AUTH-071 | Sign out another device | Owner | | Pick the other device → **Sign out** → confirm "Sign out …?" | "Device signed out"; that device's next request is refused and it returns to sign-in | happy |
 | AUTH-072 | Edit profile | Owner | | Change **Name** → **Save changes** | "Profile updated"; the new name shows in the greeting and account menu | happy |
-| AUTH-073 | Old settings links | Owner | | Open `/settings/devices` and `/settings/security` | Both land on **Your profile** | edge |
-| AUTH-074 | Switch from Your businesses | Owner | | **Your profile › Your businesses** → Aurora | Switches; Aurora is marked **Active** | happy |
+| AUTH-073 | Old settings links | Owner | | Open `/settings/devices` and `/settings/security` | Both land on **Your Profile** | edge |
+| AUTH-074 | Switch from Your businesses | Owner | | **Your Profile › Your businesses** → Aurora | Switches; Aurora is marked **Active** | happy |
 | AUTH-075 | Sign out | Owner | | 📱 **More › Sign out** / 🖥 account menu › **Sign out** → confirm "Sign out?" | Back on Welcome; nothing of the business is left on the device | happy |
 | AUTH-076 | Delete account with teammates | Owner | Vertex has other users | **Delete account** | "Other people use … Make one of them an owner under Users first" with **Open Users**; nothing deleted | validation |
 | AUTH-077 | Delete account | New owner | A one-person account | **Delete account** → password → type `DELETE` → **Delete my account** | "Your account was deleted."; signed out everywhere; signing in again fails | happy |
 | AUTH-078 | Delete confirmation guards | New owner | | Wrong password, or text other than `DELETE` | "That password isn't right." / the button stays off; nothing deleted | validation |
-| AUTH-079 | Share usage data | Owner | | **Your profile › Share usage data** off → reload | Stays off | happy |
+| AUTH-079 | Share usage data | Owner | | **Your Profile › Share usage data** off → reload | Stays off | happy |
 
 ### Onboarding
 

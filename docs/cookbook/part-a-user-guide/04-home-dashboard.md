@@ -154,4 +154,4 @@ Steps your plan or role can't open are left out. The checklist stays on Home, ab
 
 ### 4.7 Ask Lixi from Home
 
-📱 **Pull down on Home** to open Lixi, if that gesture is on under **Appearance & language** (see [16 — Lixi assistant](16-lixi-assistant.md)). For example, ask *"Who owes me the most?"* 🖥 Use **Ask Lixi** in the top bar.
+📱 **Pull down on Home** to open Lixi, if that gesture is on under **Appearance & Language** (see [16 — Lixi assistant](16-lixi-assistant.md)). For example, ask *"Who owes me the most?"* 🖥 Use **Ask Lixi** in the top bar.

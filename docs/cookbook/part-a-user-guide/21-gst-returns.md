@@ -3,8 +3,8 @@
 The app connects to the GST portal through your own taxpayer session. It reads GSTR-2B, downloaded through that session or uploaded as the portal's file, and matches it to your bills. It builds GSTR-3B from the books, records the set-off and the GST challans that pay it, and can save GSTR-1 and GSTR-3B to the portal.
 
 - **Plan:**
-  - **GST returns** (GSTR-3B and the save and file steps) and **GST portal connection**: every plan.
-  - **GSTR-2B** and **2B reconciliation**: full plans (they need Purchases).
+  - **GST returns** (GSTR-3B and the save and file steps) and **GST Portal Connection**: every plan.
+  - **GSTR-2B** and **2B Reconciliation**: full plans (they need Purchases).
   - **Utilization entry**, **GST challan** and **GST journal**: full plans (they need Books).
 - **Roles:** owner, admin or accountant for everything in this chapter. Sales and viewer users are refused by the server.
 - **Where:** 📱 **More › GST** on full plans, or the **GST** tab's **GST returns** tile on sales plans. 🖥 **GST › Returns** in the sidebar.
@@ -25,7 +25,7 @@ The app connects to the GST portal through your own taxpayer session. It reads G
 
 **Steps**
 1. On the GST portal, open **Profile → Manage API Access**, switch it on and choose how long it lasts (up to 30 days).
-2. In the app, open **More › GST & e-invoicing › GST portal connection**.
+2. In the app, open **More › GST & e-invoicing › GST Portal Connection**.
 3. Each GSTIN of the business (each branch with its own registration) is listed with **Connected** or **Not connected**. Enter its **GST portal username** and tap **Send OTP**. The OTP goes to the phone registered with GST (**OTP sent to the registered phone**).
 4. Enter the **OTP** and tap **Connect**. You see **Connected to the GST portal**.
 
@@ -42,7 +42,7 @@ The app connects to the GST portal through your own taxpayer session. It reads G
 
 There are two pages:
 - **GSTR-2B**: get the period's 2B and check its totals.
-- **2B reconciliation**: settle each line, chase suppliers, and claim the credit.
+- **2B Reconciliation**: settle each line, chase suppliers, and claim the credit.
 
 ### Get the period's 2B
 
@@ -55,7 +55,7 @@ There are two pages:
    - or tap **Upload 2B file** and pick the JSON or Excel file from the portal (**Returns → GSTR-2B → Download**). You see **GSTR-2B file read and matched**. Without a session this is the only way: *"This GSTIN isn’t connected to the GST portal. Download GSTR-2B there … and upload the file here."*
 3. Read the key figures: **Credit you can claim**, **Matched**, **To review** and **Bills not in 2B**.
 4. **Totals by status** lists each status's lines, taxable value and tax, with **All lines in 2B** at the foot. Check that total against the portal's own GSTR-2B summary.
-5. Tap **2B reconciliation** to go on, or **Export Excel** / **Export CSV**.
+5. Tap **2B Reconciliation** to go on, or **Export Excel** / **Export CSV**.
 
 **Rules & gotchas**
 - A file for another GSTIN or month is refused (`GSTR2B_WRONG_GSTIN`, `GSTR2B_WRONG_PERIOD`). A file that isn't a 2B is refused, and so is one over 6 MB.
@@ -64,7 +64,7 @@ There are two pages:
 ### Reconcile and claim
 
 **Steps**
-1. Open **2B reconciliation** for the GSTIN and period. Each line your suppliers reported is matched to your purchase bills and supplier notes:
+1. Open **2B Reconciliation** for the GSTIN and period. Each line your suppliers reported is matched to your purchase bills and supplier notes:
 
    | Status | Meaning |
    |---|---|

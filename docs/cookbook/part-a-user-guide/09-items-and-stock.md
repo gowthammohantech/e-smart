@@ -1,6 +1,6 @@
 # 09 — Items & stock
 
-**Items & services** is your catalogue: what you sell and buy, with its price, tax rate and HSN/SAC. Every plan has it.
+**Items & Services** is your catalogue: what you sell and buy, with its price, tax rate and HSN/SAC. Every plan has it.
 
 **Stock** tracks how many of each product you hold at each branch. It is on Smart Pro and above. The **Stock** tab (*Items, levels and movements*) shows:
 - **Stock value**, with the number of tracked items
@@ -9,7 +9,7 @@
 - **Movements**
 - The **+** button, which opens **Stock actions**: **Add item**, **Stock adjustment**, **Branch transfer**, **Set opening stock**, **Scan barcode** and **Stock movements**
 
-Where to find it: 📱 the **Stock** tab, or **More › Stock** on a sales plan (there only **Items & services** opens; stock isn't tracked). 🖥 **Stock** in the sidebar: **Items & services**, **Stock movements**, **Low stock**.
+Where to find it: 📱 the **Stock** tab, or **More › Stock** on a sales plan (there only **Items & Services** opens; stock isn't tracked). 🖥 **Stock** in the sidebar: **Items & Services**, **Stock movements**, **Low stock**.
 
 Every stock figure covers the branch picked in the top bar, or the whole business under **All branches**.
 
@@ -23,7 +23,7 @@ Every stock figure covers the branch picked in the top bar, or the whole busines
 **Who / plan:** Owner, Admin or Accountant, on any plan. Stock fields need Smart Pro.
 
 **Steps**
-1. Start from **Items & services › New item**, **Stock › + › Add item**, **Home › Add item**, or **New item** in a document editor.
+1. Start from **Items & Services › New item**, **Stock › + › Add item**, **Home › Add item**, or **New item** in a document editor.
 2. Choose **Product** or **Service**. *Can't be changed once the item is saved.*
 3. Fill in:
 
@@ -94,7 +94,7 @@ Tap an item to see:
 
 ### 9.4 Search and filter the catalogue
 
-**Items & services** has **Items** and **Services** views. **Search by name, SKU or HSN** (it also matches barcode and description). With categories or brands set up, filter by **All categories** and **All brands**.
+**Items & Services** has **Items** and **Services** views. **Search by name, SKU or HSN** (it also matches barcode and description). With categories or brands set up, filter by **All categories** and **All brands**.
 
 🖥 On a desktop you can tick items and use **Export CSV** or **Deactivate**.
 
@@ -180,7 +180,7 @@ Cancelling a document posts a reversing movement; the original stays. A cancelle
 **Goal:** Restock before you run out.
 
 **Steps**
-1. Go to **Stock › Low stock**, or tap **Items low on stock** on Home.
+1. Go to **Stock › Low Stock**, or tap **Items low on stock** on Home.
 2. Items at or below their reorder level are listed under **Need attention**, each with *reorder at 50 Pcs* and *buy 70 ≈ ₹8,400*. Items at zero are marked **Out**.
 3. **Restock cost** is what it would cost *To reach 2× reorder level*.
 4. Tap **Raise a purchase order**. A purchase order opens with the suggested quantities ([06](06-purchases.md)).
@@ -205,7 +205,7 @@ When **Allow negative stock** is off (the default), an invoice or delivery note 
 - *Not enough stock at this branch on 01 Nov 2026: Steel Ball Bearing 6203 (12 Pcs in stock, 20 needed).*
 - In the item picker the item shows **Out of stock**.
 
-To allow it, turn on **Allow negative stock** in **Settings › Business profile** (*Let invoices and deliveries sell more than the branch has in stock.*). See [13](13-settings.md). Adjustments and transfers never go below zero.
+To allow it, turn on **Allow negative stock** in **Settings › Business Profile** (*Let invoices and deliveries sell more than the branch has in stock.*). See [13](13-settings.md). Adjustments and transfers never go below zero.
 
 ### 9.12 How stock is valued
 
@@ -224,7 +224,7 @@ To allow it, turn on **Allow negative stock** in **Settings › Business profile
 
 ### 9.13 Item categories and brands
 
-**More › Business setup › Item categories** and **More › Business setup › Brands**. Owner, Admin or Accountant.
+**More › Business Setup › Item Categories** and **More › Business Setup › Brands**. Owner, Admin or Accountant.
 - **Add category**: a **Category name** (e.g. *Bearings*) and a **Colour**, then **Save**. You see *Category saved*.
 - **Add brand**: a **Brand name** (e.g. *SKF*), then **Save**. You see *Brand saved*.
 - Tap one to rename it (**Edit category** / **Edit brand**).
@@ -234,7 +234,7 @@ Categories and brands show on items only while **Retail item fields** is on (9.1
 
 ### 9.14 Custom fields on items
 
-An owner or admin adds item fields under **More › Account › Custom fields** (entity **Items**): text, number, date, list or tick box, optionally required. They appear on the item form and can be filled from an import (9.16). See [13](13-settings.md).
+An owner or admin adds item fields under **More › Account › Custom Fields** (entity **Items**): text, number, date, list or tick box, optionally required. They appear on the item form and can be filled from an import (9.16). See [13](13-settings.md).
 
 ### 9.15 Delete an item
 
@@ -248,7 +248,7 @@ Only an item on no document and with no stock movements can be deleted. Otherwis
 **Who / plan:** Owner, Admin or Accountant.
 
 **Steps**
-1. On **Items & services**, tap **Import**.
+1. On **Items & Services**, tap **Import**.
 2. 🖥 **Choose a file** (`.csv`), **Match the columns**, then **Check and import**. 📱 **Choose CSV file** or paste into **Or paste the CSV here**.
 3. Tap **Check**. Each row is **Ready**, **Already there** or **Fix**; the counts read *N new, N already there, N to fix*.
 4. Tap **Import N**. You see *N items imported*.

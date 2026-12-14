@@ -129,12 +129,12 @@ A bill line from a reverse-charge item, or any bill from a supplier marked **Bil
 
 ## Credit and debit notes without goods
 
-**Sales › Credit notes** and **Sales › Debit notes**, and **Purchases › Supplier credit notes** and **Supplier debit notes**, raise a note for a discount, a price change or a tax correction, with no stock movement.
+**Sales › Credit Notes** and **Sales › Debit Notes**, and **Purchases › Supplier Credit Notes** and **Supplier debit notes**, raise a note for a discount, a price change or a tax correction, with no stock movement.
 
 **Against one invoice or bill**
 1. Tap **+**, then pick the invoice (or the supplier's bill) it is against. You can narrow the list by party. Its lines are copied in.
 2. Change the lines to the amount being credited or charged, and pick a **Reason**.
-3. Tap **Issue credit note** (or **Record credit note** for a supplier's).
+3. Tap **Issue Credit Note** (or **Record Credit Note** for a supplier's).
 
 A note against an invoice keeps the invoice's GST rate and always carries GST.
 

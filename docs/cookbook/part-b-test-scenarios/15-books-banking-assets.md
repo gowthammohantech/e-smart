@@ -28,7 +28,7 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | BKS-011 | Books hub | Owner | | 📱 **More › Money › Books**; 🖥 **Money › Books** | Nine entries: Chart of accounts, Journal and contra, Cost centres, Trial balance, Profit and loss, Balance sheet, Day book, Integrity check, Close the books | happy |
-| BKS-012 | Money pages | Owner | | Open the **Money** section | Under Accounts: Accounts & P&L, Books, Bank reconciliation, Cash-flow forecast, Fixed assets, Budgets, Cost centres; Transfer under Cash flow | happy |
+| BKS-012 | Money pages | Owner | | Open the **Money** section | Under Accounts: Accounts & P&L, Books, Bank Reconciliation, Cash-Flow Forecast, Fixed Assets, Budgets, Cost Centres; Transfer under Cash Flow | happy |
 | BKS-013 | Books switched off | Owner | **Settings › Modules**, turn Books off | Open the Money section | Books, reconciliation, fixed assets, budgets, forecast and transfer are gone; `/books` opens the upgrade or unavailable page | plan |
 | BKS-014 | Branch-limited user | Accountant (Meera, Mumbai only) | | **Books › Trial balance** | "The books cover every branch; ask an owner or admin" (403 `BOOKS_ALL_BRANCHES`) | role |
 | BKS-015 | Add an account with a Cr opening | Owner | | **Chart of accounts › Add an account**: "Loan from HDFC", group Loans, ₹2,00,000, **Credit (Cr)** | **Account saved**; under Liabilities › Loans with **Added by you**; trial balance still balances via *Opening balances* | happy |
@@ -70,11 +70,11 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| BNK-001 | Add a bank account | Accountant | | **Payment accounts › Add account**, Bank, "Axis Current", number 4455, opening ₹10,000 | **Account added**; Cash and bank balance up ₹10,000; listed under Bank accounts in the chart | happy |
+| BNK-001 | Add a bank account | Accountant | | **Payment Accounts › Add account**, Bank, "Axis Current", number 4455, opening ₹10,000 | **Account added**; Cash and bank balance up ₹10,000; listed under Bank accounts in the chart | happy |
 | BNK-002 | Dated opening | Owner | | Add a cash account with **Balance as on a date** = 1 Nov 2026 | Saved; a future date can't be picked | edge |
 | BNK-003 | In-use account | Owner | HDFC has payments | Edit HDFC | Type and currency locked; "This account has payments or expenses, so its type and currency can’t change and it can’t be deleted."; no Delete | validation |
 | BNK-004 | Viewer | Viewer | | Try **Add account** | Refused by the server | role |
-| BNK-005 | On invoices badge | Owner | **Business profile › Bank & signature › Account in your books** = HDFC | Open Payment accounts | HDFC shows **On invoices** | happy |
+| BNK-005 | On invoices badge | Owner | **Business Profile › Bank & signature › Account in your books** = HDFC | Open Payment accounts | HDFC shows **On invoices** | happy |
 | BNK-006 | Transfer | Owner | Cash ≥ ₹5,000 | **Money › Transfer**, Cash → HDFC ₹5,000 | **Transfer recorded**; contra "Transfer from Cash in hand to HDFC Current" in **Recent transfers** | happy |
 | BNK-007 | Same account | Owner | | From and To both HDFC | "Pick two different accounts"; the To list leaves out the From account | validation |
 | BNK-008 | More than it holds | Owner | Cash ₹1,000 | Transfer ₹5,000 from Cash | Refused (`INSUFFICIENT_BALANCE`) | validation |
@@ -85,7 +85,7 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| REC-001 | Accounts list | Owner | | **Money › Bank reconciliation** | HDFC and ICICI only (no cash or wallet), each "No statement imported yet" | happy |
+| REC-001 | Accounts list | Owner | | **Money › Bank Reconciliation** | HDFC and ICICI only (no cash or wallet), each "No statement imported yet" | happy |
 | REC-002 | No bank accounts | Owner | New business with only cash | Open it | **No bank accounts yet**, **Open payment accounts** | edge |
 | REC-003 | Import a CSV | Accountant | Payment received ₹11,800 from Sunrise Retail on 2 Nov, reference UTR123456 | HDFC › **Import statement**, the CSV above, map columns, **Check**, **Import 4 lines** | Dry run "4 new, 0 already imported, 1 will match on their own"; **4 lines imported**; the ₹11,800 line on **Matched** | happy |
 | REC-004 | Same file again | Accountant | REC-003 | Import it again | "0 new, 4 already imported"; each row **Already imported**; nothing added | edge |
@@ -153,7 +153,7 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | BUD-007 | Part month | Owner | BUD-001 | Period 1–15 Nov | November planned at 15/30 | edge |
 | BUD-008 | Delete | Owner | BUD-001 | **Edit budget › Delete budget**, confirm | **Budget deleted**; books unchanged | happy |
 | BUD-009 | Branch-limited | Accountant (Meera) | BUD-001 | Open the budget | Refused (`BOOKS_ALL_BRANCHES`) | role |
-| CF-001 | Forecast | Owner | Demo data | **Money › Cash-flow forecast**, 13 weeks | Cash and bank today; weekly rows "In … · out …"; **Cash on [date]** | happy |
+| CF-001 | Forecast | Owner | Demo data | **Money › Cash-Flow Forecast**, 13 weeks | Cash and bank today; weekly rows "In … · out …"; **Cash on [date]** | happy |
 | CF-002 | Week detail | Owner | | Tap a week | **To receive**, **To pay**, **Recurring invoice**, **Recurring expense** rows; overdue in week one marked **overdue** | happy |
 | CF-003 | Shortfall | Owner | A large bill due next week, little cash | Open | **Runs short in the week from …**; closing red | edge |
 | CF-004 | Horizons | Owner | | 4 and 26 weeks | Rows follow | happy |
@@ -171,7 +171,7 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | IMP-006 | Over 500 | | 501 journals | Paste | "Up to 500 journals at a time."; import disabled | validation |
 | IMP-007 | Shared balance | | Cash ₹1,000 | Two journals each crediting Cash ₹800 | The second refused (`INSUFFICIENT_BALANCE`) | edge |
 | IMP-008 | Contacts import | Owner | | **Contacts › Import**, CSV with Name, GSTIN, Opening balance | **N contacts imported**; existing ones **Already there** | happy |
-| IMP-009 | Items import | Owner | | **Items & services › Import**, CSV with Name, GST %, Opening stock | **N items imported** | happy |
+| IMP-009 | Items import | Owner | | **Items & Services › Import**, CSV with Name, GST %, Opening stock | **N items imported** | happy |
 | OPN-001 | Import outstanding | Accountant | Customer "Metro Mart" with no opening balance | **Receivables › Import outstanding**, Owed to us; rows MM/101 ₹20,000 and MM/102 ₹5,000 | Dry run "2 ready, 0 already imported, 0 to fix"; **2 imported**; in aging; trial balance: Metro Mart Dr, Opening balances Cr | happy |
 | OPN-002 | Not in sales or GST | | OPN-001 | Sales register and GSTR-1 | The opening invoices aren't there | edge |
 | OPN-003 | Pay one | | OPN-001 | Record a payment from Metro Mart ₹20,000 | Allocates to MM/101 like any invoice | happy |

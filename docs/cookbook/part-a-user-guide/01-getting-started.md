@@ -168,9 +168,9 @@ While the app opens it may show one of these instead:
 **Goal:** Change your name or contact details, see your businesses, and manage your sign-in, devices and privacy, all on one page.
 
 **Steps**
-1. Open **Your profile**:
+1. Open **Your Profile**:
    - 📱 **More**, then tap your name card at the top
-   - 🖥 Account menu (your avatar, top-right) › **Your profile**
+   - 🖥 Account menu (your avatar, top-right) › **Your Profile**
 2. Edit **Name**, **Email** or **Phone**, then tap **Save changes** (*Profile updated*).
 3. Under **Your businesses**, the one you're in is marked **Active**. Tap another to switch to it.
 4. Further down the same page:
@@ -179,7 +179,7 @@ While the app opens it may show one of these instead:
    - Your devices (1.10)
    - **Delete account** (1.13)
 
-**Rules & gotchas:** Old links to **Devices & sessions** or **Sign-in security** now open **Your profile**.
+**Rules & gotchas:** Old links to **Devices & sessions** or **Sign-in security** now open **Your Profile**.
 
 ---
 
@@ -189,7 +189,7 @@ While the app opens it may show one of these instead:
 **Who / plan:** Any user.
 
 **Steps**
-1. **Your profile › Sign-in security › Authenticator app › Turn on**.
+1. **Your Profile › Sign-in security › Authenticator app › Turn on**.
 2. *Scan this with your authenticator app, then type the 6-digit code it shows.* (*Can't scan? Enter this key instead: …*)
 3. Type the **Code from the app** and tap **Turn on**.
 4. **Save your recovery codes.** *They are shown only now; keep them somewhere safe.* Use **Copy codes**, then **I have saved them**.
@@ -204,7 +204,7 @@ While the app opens it may show one of these instead:
 
 **Goal:** Choose whether the app sends anonymous usage data.
 
-**Steps:** **Your profile › Share usage data**: switch it on or off. *What is shared* explains it: which screens and features you use, the app version and crash reports, tied to an ID (not your name or email) and kept in the EU. Never amounts, customers or tax numbers.
+**Steps:** **Your Profile › Share usage data**: switch it on or off. *What is shared* explains it: which screens and features you use, the app version and crash reports, tied to an ID (not your name or email) and kept in the EU. Never amounts, customers or tax numbers.
 
 ---
 
@@ -214,7 +214,7 @@ While the app opens it may show one of these instead:
 **Who / plan:** Any user.
 
 **Steps**
-1. Go to **Your profile** and scroll to the devices list.
+1. Go to **Your Profile** and scroll to the devices list.
 2. Each device shows *Active now* or *Last active …*. Yours is marked **This device**.
 3. Tap a device › **Sign out**, then confirm in **Sign out {device}?** (*That device will need to sign in again to reach your books.*)
 
@@ -251,7 +251,7 @@ Builds from before 1.0.5 (the old offline builds) always get this screen.
 **Who / plan:** Any user. Not available in the demo.
 
 **Steps**
-1. **Your profile › Delete account**.
+1. **Your Profile › Delete account**.
 2. Read **Delete your account?** Use **Download a backup first** if you'll need your records.
 3. Confirm with **Your password** (or **Use a code sent to my phone instead**), type `DELETE` in **Type DELETE to confirm**, then tap **Delete my account**.
 

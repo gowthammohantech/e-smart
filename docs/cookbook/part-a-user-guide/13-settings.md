@@ -3,7 +3,7 @@
 Settings shape every document you create: your business identity, branches, numbering, the modules you use, and how you sign in. Most of them are set during onboarding ([02](02-onboarding.md)); this chapter covers changing them later.
 
 Where to find them:
-- 📱 the **More** tab. Your name card at the top opens **Your profile**. The settings follow, in four groups.
+- 📱 the **More** tab. Your name card at the top opens **Your Profile**. The settings follow, in four groups.
 - 🖥 the account menu › **All settings**, which opens Settings with its own side menu. The main sidebar folds to icons while you are in settings.
 
 Settings pages leave the list when your plan doesn't include them, or when the module they belong to is switched off.
@@ -12,30 +12,30 @@ Settings pages leave the list when your plan doesn't include them, or when the m
 
 | Group | Page | What it's for | Covered in |
 |---|---|---|---|
-| **Business setup** | **Business profile** | Name, address, tax identity, bank details, signature, rules, archiving | [below](#business-profile) |
+| **Business Setup** | **Business profile** | Name, address, tax identity, bank details, signature, rules, archiving | [below](#business-profile) |
 | | **Branches** | Locations, each with its own stock and documents | [below](#branches) |
-| | **Users & roles** | Inviting people, their role and branches | [14](14-team-roles-plans.md) |
+| | **Users & Roles** | Inviting people, their role and branches | [14](14-team-roles-plans.md) |
 | | **Taxes** | Tax rates and when they apply | [11](11-gst-compliance.md) |
-| | **Currencies & rates** | Exchange rates for foreign-currency documents | [05](05-sales.md) |
-| | **Document numbering** | Prefix and sequence of every document type | [below](#document-numbering) |
-| | **Payment accounts** | Bank, cash and wallet accounts | [22](22-banking-and-reconciliation.md) |
-| | **Expense categories** | Categories for expenses | [10](10-expenses-and-ocr.md#107-manage-expense-categories) |
-| | **Item categories**, **Brands** | Grouping items | [09](09-items-and-stock.md) |
+| | **Currencies & Rates** | Exchange rates for foreign-currency documents | [05](05-sales.md) |
+| | **Document Numbering** | Prefix and sequence of every document type | [below](#document-numbering) |
+| | **Payment Accounts** | Bank, cash and wallet accounts | [22](22-banking-and-reconciliation.md) |
+| | **Expense Categories** | Categories for expenses | [10](10-expenses-and-ocr.md#107-manage-expense-categories) |
+| | **Item Categories**, **Brands** | Grouping items | [09](09-items-and-stock.md) |
 | | **Vehicles** | Your own vehicles for e-way bills | [11](11-gst-compliance.md) |
-| **GST & e-invoicing** | **GST portal connection** | Logging in to the GST portal | [21](21-gst-returns.md) |
+| **GST & e-invoicing** | **GST Portal Connection** | Logging in to the GST portal | [21](21-gst-returns.md) |
 | | **E-invoicing & e-way bill**, **Transporters** | IRP and e-way bill settings | [11](11-gst-compliance.md#set-up-compliance) |
 | **Data** | **Integrations** | Payment, messaging and storage providers | [below](#integrations) |
-| | **Backup & export** | A copy of one business's books | [28](28-company-archive-and-data.md#export-a-business) |
-| | **Audit trail** | Who changed what, and when | [below](#audit-trail) |
-| **Account** | **Your profile** | Your name, sign-in security, privacy, devices | [below](#your-profile) |
+| | **Backup & Export** | A copy of one business's books | [28](28-company-archive-and-data.md#export-a-business) |
+| | **Audit Trail** | Who changed what, and when | [below](#audit-trail) |
+| **Account** | **Your Profile** | Your name, sign-in security, privacy, devices | [below](#your-profile) |
 | | **Modules** | Switching parts of the app off | [below](#modules) |
 | | **Invoice design** | Invoice templates and copies | [27](27-invoice-design.md) |
 | | **AI usage** | Lixi's monthly allowance, and ways to open Lixi | [below](#ai-usage) |
 | | **Custom fields** | Extra fields on contacts, items and documents | [below](#custom-fields) |
 | | **Approvals** | Rules for approving payments and documents | [25](25-approvals.md) |
-| | **Notification preferences** | Which push notifications you get | [below](#notification-preferences) |
+| | **Notification Preferences** | Which push notifications you get | [below](#notification-preferences) |
 | | **Plan & billing** | Your plan and subscription | [14](14-team-roles-plans.md) |
-| | **Appearance & language** | Theme and language | [below](#appearance--language) |
+| | **Appearance & Language** | Theme and language | [below](#appearance--language) |
 | | **About** | Version, legal pages, support | [below](#about) |
 
 **Who can change what**
@@ -58,7 +58,7 @@ Everyone can open settings; a save the role doesn't allow is refused by the serv
 **Goal:** keep your own details, sign-in and privacy choices in one place.
 **Who / plan:** everyone, on every plan.
 
-📱 Tap your name card at the top of **More**. 🖥 Account menu › **Profile**, or **All settings › Your profile**.
+📱 Tap your name card at the top of **More**. 🖥 Account menu › **Profile**, or **All settings › Your Profile**.
 
 **Steps**
 1. Edit your **Name**, **Email** and **Phone**.
@@ -81,7 +81,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 **Who / plan:** everyone.
 
 **Steps**
-1. **Your profile › Sign-in security › Turn on**.
+1. **Your Profile › Sign-in security › Turn on**.
 2. Scan the QR code with an app such as Google Authenticator, Microsoft Authenticator or 1Password. If you can't scan it, type the key shown under it.
 3. Enter the 6-digit **Code from the app** and tap **Turn on**.
 4. **Save your recovery codes.** Each one signs you in once if you lose your phone, and they are shown only now. Tap **Copy codes**, keep them safe, then **I have saved them**.
@@ -99,7 +99,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 **Goal:** decide whether the app shares anonymous usage data.
 **Who / plan:** everyone, for themselves.
 
-**Your profile › Privacy and usage data.** Also linked from **About**.
+**Your Profile › Privacy and usage data.** Also linked from **About**.
 
 - **Share usage data** is on unless you turn it off. It helps us see which screens and features are used, and fix crashes.
 - **What is shared:** which screens you open and which features you use (an invoice was created, a return was filed), your app version, and crash reports. It is tied to your account and business by an ID, not your name or email, and kept by PostHog in the EU.
@@ -111,7 +111,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 
 ### Devices & sessions
 
-**Your profile › Devices & sessions**
+**Your Profile › Devices & sessions**
 
 - Lists every signed-in device: **This device**, **Active now**, or **Last active 〈when〉**.
 - **Sign out** a lost or old device, and confirm **Sign out 〈device〉?**. You see **Device signed out**. Its session ends immediately; it can't keep using a cached sign-in.
@@ -121,7 +121,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 
 ### Business profile
 
-**More › Business setup › Business profile** · owner or admin.
+**More › Business Setup › Business Profile** · owner or admin.
 
 **Goal:** keep your business's name, address, tax identity and document defaults correct.
 
@@ -166,7 +166,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 **Goal:** print where customers should pay, and link it to the bank account in your books.
 **Who / plan:** owner or admin, every plan.
 
-**Business profile › Bank & signature**
+**Business Profile › Bank & signature**
 
 **Steps**
 1. Enter **Bank name**, **Account holder name** (the business name is suggested), **Account number**, **IFSC**, **Branch** and **UPI ID**.
@@ -187,7 +187,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 
 ### Branches
 
-**More › Business setup › Branches** · owner or admin.
+**More › Business Setup › Branches** · owner or admin.
 
 Branches keep stock and documents separate by location. Every document records its branch, and reports can be filtered by branch.
 
@@ -219,7 +219,7 @@ To work in one branch, use the branch picker in the header ([03](03-navigation.m
 
 ### Document numbering
 
-**More › Business setup › Document numbering** · owner or admin.
+**More › Business Setup › Document Numbering** · owner or admin.
 
 Each document type has its own series, for example INV, QT, SO, DN, CRN, PO, GRN, BILL, DRN, PAY and EXP.
 
@@ -281,7 +281,7 @@ Each module in your plan has a switch:
 
 ### Custom fields
 
-**More › Account › Custom fields** · owner or admin to change; everyone fills them in.
+**More › Account › Custom Fields** · owner or admin to change; everyone fills them in.
 
 **Goal:** ask for more on contacts, items and documents: a drug licence on a customer, a vehicle number on a delivery.
 
@@ -306,7 +306,7 @@ Each module in your plan has a switch:
 
 ### AI usage
 
-**More › Account › AI usage** · everyone can view; the owner sets a budget.
+**More › Account › AI Usage** · everyone can view; the owner sets a budget.
 
 **Goal:** see how much of the monthly AI allowance is used, and keep it lower if you want.
 
@@ -337,7 +337,7 @@ Each module in your plan has a switch:
 
 ### Notification preferences
 
-**More › Account › Notification preferences** · everyone, for themselves.
+**More › Account › Notification Preferences** · everyone, for themselves.
 
 - If notifications are off on the phone, tap **Turn on notifications**; if they are blocked, **Open phone settings**.
 - Choose which push notifications you get: **Payments received**, **Invoices overdue**, **E-invoices and e-way bills**, **Low stock**, and **Exports, backups and everything else**.
@@ -364,13 +364,13 @@ Each module in your plan has a switch:
 > **Not available yet.** Razorpay, UPI / QR, WhatsApp Business, SMS gateway, Tally export and Google Drive backup show **Coming soon**, and their switches are greyed out.
 > - A UPI QR on invoices already works from the **UPI ID** in [Bank details](#bank-details-on-invoices).
 > - Sharing on WhatsApp opens your own WhatsApp with the link filled in ([05](05-sales.md)).
-> - Tally files come from **Backup & export › Tally XML** and **Books › Tally export** ([19](19-books.md)).
+> - Tally files come from **Backup & Export › Tally XML** and **Books › Tally export** ([19](19-books.md)).
 
 ---
 
 ### Audit trail
 
-**More › Data › Audit trail** · owner, admin or accountant.
+**More › Data › Audit Trail** · owner, admin or accountant.
 
 - Every change is logged: who did it, what changed, when, and from which device. Entries are newest first: *"〈n〉 events · append-only, newest first"*.
 - Use **Search the trail** to find entries. Tap an entry to see each **field changed**, with its before and after value.

@@ -12,7 +12,7 @@ Bill scanning (OCR) reads a photo of a receipt or supplier bill and opens a fill
 
 Where to find them:
 - **Expenses:** 📱 **More › Money › Expenses**. 🖥 **Money › Expenses** in the sidebar. Also **Home › Add expense**.
-- **Scan a bill:** 📱 **Buy › Scan a bill**, or **Scan with OCR instead** on the expense form. 🖥 **Buy › Scan a bill**. With OCR switched off in **Settings › Modules**, both are hidden.
+- **Scan a bill:** 📱 **Buy › Scan a Bill**, or **Scan with OCR instead** on the expense form. 🖥 **Buy › Scan a Bill**. With OCR switched off in **Settings › Modules**, both are hidden.
 
 ---
 
@@ -20,7 +20,7 @@ Where to find them:
 
 **Goal:** record money spent, with its category, tax and receipt.
 **Who / plan:** owner, admin or accountant · Pro or Business.
-**Before you start:** at least one payment account exists (**Settings › Payment accounts**). A new business starts with ten categories (Rent, Salaries & wages, Transport & freight, Utilities, Marketing, Office supplies, Travel, Professional fees, Repairs & maintenance, Bank charges); you can add more while you record.
+**Before you start:** at least one payment account exists (**Settings › Payment Accounts**). A new business starts with ten categories (Rent, Salaries & wages, Transport & freight, Utilities, Marketing, Office supplies, Travel, Professional fees, Repairs & maintenance, Bank charges); you can add more while you record.
 
 **Steps**
 1. Open **Expenses** and tap **Add expense**.
@@ -119,7 +119,7 @@ Turn on **Billable to a customer** and pick the customer under **Bill to** (or l
 
 ### 10.7 Manage expense categories
 
-**More › Business setup › Expense categories.** Requires Pro or Business, and owner, admin or accountant.
+**More › Business Setup › Expense categories.** Requires Pro or Business, and owner, admin or accountant.
 - **Add category:** a **Category name**, for example *Fuel*. Then **Save**. You see *Category saved*.
 - **Edit:** tap a category to rename it (**Edit category**).
 - Each row shows how many entries use it (*N entries*), or **Not used yet**, and the total.
@@ -129,7 +129,7 @@ Each category is an expense account in your chart of accounts ([19](19-books.md)
 
 ### 10.8 Vehicles
 
-**More › Business setup › Vehicles.** Owner, admin or accountant. *Tag fuel, repairs and other expenses, and deliveries, with the vehicle.*
+**More › Business Setup › Vehicles.** Owner, admin or accountant. *Tag fuel, repairs and other expenses, and deliveries, with the vehicle.*
 - **Add vehicle**: **Registration number** and **Name (optional)**, then **Save**. You see *Vehicle saved*.
 - Each vehicle shows **Spent this year**: *₹… on N expenses · N documents*.
 - Turn off **In use** to hide it from pickers (shows *Not in use*).

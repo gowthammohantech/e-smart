@@ -42,7 +42,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 **Who / plan:** Accountant or Sales.
 
 **Steps**
-1. Prepare the document as usual and tap its Finalise button (**Save invoice**, **Record bill**, **Confirm order**…).
+1. Prepare the document as usual and tap its Finalise button (**Save Invoice**, **Record Bill**, **Confirm Order**…).
 2. The document stays a draft and goes to the approvers. You see *Sent for approval. The invoice stays a draft until an owner or admin approves it.* (not *… finalised*), and **Save & send** doesn't send it. Its page shows **Waiting for approval**: *Sent for approval on …. An owner or admin approves it, which issues it, or sends it back.*
 
 **What happens**
@@ -56,7 +56,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 **Who / plan:** Owner or Admin.
 
 **Steps**
-1. Open **Sell › Waiting for approval** (🖥 **Sales › Waiting for approval**), or tap the notification. Documents are listed oldest request first, with kind, amount, number and party.
+1. Open **Sell › Waiting for Approval** (🖥 **Sales › Waiting for Approval**), or tap the notification. Documents are listed oldest request first, with kind, amount, number and party.
 2. Either:
    - Tap **Approve**. The document is issued, numbered and posted. You see *Approved and issued*.
    - Tap **Send back**, write *Why is it going back?*, then **Send back**. You see *Sent back to its creator*.

@@ -12,7 +12,7 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 | EXP-002 | Category required | | | No category | "Pick a category for this expense" | validation |
 | EXP-003 | Account required | | | No paid-from account | "Choose the account this was paid from" | validation |
 | EXP-004 | Cash short | | Cash in hand ₹2,000 | ₹5,000 paid from cash | "Cash in hand has only ₹2,000.00" | validation |
-| EXP-005 | Inline category | | | **Add category** → name → **Save category** | New category selected; listed under **Expense categories** | happy |
+| EXP-005 | Inline category | | | **Add category** → name → **Save category** | New category selected; listed under **Expense Categories** | happy |
 | EXP-006 | Tax-inclusive amount | | | ₹1,180, Tax 18%, **Amount includes tax** on (default) | Summary: Net amount ₹1,000, "Input tax (18%)" ₹180, "Total paid" ₹1,180 | happy |
 | EXP-007 | Tax-exclusive amount | | | ₹1,000, 18%, inclusive off | Input tax ₹180; total paid ₹1,180 | happy |
 | EXP-008 | Recurring expense created | | Monthly expense dated 10 Oct; account has funds | Wait for (or run) the nightly `expenses.recur` job on/after 10 Nov | A new expense dated 10 Nov with the next number; template's **Next due** moves to 10 Dec | happy |
@@ -43,9 +43,9 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 | EXP-033 | Customer can't be the supplier | | | Pick a customer-only party as supplier (API) | "An expense can only name a supplier" | validation |
 | EXP-034 | Branch filter | | Two branches; top bar on PUN | Open Expenses | List follows PUN; branch filter can widen it | happy |
 | EXP-035 | Cost centre and vehicle | | One cost centre and one vehicle exist | New expense | **Cost centre** and **Vehicle** fields appear and are saved; absent when none exist | happy |
-| EXP-036 | Categories screen | Accountant | | **More › Business setup › Expense categories** | Starter categories (Rent, Salaries & wages…); "N entries" or "Not used yet"; add and rename work ("Category saved") | happy |
+| EXP-036 | Categories screen | Accountant | | **More › Business Setup › Expense Categories** | Starter categories (Rent, Salaries & wages…); "N entries" or "Not used yet"; add and rename work ("Category saved") | happy |
 | EXP-037 | Delete a used category | | Rent has expenses | Open Rent | No **Delete** in the sheet. A category only a journal or budget uses is refused on confirm: "This category is on 〈what〉; it can't be deleted" | edge |
-| EXP-038 | Vehicles | Accountant | | **More › Business setup › Vehicles › Add vehicle** `MH12AB1234` → Save; tag a fuel expense | "Vehicle saved"; "Spent this year" shows the expense; delete refused while used | happy |
+| EXP-038 | Vehicles | Accountant | | **More › Business Setup › Vehicles › Add vehicle** `MH12AB1234` → Save; tag a fuel expense | "Vehicle saved"; "Spent this year" shows the expense; delete refused while used | happy |
 | EXP-039 | Expenses switched off | Owner | **Settings › Modules › Expenses** off | Open Money, Buy, Home | Expenses and Scan a bill gone from menus; creating one is refused | edge |
 | EXP-040 | Desktop export | | 🖥 Desktop | Tick rows → **Export CSV** | CSV of the chosen expenses | happy |
 
@@ -53,7 +53,7 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| OCR-001 | Browser | Owner / Pro | Web, production (`OCR_PROVIDER=disabled`) | **Buy › Scan a bill** → **Upload a photo of the bill** | "Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser or in Expo Go." **Blocked** | edge |
+| OCR-001 | Browser | Owner / Pro | Web, production (`OCR_PROVIDER=disabled`) | **Buy › Scan a Bill** → **Upload a photo of the bill** | "Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser or in Expo Go." **Blocked** | edge |
 | OCR-002 | Expo Go | | Expo Go | Capture a photo | Same unavailable message | edge |
 | OCR-003 | Camera permission denied | | Installed app, permission denied | **Take a photo** | "Allow camera access in Settings to scan a bill." | edge |
 | OCR-004 | Capture a receipt | Accountant / Pro | Installed app | **Expense receipt** → photo → "Reading the bill…" → review | "Bill read. Check the details"; fields with "N% sure"; "N fields need a quick check before saving." | happy |

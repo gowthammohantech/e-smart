@@ -59,7 +59,7 @@ Where to find it: 📱 **More › Money › Budgets** or **Cash-flow forecast**.
 **Who / plan:** owner, admin or accountant. Full plans.
 
 **Steps**
-1. **Money › Cash-flow forecast**.
+1. **Money › Cash-Flow Forecast**.
 2. Pick **4 weeks**, **13 weeks** (the default) or **26 weeks**.
 
 **What happens**

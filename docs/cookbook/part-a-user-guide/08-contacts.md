@@ -7,7 +7,7 @@ Contacts live in **People**. The hub is titled **Contacts** (*Customers and supp
 
 On a sales plan (Free, Smart Basic) the hub is titled **Customers** (*Who you sell to*) and shows only the customer list.
 
-Where to find it: 📱 **More › More sections › People**. 🖥 **People** in the sidebar.
+Where to find it: 📱 **More › More Sections › People**. 🖥 **People** in the sidebar.
 
 A contact can also be **Both**: a customer and a supplier on one account. It shows in the Customers list and in the Suppliers list.
 
@@ -164,7 +164,7 @@ When an invoice would take a customer past their **Credit limit**, issuing it sh
 
 ### 8.10 Custom fields on contacts
 
-An owner or admin can add your own fields, such as a drug licence number, under **More › Account › Custom fields** (entity **Contacts**). They appear on the contact form; required ones must be filled before saving. Fields marked **Printed on documents** print on the PDFs of documents to that contact. See [13](13-settings.md).
+An owner or admin can add your own fields, such as a drug licence number, under **More › Account › Custom Fields** (entity **Contacts**). They appear on the contact form; required ones must be filled before saving. Fields marked **Printed on documents** print on the PDFs of documents to that contact. See [13](13-settings.md).
 
 ### 8.11 Delete a contact
 

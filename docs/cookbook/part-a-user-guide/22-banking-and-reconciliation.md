@@ -9,8 +9,8 @@ Your cash, bank and wallet accounts, moving money between them, and matching you
 - **Online only:** the buttons are greyed out while you are offline.
 
 Where to find it:
-- **Payment accounts:** **More › Business setup › Payment accounts**.
-- **Transfer** and **Bank reconciliation:** 📱 **More › Money**. 🖥 **Money** in the sidebar (Transfer under **Cash flow**, Bank reconciliation under **Accounts**).
+- **Payment accounts:** **More › Business Setup › Payment Accounts**.
+- **Transfer** and **Bank reconciliation:** 📱 **More › Money**. 🖥 **Money** in the sidebar (Transfer under **Cash Flow**, Bank reconciliation under **Accounts**).
 
 ---
 
@@ -21,7 +21,7 @@ Where to find it:
 **Who / plan:** owner, admin or accountant. Every plan.
 
 **Steps**
-1. **More › Business setup › Payment accounts**, then **Add account**.
+1. **More › Business Setup › Payment Accounts**, then **Add account**.
 2. Choose the type: **Bank**, **Cash** or **Wallet**.
 3. Enter the **Account name** (for example *HDFC Current*). A bank account also takes an **Account number**.
    On Smart Pro and above, pick its **Currency** if it isn't your base currency (for example a USD account). The opening balance is then in that currency.
@@ -34,8 +34,8 @@ Where to find it:
 **Rules & gotchas**
 - **The type decides which payment methods can use it:** cash takes Cash; a bank takes bank, cheque, card and UPI; a wallet takes UPI and Wallet. See [13](#add-a-bank-cash-or-wallet-account).
 - **An account with payments or expenses** can't change type or currency and can't be deleted: "This account has payments or expenses, so its type and currency can’t change and it can’t be deleted." The last account can't be deleted either.
-- **On invoices:** the bank account linked under **Business profile › Bank & signature › Account in your books** shows an **On invoices** badge. Money customers pay against your invoices goes into it by default ([13](13-settings.md)).
-- **A foreign-currency account** (Smart Pro and above) converts its opening balance at the rate on file for its date (**Currencies & rates**). With no rate on or before that day it is refused: "No USD→INR rate on or before …; add one in exchange rates first". Balances are shown in your base currency.
+- **On invoices:** the bank account linked under **Business Profile › Bank & signature › Account in your books** shows an **On invoices** badge. Money customers pay against your invoices goes into it by default ([13](13-settings.md)).
+- **A foreign-currency account** (Smart Pro and above) converts its opening balance at the rate on file for its date (**Currencies & Rates**). With no rate on or before that day it is refused: "No USD→INR rate on or before …; add one in exchange rates first". Balances are shown in your base currency.
 - **No account can pay out more than it holds** (RULES 6.26). A payment, expense or voucher that would take it below zero is refused (`INSUFFICIENT_BALANCE`).
 
 ## Transfer money between cash and bank
@@ -59,7 +59,7 @@ Where to find it:
 
 ## Bank reconciliation: the accounts
 
-**Money › Bank reconciliation** lists your bank accounts (cash and wallets don't take statements). Each row shows:
+**Money › Bank Reconciliation** lists your bank accounts (cash and wallets don't take statements). Each row shows:
 - **No statement imported yet**, or how many lines are **to explain**, **matched** and **excluded**;
 - **Bank balance ₹… on [date]**, the last running balance on the statement, or **No running balance on the statement**;
 - a badge: **N to explain**, or **All explained**.

@@ -11,7 +11,7 @@ Tests for Lixi: opening it, asking, prepared actions and confirmation, plan and 
 | LIXI-001 | Menu | Any / any | Vertex | **More › Tools › Ask Lixi** | Lixi opens: "What can I dig up?", greeting with a heads-up or "Your books look tidy today.", suggestion chips | happy [sim] |
 | LIXI-002 | Desktop panel | Any | Browser ≥ 768 px | Top bar **Ask Lixi** | Panel opens on the right beside the page; header with Lixi, "Answers from your books", close button | happy [sim] |
 | LIXI-003 | Hold a tab | Any | Phone, **Hold a tab** on | Hold the Stock tab | Lixi opens and asks "What is low on stock?" straight away | happy |
-| LIXI-004 | Swipe up, pull down, floating orb | Any | Phone | Use each gesture with its switch on, then off (**More › Account › AI usage › Ways to open Lixi**) | Opens when on; does nothing when off. With all off, the note points to More › Ask Lixi | happy |
+| LIXI-004 | Swipe up, pull down, floating orb | Any | Phone | Use each gesture with its switch on, then off (**More › Account › AI Usage › Ways to open Lixi**) | Opens when on; does nothing when off. With all off, the note points to More › Ask Lixi | happy |
 | LIXI-005 | Old assistant link | Any | | Open `/(app)/assistant` | Redirects to Lixi | edge |
 | LIXI-006 | Gesture settings hidden on desktop | Any | Browser ≥ 768 px | **AI usage** | No **Ways to open Lixi** card | edge |
 | LIXI-007 | Suggestions follow the plan | Owner / Basic | Aurora | Open Lixi | No "What is low on stock?" or "What did I spend last month?" chips; greeting has no low-stock flag | plan [sim] |
@@ -58,7 +58,7 @@ Tests for Lixi: opening it, asking, prepared actions and confirmation, plan and 
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| LIXI-050 | Usage screen | Owner / Pro | Some Lixi questions this month | **More › Account › AI usage** | "〈n〉 of 1500 used this month", bar, "Lixi: 〈n〉 · Bill scans: 〈n〉", "Your plan includes 1500 a month." | happy [sim] |
+| LIXI-050 | Usage screen | Owner / Pro | Some Lixi questions this month | **More › Account › AI Usage** | "〈n〉 of 1500 used this month", bar, "Lixi: 〈n〉 · Bill scans: 〈n〉", "Your plan includes 1500 a month." | happy [sim] |
 | LIXI-051 | Allowance per plan | Owner | Set the plan by override | Check **AI usage** on each plan | Free 30, Basic 300, Pro 1,500, Business 5,000 | plan [sim] |
 | LIXI-052 | Lower budget | Owner / Pro | | **Set a lower monthly budget** → 5 → **Save** | "AI budget saved"; usage shows "of 5" | happy [sim] |
 | LIXI-053 | Budget above the plan | Owner / Free | | Budget 100 on Free | Saved, but the limit stays 30 (never above the plan's) | edge [sim] |

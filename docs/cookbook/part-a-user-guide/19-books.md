@@ -66,7 +66,7 @@ The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost 
 
 **Rules & gotchas**
 - **System accounts** such as Sales, Output CGST, TDS payable and Round off appear only once something posts to them.
-- **Parties, cash and bank accounts, and expense categories are accounts too.** Their names and openings are edited where they are kept: contacts ([08](08-contacts.md)), **Payment accounts** ([22](22-banking-and-reconciliation.md#add-a-bank-cash-or-wallet-account)) and expense categories ([10](10-expenses-and-ocr.md)).
+- **Parties, cash and bank accounts, and expense categories are accounts too.** Their names and openings are edited where they are kept: contacts ([08](08-contacts.md)), **Payment Accounts** ([22](22-banking-and-reconciliation.md#add-a-bank-cash-or-wallet-account)) and expense categories ([10](10-expenses-and-ocr.md)).
 - **No two accounts can have the same name.**
 - **An account that has postings can't change group** (`ACCOUNT_GROUP_LOCKED`). Make a new account in the right group and move the balance with a journal.
 - **Removing or deactivating an account is Not available yet in the app.** The server refuses to delete an account that is used (`ACCOUNT_IN_USE`) and refuses new postings to an inactive one.
@@ -111,7 +111,7 @@ The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost 
 
 ## Cost centres
 
-**Books › Cost centres** (also **Money › Cost centres**) holds projects, departments or sites.
+**Books › Cost Centres** (also **Money › Cost Centres**) holds projects, departments or sites.
 
 1. Tap **Add cost centre**. Give it a **Name** (for example *Thane site*), a **Kind** (for example *Project*) and, optionally, **Under** another centre. **In use** is on by default.
 2. Tap **Save cost centre**. You see **Cost centre saved**.
@@ -187,7 +187,7 @@ The stock earlier years closed with is brought onto the books on the first perpe
 
 ## Export for Tally
 
-**More › Settings › Backup & export › Tally XML** (owner or admin) writes the books for import into Tally Prime:
+**More › Settings › Backup & Export › Tally XML** (owner or admin) writes the books for import into Tally Prime:
 - **Ledger masters:** one for every account, under Tally's own groups (Sundry Debtors, Duties & Taxes, Bank Accounts…). Each carries its GSTIN and state, and its opening balance as at the start of the range.
 - **Vouchers:** every sale, purchase, credit and debit note, receipt, payment, contra and journal in the range. Each voucher balances, and the voucher numbers are the app's. Draft vouchers are left out.
 

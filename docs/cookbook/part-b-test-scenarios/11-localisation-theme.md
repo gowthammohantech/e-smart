@@ -2,7 +2,7 @@
 
 Tests for English and Tamil (தமிழ்), the light, dark and device themes, loading placeholders, and the Lixi open-gesture settings. Setup and demo data are in [00 — Test setup](00-test-setup.md).
 
-The settings live at 📱 **More › Appearance & language**, 🖥 account menu › **Appearance & language**.
+The settings live at 📱 **More › Appearance & Language**, 🖥 account menu › **Appearance & Language**.
 
 ### Language
 

@@ -51,7 +51,7 @@ Default: owner, **Vertex Traders** (Pro).
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| ITM-001 | Add a product | Accountant / Pro | | **Items & services › New item** → Product, name, sale ₹250, purchase ₹180, Pieces, 18%, HSN `84821011`, **Track stock** on, opening 50, reorder 10 → **Add item** | "Item added"; SKU-NNNN if blank; 50 on hand at the main branch (Opening stock movement) | happy |
+| ITM-001 | Add a product | Accountant / Pro | | **Items & Services › New item** → Product, name, sale ₹250, purchase ₹180, Pieces, 18%, HSN `84821011`, **Track stock** on, opening 50, reorder 10 → **Add item** | "Item added"; SKU-NNNN if blank; 50 on hand at the main branch (Opening stock movement) | happy |
 | ITM-002 | SKU must be unique | | | SKU `BRG-6203` | "Another item already uses this SKU" | validation |
 | ITM-003 | HSN required when registered | | | HSN blank | "HSN/SAC code is required for a GST-registered business" | validation |
 | ITM-004 | HSN shape | | | `8482101` (7 digits) | "HSN/SAC code should be 4, 6 or 8 digits" | validation |
@@ -63,13 +63,13 @@ Default: owner, **Vertex Traders** (Pro).
 | ITM-010 | Sales can't create items | Sales (Rahul) | | Add an item | Refused (owner, admin or accountant only) | permission |
 | ITM-011 | Sell / Buy this item | | Item detail | **Sell this item** / **Buy this item** | New invoice or bill with the item line prefilled | happy |
 | ITM-012 | Search | | | "Search by name, SKU or HSN" with `8482` | Matches by HSN | happy |
-| ITM-013 | Items on Basic | Owner / Basic | Aurora | **More › Stock › Items & services** | Catalogue opens; no Track stock, opening stock or Adjust/Transfer actions | plan |
+| ITM-013 | Items on Basic | Owner / Basic | Aurora | **More › Stock › Items & Services** | Catalogue opens; no Track stock, opening stock or Adjust/Transfer actions | plan |
 | ITM-014 | Delete an unused item | Owner | New item, no stock, no documents | **Delete item** | "Item deleted" | happy |
 | ITM-015 | Unit locked once stock moved | | Tracked item with movements | Change unit via API | "This item has stock movements, so its type, unit and stock tracking cannot change…" | edge |
 | ITM-016 | Opening stock date | | | New tracked item, opening date tomorrow | "Can't be a future date" | validation |
 | ITM-017 | GST treatment fields | | GST-registered business | New item | **GST treatment**, Reimbursement at cost, Reverse charge, Cess (%), Capital goods (products only), Input tax credit shown and saved | happy |
 | ITM-018 | Retail fields off | Owner | **Settings › Modules › Retail item fields** off | New item; catalogue list | No SKU, Barcode, Category or Brand fields or filters; item still gets SKU-NNNN | edge |
-| ITM-019 | Item categories | Accountant | | **More › Business setup › Item categories › Add category** "Bearings", colour → Save | "Category saved"; offered on the item form; **All categories** filter appears | happy |
+| ITM-019 | Item categories | Accountant | | **More › Business Setup › Item Categories › Add category** "Bearings", colour → Save | "Category saved"; offered on the item form; **All categories** filter appears | happy |
 | ITM-020 | Category in use | | ITM-019 on an item | Delete it | Refused: items are filed under it | edge |
 | ITM-021 | Brands | Accountant | | **Brands › Add brand** "SKF"; set on an item; filter **All brands** | Saved; filter shows only SKF items; delete refused while in use | happy |
 | ITM-022 | Import items (web) | Accountant | 🖥 CSV: 2 new, 1 duplicate SKU, 1 bad HSN | **Import** → file → match → **Check** → **Import** | "2 new, 1 already there, 1 to fix"; "2 items imported"; opening stock at main branch dated today | happy |

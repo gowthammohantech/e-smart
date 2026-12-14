@@ -15,7 +15,7 @@ Where to find it:
 - 📱 Full plans (Pro, Business): **More**, under **GST**: **GST compliance**, **GSTR-1**, and the returns pages of [21](21-gst-returns.md).
 - 🖥 The **GST** section of the sidebar. **Compliance** holds **GST compliance**; **Returns** holds **GSTR-1** and the rest.
 - On any invoice, credit note, debit note, sales return or delivery note: the **Compliance** section of its detail screen, with its **E-invoice** and **E-way bill** cards.
-- Settings: **More › GST & e-invoicing** (🖥 **Settings › GST & e-invoicing**) holds **GST portal connection**, **E-invoicing & e-way bill** and **Transporters**. The **Settings** button on the compliance register opens **E-invoicing & e-way bill**.
+- Settings: **More › GST & e-invoicing** (🖥 **Settings › GST & e-invoicing**) holds **GST Portal Connection**, **E-invoicing & e-way bill** and **Transporters**. The **Settings** button on the compliance register opens **E-invoicing & e-way bill**.
 
 > **Before go-live:** the e-invoice and e-way bill connection (GSP) has been built but not yet certified against the government sandboxes. In the demo and development environments, IRNs and e-way bill numbers come from a simulator. See [18](18-troubleshooting-faq.md#not-available-yet).
 
@@ -62,7 +62,7 @@ Where to find it:
   - To keep a saved password, leave the field blank. Type a new one to replace it.
   - **Test connection** with nothing saved says **Enter the portal username and password first.**
 - The GSP's own client ID and secret belong to the server and are never asked for here.
-- This login is for e-invoices and e-way bills only. GSTR-2B and filing use your own GST portal session, connected under **GST portal connection** ([21](21-gst-returns.md#connect-to-the-gst-portal)).
+- This login is for e-invoices and e-way bills only. GSTR-2B and filing use your own GST portal session, connected under **GST Portal Connection** ([21](21-gst-returns.md#connect-to-the-gst-portal)).
 
 ### Add your transporters
 
@@ -73,7 +73,7 @@ Where to find it:
 
 *Example:* Konkan Roadlines, `27AABCT5512M1Z6`, the Vertex Traders default.
 
-**Vehicles** (**More › Business setup › Vehicles**) are a separate list. They tag expenses and documents with the vehicle so you can see what each one costs. The e-way bill's **Vehicle number** is typed on the bill and isn't picked from this list.
+**Vehicles** (**More › Business Setup › Vehicles**) are a separate list. They tag expenses and documents with the vehicle so you can see what each one costs. The e-way bill's **Vehicle number** is typed on the bill and isn't picked from this list.
 
 ### Exports, SEZ supplies and the LUT
 
@@ -142,7 +142,7 @@ Invoices are reported as `INV`, credit notes and sales returns as `CRN`, and deb
 - If the portal refuses the document, you see **The portal refused the invoice**, the status becomes **Rejected**, and the reasons are listed. Fix them and tap **Try again**. Rejected invoices also show on Home under **Needs your attention**, and as a count beside **GST compliance** in the menu.
 
 **Rules & gotchas**
-- **Keep numbers to 16 characters.** `INV/2026-27/0042` (exactly 16 characters) is fine. Adding a branch code, as in `INV/MUM/2026-27/0042` (20 characters), is too long for the portal. **Settings › Document numbering** warns you: *"Longer than 16 characters — the e-invoice portal will reject this number."*
+- **Keep numbers to 16 characters.** `INV/2026-27/0042` (exactly 16 characters) is fine. Adding a branch code, as in `INV/MUM/2026-27/0042` (20 characters), is too long for the portal. **Settings › Document Numbering** warns you: *"Longer than 16 characters — the e-invoice portal will reject this number."*
 - An invoice older than the **Reporting window** is refused by the portal.
 - With **Report on finalising** on, step 2 happens automatically when you finalise.
 - **Reimbursements at cost** aren't items on the e-invoice; they travel as other charges, with no HSN. From documents dated **1 December 2026**, freight, packing and similar charges are taxed with the lines and each line's share is sent as its own item.

@@ -6,7 +6,7 @@ There are 18 reports: 11 business reports and 7 TDS & TCS reports. Each one stat
 - **Modules:** a report also leaves the list when an owner switches off the module it reads ([13 › Modules](13-settings.md#modules)).
 - **Roles:** every role, including viewer, can open reports. Someone limited to some branches can't open the three reports that read the whole set of books (see [A report says "Limited to some branches"](#a-report-says-limited-to-some-branches)).
 
-Where to find them: 📱 **More › More sections › Reports**, on every plan. 🖥 **Manage › Reports** in the sidebar.
+Where to find them: 📱 **More › More Sections › Reports**, on every plan. 🖥 **Manage › Reports** in the sidebar.
 
 The figures come from the server each time you open a report or change a filter, so they are always current. The app needs a connection to show them.
 

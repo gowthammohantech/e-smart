@@ -24,7 +24,7 @@ Lixi answers questions from your books in plain language: sales, who owes you, w
 | 📱🖥 Menu | **More › Tools › Ask Lixi** |
 | 🖥 Top bar | **Ask Lixi** opens a panel on the right, next to the page you're on |
 
-📱 Turn the phone gestures on or off in **More › Account › AI usage**, under **Ways to open Lixi**. With every way off, Lixi is still under **More › Ask Lixi**. **Show tips again** brings back the gesture hints.
+📱 Turn the phone gestures on or off in **More › Account › AI Usage**, under **Ways to open Lixi**. With every way off, Lixi is still under **More › Ask Lixi**. **Show tips again** brings back the gesture hints.
 
 Old links to the **assistant** page open Lixi.
 
@@ -119,7 +119,7 @@ Each business has a monthly allowance of **AI actions**. One Lixi question is on
 | Smart Business | 5,000 |
 
 **Steps**
-1. Open **More › Account › AI usage**.
+1. Open **More › Account › AI Usage**.
 2. Read **〈used〉 of 〈limit〉 used this month**, the bar, and the split **Lixi: 〈n〉 · Bill scans: 〈n〉**. Below that: **Your plan includes 〈limit〉 a month.**
 3. *Owner only:* turn on **Set a lower monthly budget**, enter **AI actions a month**, and tap **Save**. You see **AI budget saved**.
 

@@ -13,16 +13,16 @@ Every list of places in the app comes from one menu, so a page sits in the same 
 | Section | Pages |
 |---|---|
 | **Home** | Dashboard ([04](04-home-dashboard.md)) |
-| **Sell** | Invoices, Quotations, Proforma invoices, Waiting for approval, Sales orders, Delivery notes · *Adjustments:* Sales returns, Credit notes, Debit notes ([05](05-sales.md)) |
+| **Sell** | Invoices, Quotations, Proforma Invoices, Waiting for Approval, Sales Orders, Delivery Challans · *Adjustments:* Sales Returns, Credit Notes, Debit Notes ([05](05-sales.md)) |
 | **Buy** | Purchase bills, Purchase orders, Goods receipts · *Adjustments:* Purchase returns, Supplier credit notes, Supplier debit notes · **Scan a bill** ([06](06-purchases.md)) |
-| **Stock** | Items & services, Stock movements, Low stock ([09](09-items-and-stock.md)) |
-| **Money** | *Accounts:* Accounts & P&L, Books, Bank reconciliation, Cash-flow forecast, Fixed assets, Budgets, Cost centres · *Cash flow:* Payments received, **Advance receipt**, Payments made, Receipts, Adjust advance, Transfer · *Dues:* Receivables, Payables · *Spending:* Expenses ([07](07-payments.md), [19](19-books.md), [22](22-banking-and-reconciliation.md)) |
+| **Stock** | Items & Services, Stock Movements, Low Stock ([09](09-items-and-stock.md)) |
+| **Money** | *Accounts:* Accounts & P&L, Books, Bank Reconciliation, Cash-Flow Forecast, Fixed Assets, Budgets, Cost Centres · *Cash Flow:* Receipts, Payments Made, **Advance Receipts**, Receipt Adjustment, Transfer · *Dues:* Receivables, Payables · *Spending:* Expenses ([07](07-payments.md), [19](19-books.md), [22](22-banking-and-reconciliation.md)) |
 | **GST** | *Compliance:* GST compliance · *Returns:* GSTR-1, GSTR-2B, 2B reconciliation, GST returns, Utilization entry, GST challan, GST journal ([11](11-gst-compliance.md), [21](21-gst-returns.md)) |
 | **People** | Customers and suppliers ([08](08-contacts.md)) |
 | **Reports** | The reports hub ([12](12-reports.md)) |
 | **More** | Tools and settings (3.2) |
 
-On a sales plan (Free, Smart Basic), Buy, the Books pages, Payables, Payments made and Expenses are hidden. Stock still shows **Items & services**.
+On a sales plan (Free, Smart Basic), Buy, the Books pages, Payables, Payments made and Expenses are hidden. Stock still shows **Items & Services**.
 
 ---
 
@@ -33,7 +33,7 @@ The tab bar depends on your plan.
 | Plan | Tabs | Where the rest lives |
 |---|---|---|
 | **Full plans** (Smart Pro, Smart Business) | **Home · Sell · Buy · Stock · More** | Money, GST, People and Reports are in **More** |
-| **Sales plans** (Free, Smart Basic) | **Home · Sell · GST · More**, split around Lixi's orb in a floating bar | Stock (Items & services), Money, People and Reports are in **More** |
+| **Sales plans** (Free, Smart Basic) | **Home · Sell · GST · More**, split around Lixi's orb in a floating bar | Stock (Items & Services), Money, People and Reports are in **More** |
 
 **Tips**
 - **Swipe** left or right on a screen to move to the next or previous tab.
@@ -41,11 +41,11 @@ The tab bar depends on your plan.
 - A red number on **More** counts unread notifications.
 
 **The More screen** (*Settings and tools*), from the top:
-1. Your name card: opens **Your profile** ([01](01-getting-started.md#17-your-profile)).
+1. Your name card: opens **Your Profile** ([01](01-getting-started.md#17-your-profile)).
 2. The sections that aren't on your tab bar, each with its pages (for example **Money** and **GST** on a full plan).
-3. **More sections**: People, Reports.
-4. **Tools**: Ask Lixi, Global search, Notifications.
-5. **Business setup**: Business profile, Branches, Users & roles, Taxes, Currencies & rates, Document numbering, Payment accounts, Expense categories, Item categories, Brands, Vehicles.
+3. **More Sections**: People, Reports.
+4. **Tools**: Ask Lixi, Global Search, Notifications.
+5. **Business Setup**: Business profile, Branches, Users & roles, Taxes, Currencies & rates, Document numbering, Payment accounts, Expense categories, Item categories, Brands, Vehicles.
 6. **GST & e-invoicing**: GST portal connection, E-invoicing & e-way bill, Transporters.
 7. **Data**: Integrations, Backup & export, Audit trail.
 8. **Account**: Modules, Invoice design, AI usage, Custom fields, Approvals, Notification preferences, Plan & billing, Appearance & language, About.
@@ -72,7 +72,7 @@ On every tab:
 **Steps**
 - 📱 Tap the business name in the header. **Switch business** opens (*Each business keeps its own books, numbering and reports.*), listing each business with its type and currency. Pick one.
 - 🖥 Click the business picker at the left of the top bar (it shows the GSTIN under the name). Pick from **Businesses**. **Business profile** at the bottom opens its settings.
-- On either: **Your profile › Your businesses**.
+- On either: **Your Profile › Your businesses**.
 
 **What happens:** *Switched to {business}.* The new business's setup loads before its screens show, so you never see one business's data under another's name. Each business's plan decides what you see: that's why Vertex Traders (Pro) shows Buy and Stock, and Aurora (Basic) doesn't.
 
@@ -95,7 +95,7 @@ On every tab:
 **Goal:** Find an invoice number, a customer, an item's SKU, a payment reference, an expense, or a page.
 
 **Steps**
-- 📱 The 🔍 in the header, or **More › Global search**. Type into *Invoices, contacts, items, payments…*
+- 📱 The 🔍 in the header, or **More › Global Search**. Type into *Invoices, contacts, items, payments…*
 - 🖥 Click the search box in the top bar (*Search invoices, customers, items…*), or press **⌘K** (Mac) / **Ctrl+K**, or **/** when you aren't typing in a field. This opens the command palette.
   - Empty, it lists **Quick actions** (New invoice, New quote, Receive payment, Add expense, Add customer, Add item) and **Go to** (the sections).
   - Type at least two characters to search **Pages** and your records. Typing "new invoice" puts that action first.
@@ -120,7 +120,7 @@ Then, as needed:
 - **Mark all read** (*All caught up*).
 - **Clear all** › **Clear all notifications?** *The underlying records are untouched.* (*Notifications cleared*)
 
-**Rules & gotchas:** *Delivered in-app · push, email and WhatsApp are configured under Integrations* (see [13 — Settings](13-settings.md)). Which events notify you is set in **Notification preferences**.
+**Rules & gotchas:** *Delivered in-app · push, email and WhatsApp are configured under Integrations* (see [13 — Settings](13-settings.md)). Which events notify you is set in **Notification Preferences**.
 
 ---
 
@@ -128,7 +128,7 @@ Then, as needed:
 
 **Sidebar**
 - The logo at the top opens **Home**. Then the sections in bands, split by thin rules: **Home** · **Sell, Buy, Stock** · **Money, GST** · **People, Reports**.
-- Click a section to drop its pages down under it, one section at a time: **{Section} overview** first, then its pages under their headings (Documents, Adjustments, Accounts, Cash flow, Dues, Spending, Compliance, Returns), then its actions (**Scan a bill**, **Advance receipt**). Arriving in a section opens its list; click the row again to close it.
+- Click a section to drop its pages down under it, one section at a time: **{Section} Overview** first, then its pages under their headings (Documents, Adjustments, Accounts, Cash Flow, Dues, Spending, Compliance, Returns), then its actions (**Scan a Bill**, **Advance Receipts**). Arriving in a section opens its list; click the row again to close it.
 - A page that lists documents has a **+** beside it that starts a new one (for example **+** beside Invoices).
 - A closed section shows its pages' badges added up, for example rejected e-invoices on **GST**.
 - **Next filing** card: when the menu leaves room at the bottom, a card shows the next GST return or TDS deposit due, its period, *Due {date}* and how long is left (*today*, *tomorrow*, *in 5 days*, or *3 days late* in red; amber within 3 days), and *+2 more due*. With nothing due: *All filings up to date* (*Nothing left to file in the next 60 days.*). Click it to open **GST returns**. A dropped-down section takes the room back and the card hides until you close it. It shows only on plans and roles that can open GST returns.
@@ -149,7 +149,7 @@ Then, as needed:
   - **Demo**, in the public demo.
   - **Ask Lixi**, which opens Lixi in a panel on the right; the page stays usable beside it.
   - The notifications bell.
-  - The account menu (your avatar): your name and email, **Your profile**, **Plan & billing**, **Appearance & language**, **All settings**, **Sign out**.
+  - The account menu (your avatar): your name and email, **Your Profile**, **Plan & billing**, **Appearance & Language**, **All settings**, **Sign out**.
 
 **What's different on desktop**
 - Pages keep a readable width; settings pages and data-heavy screens use the full width, with lists as tables.

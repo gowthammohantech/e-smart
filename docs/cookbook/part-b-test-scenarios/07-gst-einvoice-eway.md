@@ -167,7 +167,7 @@ All findings are listed at once, with "Fix N problems before reporting."
 | GST-038 | Credentials per portal | Admin | | **Portal credentials**: tabs **E-invoice** and **E-way bill**; save a different login on each | Each tab shows its own "Connected as <username>" | happy |
 | GST-039 | Keep a saved password | | GST-031 | Save again with the password blank | "Already saved. Type a new password only to change the login." | edge |
 | GST-040 | Duplicate transporter ID | | GST-035 | Add another with the same ID | "Another transporter already has this ID" | validation |
-| GST-041 | Vehicles master | Accountant | | **Settings › Business setup › Vehicles › Add vehicle** `MH04XY1111` | "Vehicle saved"; offered on expenses and documents, not on the e-way bill (vehicle number is typed there) | happy |
+| GST-041 | Vehicles master | Accountant | | **Settings › Business Setup › Vehicles › Add vehicle** `MH04XY1111` | "Vehicle saved"; offered on expenses and documents, not on the e-way bill (vehicle number is typed there) | happy |
 
 ### Exports, SEZ and the LUT
 

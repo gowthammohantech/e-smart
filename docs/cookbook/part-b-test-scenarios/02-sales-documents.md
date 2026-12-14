@@ -12,8 +12,8 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-001 | Phone wizard | Owner | 📱 | **Sales › Invoices › +** | 4 steps: **Who → What → Tax & terms → Review**; **Save draft** in the header on steps 1–3 | happy |
-| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save draft** and **Save invoice**; **Save & send** sits fixed at the bottom right and stays there as the form scrolls | happy |
+| SAL-001 | Phone wizard | Owner | 📱 | **Sales › Invoices › +** | 4 steps: **Who → What → Tax & terms → Review**; **Save Draft** in the header on steps 1–3 | happy |
+| SAL-002 | Desktop single page | Owner | 🖥 ≥768 px | New invoice | Sections **Who**, **What**, **Tax & terms** on one page; review summary and totals stay in view on the right; header has **Save Draft** and **Save Invoice**; **Save & send** sits fixed at the bottom right and stays there as the form scrolls | happy |
 | SAL-003 | Pick a customer | | | **Who** → search "Sunrise" → pick | Customer set; badge "30d terms"; due date = date + 30; hint "Sunrise Retail is on 30-day terms." | happy |
 | SAL-004 | Add a customer inline | | | Picker → **Add new customer** → save | Contact form opens; after saving it becomes the document's customer | happy |
 | SAL-005 | Default due date | | | Customer without terms | **Due date** = date + 30 days | happy |
@@ -22,7 +22,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-008 | Add from the catalogue | | | **What** → tick BRG-6203 and LED-18 → **Add 2 items** | Both lines added with price, unit, tax and HSN from the item ("Taken from the item master") | happy |
 | SAL-009 | One-off line | | | **One-off line** → name, qty, rate, tax, HSN → **Save line** | Line added without an item; closing the sheet without saving leaves no blank line | happy |
 | SAL-010 | Stock badge in the picker | | | Open the item picker | Each tracked item shows "N in stock", "Low stock · N left" or "Out of stock" for the branch on the document date | happy |
-| SAL-011 | Save draft | | | **Save draft** | "Saved as draft"; status **Draft**; title and list show "Draft"; no number assigned | happy |
+| SAL-011 | Save draft | | | **Save Draft** | "Saved as draft"; status **Draft**; title and list show "Draft"; no number assigned | happy |
 | SAL-012 | Edit a draft | | SAL-011 | Open → **Edit** → change qty → save | Changes kept; still unnumbered | happy |
 | SAL-013 | Delete a draft | Owner | SAL-011 | **Delete draft** → confirm | "Delete this draft?" → "Draft deleted"; gone from the list; no number gap | happy |
 | SAL-014 | Customer in the URL | | 🖥 | Pick a customer on a new invoice → reload the page | Reopens with the same customer (`?partyId=`) | edge |
@@ -66,7 +66,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-050 | Issue an invoice | Owner | Draft with the reference line | **Save invoice** → confirm | "Finalise this invoice?" with "A permanent number will be assigned…" → "Invoice finalised" with **Edit this invoice**; number `INV/<FY>/NNNN`; status **Issued**; stock of BRG-6203 at MUM drops by 10 | happy |
+| SAL-050 | Issue an invoice | Owner | Draft with the reference line | **Save Invoice** → confirm | "Finalise this invoice?" with "A permanent number will be assigned…" → "Invoice finalised" with **Edit this invoice**; number `INV/<FY>/NNNN`; status **Issued**; stock of BRG-6203 at MUM drops by 10 | happy |
 | SAL-051 | Keyboard shortcuts | | 🖥 | Ctrl/⌘+S; then Ctrl/⌘+Enter | Ctrl+S saves the draft; Ctrl+Enter opens the issue confirmation (not while a sheet is open) | happy |
 | SAL-052 | Line without a name | | | One-off line, name blank | "Enter a name for this line" | validation |
 | SAL-053 | Zero-rate line | | | Rate 0 | "Rate and amount must be more than 0. Fix: <name>" | validation |
@@ -77,15 +77,15 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-058 | Out-of-stock item | | Item at 0 | Try to pick it | Blocked in the picker: "<item> is out of stock at this branch. Add stock, or turn on “Allow negative stock” in company settings." | validation |
 | SAL-059 | Negative stock allowed | | Turn on **Allow negative stock** | Repeat SAL-057 | Issues; stock goes negative | edge |
 | SAL-060 | Stock checked at the document's branch | | Stock only at PUN | Invoice at MUM | Blocked at MUM; allowed when the branch is PUN | edge |
-| SAL-061 | Credit limit | | Mehta Hardware credit limit ₹10,000 | Invoice pushing their exposure over ₹10,000 → **Save invoice** | Warning already on **Review**; "Credit limit exceeded": "Mehta Hardware has a credit limit of ₹10,000.00. With this invoice they would owe ₹…" → **Continue anyway** → confirm → issues | validation |
+| SAL-061 | Credit limit | | Mehta Hardware credit limit ₹10,000 | Invoice pushing their exposure over ₹10,000 → **Save Invoice** | Warning already on **Review**; "Credit limit exceeded": "Mehta Hardware has a credit limit of ₹10,000.00. With this invoice they would owe ₹…" → **Continue anyway** → confirm → issues | validation |
 | SAL-062 | Date before the source | | Invoice converted from a quote dated 10th | Set the invoice date to the 9th | "Can't be before <date>, the date of Quotation QT/…"; draft save refused too | validation |
 | SAL-063 | Number never reused | | Invoice 0040 cancelled | Issue a new invoice | Gets 0041, not 0040 | edge |
 | SAL-064 | Issued non-invoice can't be edited | | Issued quotation | Tap **Edit** | Toast "An issued quotation can't be changed. Duplicate it to start again, or cancel it." (invoices: see SAL-140) | edge |
 | SAL-065 | Free plan: 20 invoices a month | Owner / Free | Operator set Aurora to Free (ADM-011); 20 invoices issued this month | Issue the 21st | Refused with `PLAN_LIMIT_REACHED`, naming Smart Basic | plan |
-| SAL-066 | No connection | | Draft open; network off | Look at the editor; try **Save draft** | Header shows "No internet connection"; save and issue buttons disabled; if the network drops mid-save: "Not saved: can't reach the server. Try again when online."; nothing saved, no number used | edge |
+| SAL-066 | No connection | | Draft open; network off | Look at the editor; try **Save Draft** | Header shows "No internet connection"; save and issue buttons disabled; if the network drops mid-save: "Not saved: can't reach the server. Try again when online."; nothing saved, no number used | edge |
 | SAL-068 | Edited elsewhere | | Same draft open in two sessions | Save in session A, then save a different change in session B | B's save is refused with a toast; B's screen shows the server's copy (A's change) | edge |
 | SAL-067 | Locked period | Owner | Books closed through a date | Save a document dated on or before the lock | 409 `PERIOD_LOCKED` "The books are closed through …" | edge |
-| SAL-069 | Double tap on Issue | | Draft | Tap **Save invoice** in the confirmation twice quickly | One invoice, one number; the button stays busy until the invoice opens | edge |
+| SAL-069 | Double tap on Issue | | Draft | Tap **Save Invoice** in the confirmation twice quickly | One invoice, one number; the button stays busy until the invoice opens | edge |
 | SAL-170 | Due date before the date | | | Set **Due date** before the invoice date | "Can't be before the document date, <date>"; the date picker doesn't offer earlier days | validation |
 | SAL-171 | Before the opening stock date | | Item with opening stock dated 1 Apr | Invoice dated 31 Mar with that item | Item blocked in the picker ("…opening stock is dated …"); date field "Can't be before 1 Apr…, the opening stock date of <item>" | validation |
 
@@ -93,13 +93,13 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-070 | Quote: draft → sent | | Draft quote | **Mark as sent** → confirm (or **Change status › Sent**) | Numbered `QT/…`; **Sent** | happy |
+| SAL-070 | Quote: draft → sent | | Draft quote | **Mark as Sent** → confirm (or **Change status › Sent**) | Numbered `QT/…`; **Sent** | happy |
 | SAL-071 | Emailing a draft quote marks it sent | | Draft quote; customer has an email | **Save & send** from the editor | Quote numbered and **Sent**; email sent | edge |
 | SAL-072 | Quote: sent → accepted / rejected / expired | | Sent quote | Try each | Each allowed; Accepted and Rejected are final ("Nothing left to do") | happy |
 | SAL-073 | Expired quote sent again | | Expired quote | **Change status › Sent** | **Sent** again | edge |
 | SAL-074 | Quote: draft → cancelled | | Draft | **Cancel quotation** → **Cancel document** | **Cancelled**; no conversions offered | happy |
-| SAL-075 | Sales order | | | **Confirm order** → **Confirmed** → **Fulfilled**; also confirmed → cancelled | Allowed; Fulfilled is final | happy |
-| SAL-076 | Delivery note | | | **Mark delivered** | **Delivered**; final | happy |
+| SAL-075 | Sales order | | | **Confirm Order** → **Confirmed** → **Fulfilled**; also confirmed → cancelled | Allowed; Fulfilled is final | happy |
+| SAL-076 | Delivery note | | | **Mark Delivered** | **Delivered**; final | happy |
 | SAL-077 | Invoice paid status comes from payments | | Issued ₹2,124 | Record ₹1,000, then ₹1,124 | **Partly paid**, then **Paid**; not offered in **Change status** | happy |
 | SAL-078 | Overdue | | Issued, due date passed | View | **Overdue** with "N days late"; due badge red | happy |
 | SAL-079 | Sales return | | Return draft | **Requested → Approve return → Approved → Processed** | Allowed; Processed is final | happy |
@@ -113,7 +113,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-087 | Cancel reverses stock | | Issued invoice that moved 10 BRG-6203 | Cancel | +10 back at the branch through a reversing movement; the original movement stays | edge |
 | SAL-088 | Transition not allowed (API) | | Paid invoice | `setDocumentStatus` → cancelled | 409 `INVALID_TRANSITION` "A invoice cannot go from paid to cancelled" | validation |
 | SAL-089 | Sent quote can't be cancelled | | Sent quote | Open **Actions** | No **Cancel quotation**; nor on a delivered note, fulfilled order, processed return or a paid or partly paid invoice (the server would refuse with `INVALID_TRANSITION`) | edge |
-| SAL-172 | Proforma lifecycle | | | Draft → **Mark as sent** → Accepted → Cancel | Numbered `PI/…`; a sent or accepted proforma can be cancelled | happy |
+| SAL-172 | Proforma lifecycle | | | Draft → **Mark as Sent** → Accepted → Cancel | Numbered `PI/…`; a sent or accepted proforma can be cancelled | happy |
 | SAL-173 | Paid status can't be set by hand (API) | | Issued invoice | `setDocumentStatus` → paid | Refused with `STATUS_DERIVED` "… is derived from payments and the due date; record a payment instead" | validation |
 
 ### Conversions & duplicate
@@ -136,15 +136,15 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-100 | Start from the picker | | | **Sales › Sales returns › +** | "Pick the invoice being returned…"; search "by number or party" | happy |
+| SAL-100 | Start from the picker | | | **Sales › Sales Returns › +** | "Pick the invoice being returned…"; search "by number or party" | happy |
 | SAL-101 | Return more than invoiced | | Invoice qty 10 | Return qty 11 | "Cannot exceed 10, the quantity on the original document"; stepper stops at 10; hint "Up to 10 can be returned" | validation |
-| SAL-102 | Partial return | | | Qty 4 → **Approve return** → **Processed** | Stock of BRG-6203 +4 (Sales return movement); receivable reduced | happy |
+| SAL-102 | Partial return | | | Qty 4 → **Approve Return** → **Processed** | Stock of BRG-6203 +4 (Sales return movement); receivable reduced | happy |
 | SAL-103 | Credit note deadline | | Invoice from the previous FY; today after 30 Nov | Create a return | Badge "Past the GST credit note deadline" | edge |
 | SAL-104 | Empty picker | | New business | Open the picker | "Nothing to return against yet" | edge |
 | SAL-105 | Pick which lines | | Invoice with 3 lines | **Actions › Create a return** | **Which lines?** ("INV/… · <party>"); untick one → "2 of 3 lines" → **Create return** → "Return draft created" with 2 lines; unticking all → "Pick at least one line" | happy |
-| SAL-106 | Raise a credit note | | Issued invoice | **Raise a credit note** → reason **Discount after the sale** → lower the amount → **Issue credit note** | Numbered `CN/…`; invoice outstanding drops by the note's total | happy |
-| SAL-107 | Raise a debit note | | Issued invoice | **Raise a debit note** → **Issue debit note** | Numbered `DBN/…`; payable like an invoice (**Record payment** offered) | happy |
-| SAL-108 | Direct credit note | | | **Sales › Credit notes › +** → **Without an invoice** | Editor with **GST treatment** (**With GST (s.34)** / **Financial note — no GST**) and original invoice number/date (detail in `NTE-`) | happy |
+| SAL-106 | Raise a credit note | | Issued invoice | **Raise a credit note** → reason **Discount after the sale** → lower the amount → **Issue Credit Note** | Numbered `CN/…`; invoice outstanding drops by the note's total | happy |
+| SAL-107 | Raise a debit note | | Issued invoice | **Raise a debit note** → **Issue Debit Note** | Numbered `DBN/…`; payable like an invoice (**Record payment** offered) | happy |
+| SAL-108 | Direct credit note | | | **Sales › Credit Notes › +** → **Without an invoice** | Editor with **GST treatment** (**With GST (s.34)** / **Financial note — no GST**) and original invoice number/date (detail in `NTE-`) | happy |
 | SAL-109 | Return gives TCS back | | Invoice with TCS 206C(1) at 1% | Return half the goods | Return's totals show TCS given back in proportion, at the invoice's rate | edge |
 
 ### Sharing & preview
@@ -167,7 +167,7 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | SAL-123 | Save & send | | Draft invoice; customer has an email | **Save & send** → confirm (button reads **Save & send**) | Invoice issued, detail opens and the email goes once; reload doesn't send it again | happy |
 | SAL-124 | No double send | | | Tap **Send by email** twice quickly | One email; the server doesn't resend to the same person within 2 minutes | edge |
 | SAL-125 | Failed email is not "sent" | | Email provider refuses the address | **Send by email** | Error "The email could not be sent: …"; no "On its way" toast | validation |
-| SAL-126 | No Save & send on a delivery note | | | New delivery note | Only **Save draft** and **Mark delivered** | edge |
+| SAL-126 | No Save & send on a delivery note | | | New delivery note | Only **Save Draft** and **Mark Delivered** | edge |
 | SAL-127 | Adjust an advance | | Customer holds an advance; issued invoice with a balance | **Adjust advance (₹…)** | Opens the adjustment with the customer and invoice filled in | happy |
 
 ### Lists
@@ -188,14 +188,14 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SAL-140 | Edit the latest invoice | Owner | Latest issued invoice, nothing against it | **Edit** → change qty 10 → 12 → **Save changes** | "Invoice updated"; same number; totals and stock (−12) recomputed; audit trail keeps before and after | happy |
+| SAL-140 | Edit the latest invoice | Owner | Latest issued invoice, nothing against it | **Edit** → change qty 10 → 12 → **Save Changes** | "Invoice updated"; same number; totals and stock (−12) recomputed; audit trail keeps before and after | happy |
 | SAL-141 | Not the latest | | A later invoice issued | Open the older one | No **Edit** offered | edge |
 | SAL-142 | Payment allocated | | Partly paid latest invoice | Tap **Edit** | Greyed; "Can't edit: a payment is allocated to it" | validation |
 | SAL-143 | Note against it | | Latest invoice with a credit note | Tap **Edit** | "Can't edit: a return or note stands against it" | validation |
 | SAL-144 | IRN or e-way bill | | Latest invoice with an IRN | Tap **Edit** | "Can't edit: it has an IRN (e-invoice)" | validation |
 | SAL-145 | Filed month | | GSTR-1 for its month filed | Tap **Edit** | "Can't edit: its GSTR-1 month is filed" | validation |
 | SAL-146 | Date before the previous invoice | | Previous invoice dated 5th | Edit date to the 4th → save | Refused "INV/… cannot be dated before INV/… (…), issued before it" | validation |
-| SAL-147 | Edit over the credit limit | | Mehta Hardware limit ₹10,000 | Raise the total past the limit → **Save changes** | "Credit limit exceeded" → **Continue anyway** saves | validation |
+| SAL-147 | Edit over the credit limit | | Mehta Hardware limit ₹10,000 | Raise the total past the limit → **Save Changes** | "Credit limit exceeded" → **Continue anyway** saves | validation |
 | SAL-148 | Branch is fixed | | | Try to change the branch (API) | Refused "… keeps its branch: its number was drawn there" | validation |
 
 ### TCS and expected TDS
@@ -241,10 +241,10 @@ Sales approvals are tested in the approvals file (see [25 — Approvals](../part
 | TPL-016 | Page numbers | | Classic; invoice with 60 lines | **Save as PDF** | Pages numbered; with **All three**, no page numbers | edge |
 | TPL-017 | Compact | | Long invoice | Turn **Compact** on | Smaller type; fewer pages | happy |
 | TPL-018 | Print | | 📱 / 🖥 | Preview → **Print** | System print dialog; where printing isn't possible: "Printing is not available here" | happy |
-| TPL-019 | Logo upload | Owner | | **Business profile › Add logo** with a 6 MB image; then a PNG | "That image is over 5 MB. Choose a smaller one."; then "Logo updated"; logo on every template with **Logo** on | validation |
+| TPL-019 | Logo upload | Owner | | **Business Profile › Add logo** with a 6 MB image; then a PNG | "That image is over 5 MB. Choose a smaller one."; then "Logo updated"; logo on every template with **Logo** on | validation |
 | TPL-020 | Signature | Owner | | **Bank & signature › Add signature** → **Check the signature** → **Use this signature** | "Signature updated"; prints above "Authorised signatory"; **Signature** off hides it; **Remove** → "Remove the signature?" | happy |
 | TPL-021 | Bank details printed | Owner | Bank details and UPI ID set | Preview an INR invoice | Bank block and UPI QR "Scan to pay with any UPI app"; **Bank details and UPI QR** off hides both | happy |
-| TPL-022 | Link to a bank account | Owner | Bank account "HDFC Current" under Payment accounts | **Account in your books** → HDFC Current → Save | Account number filled if empty; **Payment accounts** marks it **On invoices**; new receipts default to it | happy |
+| TPL-022 | Link to a bank account | Owner | Bank account "HDFC Current" under Payment accounts | **Account in your books** → HDFC Current → Save | Account number filled if empty; **Payment Accounts** marks it **On invoices**; new receipts default to it | happy |
 | TPL-023 | Number mismatch | Owner | TPL-022 | Type a different account number | Warning "The account number above isn't the one saved for HDFC Current (…). Customers will pay into the number printed here." | validation |
 | TPL-024 | Linked account protected | Owner | TPL-022 | Delete HDFC Current, or change its type to cash | Refused "Your invoices print this account; pick another under Business profile, bank details first" | validation |
 | TPL-025 | Only bank accounts link (API) | | | Save company with a cash account's id as `paymentAccountId` | 422 "Choose one of your bank accounts" | validation |
