@@ -94,7 +94,7 @@ An edit or removal that would change what the asset posts on or before the books
 
 ## Fixed asset schedule
 
-**Fixed Assets › Fixed asset schedule** shows, for the period you pick, as the notes to the accounts do:
+**Fixed Assets › Fixed Asset Schedule** shows, for the period you pick, as the notes to the accounts do:
 - **Cost:** **Cost at start**, **Bought**, **Disposed of**, **Cost at end**;
 - **Depreciation:** **Written off at start**, **For the period**, **On disposals**, **Written off at end**;
 - **Book value at end**.

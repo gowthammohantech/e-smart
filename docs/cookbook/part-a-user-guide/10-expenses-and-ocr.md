@@ -11,7 +11,7 @@ Bill scanning (OCR) reads a photo of a receipt or supplier bill and opens a fill
 **Roles:** owner, admin and accountant can record and edit expenses. Only owner and admin can delete them.
 
 Where to find them:
-- **Expenses:** 📱 **More › Money › Expenses**. 🖥 **Money › Expenses** in the sidebar. Also **Home › Add expense**.
+- **Expenses:** 📱 **More › Money › Expenses**. 🖥 **Money › Expenses** in the sidebar. Also **Home › Add Expense**.
 - **Scan a bill:** 📱 **Buy › Scan a Bill**, or **Scan with OCR instead** on the expense form. 🖥 **Buy › Scan a Bill**. With OCR switched off in **Settings › Modules**, both are hidden.
 
 ---
@@ -23,7 +23,7 @@ Where to find them:
 **Before you start:** at least one payment account exists (**Settings › Payment Accounts**). A new business starts with ten categories (Rent, Salaries & wages, Transport & freight, Utilities, Marketing, Office supplies, Travel, Professional fees, Repairs & maintenance, Bank charges); you can add more while you record.
 
 **Steps**
-1. Open **Expenses** and tap **Add expense**.
+1. Open **Expenses** and tap **Add Expense**.
 2. Enter the **Amount**.
 3. Pick a **Category**. If the one you need doesn't exist, tap **Add category**, type a **Category name** and tap **Save category**.
 4. Check the **Date**. It defaults to today.
@@ -151,7 +151,7 @@ Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicl
 3. Tap **Take a photo** or **Choose from gallery**. *Lay the bill flat with good light for the best result.*
    - The first time, allow camera or photo access. If you said no, you see **Allow camera access in Settings to scan a bill.** or **Allow photo access in Settings to pick a bill.**
 4. Wait while the app shows **Reading the bill…**. The photo is kept with your books, and the vendor, GSTIN, date, amount, tax, reference and line items are read. For a receipt, a matching expense category is suggested. You see **Bill read. Check the details**.
-5. On **Review extraction**, check each field. Each shows how sure the app is, for example **82% sure**.
+5. On **Review Extraction**, check each field. Each shows how sure the app is, for example **82% sure**.
    - **N fields need a quick check before saving.** Tap **Looks right** on each one you've checked, or correct it.
    - A date must be typed as YYYY-MM-DD, or it won't carry into the form.
    - **Line items** shows each line's **Item**, **Qty**, **Rate** and **Sure**, and the **Extracted total**.
@@ -167,7 +167,7 @@ Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicl
 
 **Rules & gotchas**
 - **No text found. Retake the photo flat and in good light.** means the phone found no text in the photo.
-- Opening **Review extraction** with nothing scanned shows **Nothing scanned yet** and **Scan a bill**.
+- Opening **Review Extraction** with nothing scanned shows **Nothing scanned yet** and **Scan a bill**.
 - Text read on the phone doesn't use your monthly AI allowance.
 
 **Not available yet:** **Reading bills on the web.** The browser page lets you **Upload a photo of the bill**, but the server has no reader for photos yet, so you see *Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser or in Expo Go.* Use the phone app. See [18](18-troubleshooting-faq.md#not-available-yet).

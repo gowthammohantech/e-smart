@@ -30,8 +30,8 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | BKS-011 | Books hub | Owner | | 📱 **More › Money › Books**; 🖥 **Money › Books** | Nine entries: Chart of accounts, Journal and contra, Cost centres, Trial balance, Profit and loss, Balance sheet, Day book, Integrity check, Close the books | happy |
 | BKS-012 | Money pages | Owner | | Open the **Money** section | Under Accounts: Accounts & P&L, Books, Bank Reconciliation, Cash-Flow Forecast, Fixed Assets, Budgets, Cost Centres; Transfer under Cash Flow | happy |
 | BKS-013 | Books switched off | Owner | **Settings › Modules**, turn Books off | Open the Money section | Books, reconciliation, fixed assets, budgets, forecast and transfer are gone; `/books` opens the upgrade or unavailable page | plan |
-| BKS-014 | Branch-limited user | Accountant (Meera, Mumbai only) | | **Books › Trial balance** | "The books cover every branch; ask an owner or admin" (403 `BOOKS_ALL_BRANCHES`) | role |
-| BKS-015 | Add an account with a Cr opening | Owner | | **Chart of accounts › Add an account**: "Loan from HDFC", group Loans, ₹2,00,000, **Credit (Cr)** | **Account saved**; under Liabilities › Loans with **Added by you**; trial balance still balances via *Opening balances* | happy |
+| BKS-014 | Branch-limited user | Accountant (Meera, Mumbai only) | | **Books › Trial Balance** | "The books cover every branch; ask an owner or admin" (403 `BOOKS_ALL_BRANCHES`) | role |
+| BKS-015 | Add an account with a Cr opening | Owner | | **Chart of Accounts › Add an account**: "Loan from HDFC", group Loans, ₹2,00,000, **Credit (Cr)** | **Account saved**; under Liabilities › Loans with **Added by you**; trial balance still balances via *Opening balances* | happy |
 | BKS-016 | Dated opening | Owner | | Add "Rent deposit", Loans and advances, ₹50,000 Dr, **Opening balance as on a date** = 1 Oct 2026 | Trial balance for Apr–Sep doesn't show it; Oct–Nov shows it as opening | edge |
 | BKS-017 | Future opening date | Owner | | Try an **As on** date after today | Date picker doesn't allow it; API refuses "The opening balance date cannot be in the future" | validation |
 | BKS-018 | Duplicate account name | Owner | BKS-015 | Add another "Loan from HDFC" | Refused: "There is already an account called Loan from HDFC" | validation |
@@ -55,15 +55,15 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | BKS-036 | P&L by month | Owner | Demo data | **Profit and loss**, **Monthly** | One column per month; export has the same columns | happy |
 | BKS-037 | Balance sheet vs last year | Owner | | **Balance sheet**, **vs last year** | Two columns and **Change**; sides agree in each | happy |
 | BKS-038 | Balance sheet month ends | Owner | | **Balance sheet** view picker | Shows **Month ends** and **Quarter ends** instead of Monthly/Quarterly | edge |
-| BKS-039 | Integrity check | Owner | Demo data | **Integrity check**, this FY | **Everything agrees**; six checks each **Agrees** | happy |
-| BKS-040 | Day book | Viewer | | **Day book**, this month | Every entry with debits and credits; export works | happy |
-| BKS-041 | Turn on perpetual stock | Owner | Periodic, books open | **Close the books › Keep stock perpetually · 1 Apr 2026**, confirm | **Stock is perpetual from 01 Apr 2026**; P&L shows Cost of goods sold; integrity **Stock ledger matches stock in hand** agrees | happy |
+| BKS-039 | Integrity check | Owner | Demo data | **Integrity Check**, this FY | **Everything agrees**; six checks each **Agrees** | happy |
+| BKS-040 | Day book | Viewer | | **Day Book**, this month | Every entry with debits and credits; export works | happy |
+| BKS-041 | Turn on perpetual stock | Owner | Periodic, books open | **Close the Books › Keep stock perpetually · 1 Apr 2026**, confirm | **Stock is perpetual from 01 Apr 2026**; P&L shows Cost of goods sold; integrity **Stock ledger matches stock in hand** agrees | happy |
 | BKS-042 | Back to periodic | Owner | BKS-041 | **Go back to periodic** | **Stock is periodic again**; P&L shows opening and closing stock | happy |
 | BKS-043 | Perpetual not at year start | Owner | | API: set perpetualStockFrom to 15 Apr 2026 | 422 `PERPETUAL_NOT_YEAR_START` | validation |
 | BKS-044 | Costing with a closed period | Owner | Books closed through 31 Oct | Change **Stock costing** | "Stock costing values every period's stock, so it can be changed only while no period is closed." | validation |
 | BKS-045 | FIFO | Owner | Books open; item bought 10 @ ₹100 then 10 @ ₹120, sold 12 | **First in, first out**, confirm | **Stock is costed first in, first out**; cost of goods sold ₹1,240 (10×100 + 2×120) | happy |
 | BKS-046 | Not an owner | Admin | | **Close the books** | Close, perpetual and costing controls hidden; "Only an owner can close or reopen the books." | role |
-| BKS-047 | Purchase line cost centre | Owner | Two cost centres | Bill with a service line on centre B, bill centre A | **Profit by cost centre**: that line's purchase cost under B | happy |
+| BKS-047 | Purchase line cost centre | Owner | Two cost centres | Bill with a service line on centre B, bill centre A | **Profit by Cost Centre**: that line's purchase cost under B | happy |
 | BKS-048 | Offline | Owner | Network off | Open a voucher form | Save buttons greyed out; nothing saved | edge |
 
 ### Payment accounts and transfers
@@ -136,7 +136,7 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | FA-010 | Future disposal | Owner | | Disposal date after today | Not pickable; API "A disposal is recorded once it has happened" | validation |
 | FA-011 | Remove | Owner | An asset | **Remove from register**, confirm | **Asset removed from the register**; depreciation gone; cost still in Plant and machinery | happy |
 | FA-012 | Closed period | Owner | FA-003; books closed through 31 Oct | Change useful life | 409 `PERIOD_LOCKED` "…this changes the asset's depreciation from …" | validation |
-| FA-013 | Schedule | Viewer | FA-001, FA-009 | **Fixed asset schedule**, this FY | Cost: Bought, Disposed of; depreciation For the period, On disposals; totals; export | happy |
+| FA-013 | Schedule | Viewer | FA-001, FA-009 | **Fixed Asset Schedule**, this FY | Cost: Bought, Disposed of; depreciation For the period, On disposals; totals; export | happy |
 | FA-014 | Viewer can't add | Viewer | | **Add asset** | Refused by the server | role |
 | FA-015 | Filter | Owner | Active and disposed assets | **In use**, **Disposed of**, **All** | Totals of Cost, Written off, Book value follow the filter | happy |
 
@@ -181,4 +181,4 @@ Date,Narration,Chq/Ref No,Withdrawal Amt,Deposit Amt,Closing Balance
 | OPN-007 | Again | | OPN-001 | Import the same file | Rows **Already imported** | edge |
 | OPN-008 | Closed period | | Books closed through 31 Oct | Row dated 15 Oct | "The books are closed through …" | validation |
 | OPN-009 | Sales plan | Owner / Basic | | **Receivables › Import outstanding** | Upgrade page | plan |
-| OPN-010 | Opening balances line | Owner | Openings entered for parties, cash, bank, own accounts | **Trial balance** on day one | Balances; the difference sits in *Opening balances* | happy |
+| OPN-010 | Opening balances line | Owner | Openings entered for parties, cash, bank, own accounts | **Trial Balance** on day one | Balances; the difference sits in *Opening balances* | happy |

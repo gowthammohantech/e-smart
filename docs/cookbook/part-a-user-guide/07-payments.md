@@ -186,7 +186,7 @@ The app is online only. **Record payment** is disabled while you have no connect
 
 **Money › Receipts** is for money in that isn't from an invoice: *interest, rent, a refund, capital brought in*. It works like an expense the other way round, and posts as a receipt voucher (`RV/…`).
 
-1. **New receipt**: **Amount received**, **Received for** (an income or other account: *Interest, rent, a refund. Taxable income goes on an invoice.*), **Received into** (cash or bank), and optionally **Received from**, **Party**, reference, cost centre and a photo of the slip (**Attach the slip**).
+1. **New Receipt**: **Amount received**, **Received for** (an income or other account: *Interest, rent, a refund. Taxable income goes on an invoice.*), **Received into** (cash or bank), and optionally **Received from**, **Party**, reference, cost centre and a photo of the slip (**Attach the slip**).
 2. **Save receipt**. You see *Receipt saved*.
 
 You can edit or delete a receipt from its page. Money moved between your own cash and bank accounts is a **Transfer** ([19 — Books](19-books.md#vouchers)).

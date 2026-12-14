@@ -122,9 +122,9 @@
 - 📱 Swipe through **Quick actions** under the greeting, or tap the round **Create** button for the full list.
 - 🖥 Click **Create** in the page header; its menu opens under the button.
 
-The actions: **New invoice**, **New quote**, **Receive payment**, **Add expense** (full plans), **Add customer**, **Add item**.
+The actions: **New invoice**, **New quote**, **Receive payment**, **Add Expense** (full plans), **Add customer**, **Add item**.
 
-**Rules & gotchas:** An action your plan can't open is hidden. For example, Aurora Design Studio (Smart Basic) has no **Add expense**.
+**Rules & gotchas:** An action your plan can't open is hidden. For example, Aurora Design Studio (Smart Basic) has no **Add Expense**.
 
 ---
 

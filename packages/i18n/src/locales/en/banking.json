@@ -143,7 +143,7 @@
     "balance": "Running balance"
   },
   "import": {
-    "screenTitle": "Import statement",
+    "screenTitle": "Import Statement",
     "title": "Import a statement into {{account}}",
     "hint": "Download the statement from your bank's net banking as Excel (.xlsx) or CSV. Lines already imported are skipped, and lines that clearly match a payment or expense are matched for you.",
     "noAmount": "Choose an amount column, or a debit or credit column.",

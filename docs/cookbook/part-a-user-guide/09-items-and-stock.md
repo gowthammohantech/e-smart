@@ -7,7 +7,7 @@
 - **Low stock**, with *N out of stock* (tap it for the low-stock list)
 - The item list, filtered by **All**, **Low**, **Out** or **Services**, and searched by name, SKU or barcode
 - **Movements**
-- The **+** button, which opens **Stock actions**: **Add item**, **Stock adjustment**, **Branch transfer**, **Set opening stock**, **Scan barcode** and **Stock movements**
+- The **+** button, which opens **Stock actions**: **Add item**, **Stock Adjustment**, **Branch Transfer**, **Set opening stock**, **Scan barcode** and **Stock movements**
 
 Where to find it: 📱 the **Stock** tab, or **More › Stock** on a sales plan (there only **Items & Services** opens; stock isn't tracked). 🖥 **Stock** in the sidebar: **Items & Services**, **Stock movements**, **Low stock**.
 
@@ -122,7 +122,7 @@ With no tracked items you see *No stock-tracked items*.
 **Who / plan:** Owner, Admin or Accountant, on Smart Pro and above.
 
 **Steps**
-1. Go to **Stock › + › Stock adjustment**, or **Adjust stock** on an item.
+1. Go to **Stock › + › Stock Adjustment**, or **Adjust stock** on an item.
 2. Pick the **Item** and, with more than one branch, the **Branch**. **Current stock** is shown.
 3. Choose **Decrease** or **Increase** and enter the **Quantity**. **New stock** previews the result.
 4. Pick a **Reason** (*Why is this changing?*): Damaged, Lost or stolen, Expired, Sample given, Stock count correction, Internal use, Found stock, Returned from customer, Production output.
@@ -141,7 +141,7 @@ With no tracked items you see *No stock-tracked items*.
 **Who / plan:** Owner, Admin or Accountant, on Smart Pro and above. You need two or more branches.
 
 **Steps**
-1. Go to **Stock › + › Branch transfer**, or **Transfer between branches** on an item.
+1. Go to **Stock › + › Branch Transfer**, or **Transfer between branches** on an item.
 2. Fill in the transfer:
    - **Item**
    - **From branch** (with *40 Pcs available*) and **To branch**
@@ -209,7 +209,7 @@ To allow it, turn on **Allow negative stock** in **Settings › Business Profile
 
 ### 9.12 How stock is valued
 
-**Stock costing** is a business setting, under **Books › Close the books › Stock costing** (owner only):
+**Stock costing** is a business setting, under **Books › Close the Books › Stock costing** (owner only):
 
 | Method | How goods going out are costed |
 |---|---|

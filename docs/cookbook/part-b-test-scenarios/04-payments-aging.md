@@ -91,7 +91,7 @@ Default: owner, **Vertex Traders**. Accounts: Cash in hand, HDFC Current — 884
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| PAY-080 | Record a receipt | Owner | | **Money › Receipts › New receipt** → ₹1,500, **Received for** Interest received, **Received into** HDFC → **Save receipt** | "Receipt saved"; `RV/…`; HDFC +₹1,500; income in P&L | happy |
+| PAY-080 | Record a receipt | Owner | | **Money › Receipts › New Receipt** → ₹1,500, **Received for** Interest received, **Received into** HDFC → **Save receipt** | "Receipt saved"; `RV/…`; HDFC +₹1,500; income in P&L | happy |
 | PAY-081 | Receipt needs an account | | | Save without **Received for** | Not saved; field flagged | validation |
 | PAY-082 | Adjust advance screen | Owner | Customer with an advance and an open invoice | **Money › Adjust advance** → party → **Apply all, oldest first** | "₹… adjusted"; invoice paid down | happy |
 | PAY-083 | Adjust from the document | | Same | Open the invoice → **Adjust advance (₹…)** | Opens Adjust advance for that invoice | happy |

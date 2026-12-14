@@ -92,7 +92,7 @@ New settings scenarios (SET-052 to SET-097) are in [16 — Settings & data](16-s
 | PLAN-007 | Renewal line | Owner / Pro | Browser | Plan screen | "Renews on 1 April · ₹8,990 a year"; Free shows "Free forever" | happy |
 | PLAN-008 | Usage counts | | Pro, 3 active users | Plan screen | Users "3 of 6"; Smart Business shows a plain count | happy |
 | PLAN-009 | Upgrade page | Owner / Basic | Aurora | Open any gated route (e.g. `/purchases/bills`) | "Purchases is on Smart Pro" + "Smart Basic covers selling and GST. Upgrade to buy, stock and track expenses in the same books — anything you recorded before stays as it was." + **See plans**, **Go back** | plan |
-| PLAN-010 | Quick actions hidden | Owner / Basic | Aurora Home | Quick actions | No **Add expense**; New invoice, New quote, Receive payment, Add customer, Add item shown | plan |
+| PLAN-010 | Quick actions hidden | Owner / Basic | Aurora Home | Quick actions | No **Add Expense**; New invoice, New quote, Receive payment, Add customer, Add item shown | plan |
 | PLAN-011 | Phone shows no prices | Owner | iPhone or Android app | Plan screen | No prices, no Monthly/Yearly switch, no renewal line, no footnote; features and the current plan only | happy |
 | PLAN-012 | Free invoice cap | Owner / Free | 20 invoices finalised this month | Finalise a 21st | "Your free plan includes 20 invoices a month. Upgrade your plan to issue more."; saving a draft still works | plan |
 | PLAN-013 | Server refuses a gated module | Owner / Basic | Aurora | Call `createExpense` | 403 `PLAN_UPGRADE_REQUIRED` "The expenses module needs the pro plan" | plan |

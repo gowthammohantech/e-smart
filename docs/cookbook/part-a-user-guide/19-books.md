@@ -14,7 +14,7 @@ The app keeps a double-entry ledger worked out from everything you record. Every
 
 Where to find it: 📱 **More › Money › Books**. 🖥 **Money › Books** in the sidebar.
 
-The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost Centres**, **Trial balance**, **Profit and loss**, **Balance sheet**, **Day book**, **Integrity check** and **Close the books**. The other pages under **Money › Accounts** have their own chapters:
+The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost Centres**, **Trial Balance**, **Profit and loss**, **Balance sheet**, **Day Book**, **Integrity Check** and **Close the books**. The other pages under **Money › Accounts** have their own chapters:
 
 | Page | Chapter |
 |---|---|
@@ -52,7 +52,7 @@ The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost 
 **Who / plan:** everyone can read it; owner, admin or accountant can add or edit. Full plans.
 
 **Steps**
-1. **Books › Chart of accounts**. Accounts are grouped by **Assets**, **Liabilities**, **Income** and **Expenses**, then by group (for example **Duties and taxes**, **Bank accounts**). Tap a group to open or close it, or use **Expand all** / **Collapse all**. **Search accounts** finds one by name.
+1. **Books › Chart of Accounts**. Accounts are grouped by **Assets**, **Liabilities**, **Income** and **Expenses**, then by group (for example **Duties and taxes**, **Bank accounts**). Tap a group to open or close it, or use **Expand all** / **Collapse all**. **Search accounts** finds one by name.
 2. Each row shows the account's opening, debits, credits and closing for the period at the top. A desktop shows them in columns; the **Total** row shows ✓ when debits equal credits.
 3. To add your own account (a loan from a director, rent deposit, furniture), tap **Add an account**:
    - **Name**, for example *Loan from HDFC*.
@@ -116,7 +116,7 @@ The **Books** page lists: **Chart of accounts**, **Journal and contra**, **Cost 
 1. Tap **Add cost centre**. Give it a **Name** (for example *Thane site*), a **Kind** (for example *Project*) and, optionally, **Under** another centre. **In use** is on by default.
 2. Tap **Save cost centre**. You see **Cost centre saved**.
 
-Once you have one, a **Cost centre** field appears on invoices and bills, on expenses, and on each voucher line. **Profit by cost centre** then shows each centre's income, expenses and profit for a period.
+Once you have one, a **Cost centre** field appears on invoices and bills, on expenses, and on each voucher line. **Profit by Cost Centre** then shows each centre's income, expenses and profit for a period.
 
 - **A purchase bill line can have its own cost centre** if it isn't a stock item (RULES 6.20). A line without one takes the bill's centre. A sales invoice goes to one centre as a whole. Journal lines each take their own.
 - **Stock under periodic stock isn't split by cost centre**, so the rows add up to profit before the change in stock. Under perpetual stock, the goods sold post under each document's centre, so the centres add up to the profit (RULES 6.7).
@@ -128,17 +128,17 @@ All statements use the period picker at the top and can be exported from their s
 
 | Screen | What it shows |
 |---|---|
-| **Trial balance** | Every account's opening, debits, credits and closing for the period. Income and expenses start each financial year at zero. Debits equal credits; if they ever don't, it says "Out by ₹…: report this to support". |
+| **Trial Balance** | Every account's opening, debits, credits and closing for the period. Income and expenses start each financial year at zero. Debits equal credits; if they ever don't, it says "Out by ₹…: report this to support". |
 | **Profit and loss** | The **Trading account** (sales, purchases, direct costs, and opening and closing stock or cost of goods sold), **Gross profit**, then indirect income and expenses, and **Net profit** |
 | **Balance sheet** | **Assets** against **Liabilities and capital** on the last day of the period. This year's profit is shown as **Profit for the year so far** under capital; earlier years' under *Profit and loss of earlier years*. |
-| **Day book** | Every entry in the period, day by day, with its debits and credits |
-| **Integrity check** | See [below](#integrity-check) |
+| **Day Book** | Every entry in the period, day by day, with its debits and credits |
+| **Integrity Check** | See [below](#integrity-check) |
 
 **Columns:** the profit and loss and the balance sheet can be shown as **Single**, **Monthly** (balance sheet: **Month ends**), **Quarterly** (**Quarter ends**), **vs previous** or **vs last year**. The comparisons add a **Change** column. The export has the same columns.
 
 ### Integrity check
 
-**Books › Integrity check** checks the ledger against what it comes from, as of the last day of the period. Each check shows **Agrees** or how many need fixing:
+**Books › Integrity Check** checks the ledger against what it comes from, as of the last day of the period. Each check shows **Agrees** or how many need fixing:
 
 | Check | What it compares |
 |---|---|
@@ -174,7 +174,7 @@ The stock earlier years closed with is brought onto the books on the first perpe
 **Who / plan:** owner only. Others see "Only an owner can close or reopen the books." Full plans.
 
 **Steps**
-1. **Books › Close the books**. The top says **The books are open** or **The books are closed through [date]**.
+1. **Books › Close the Books**. The top says **The books are open** or **The books are closed through [date]**.
 2. Pick **Close through**, usually the last day of a filed month or of the audited year.
 3. Tap **Close the books** and confirm. You see **Books closed through [date]**.
 

@@ -83,14 +83,14 @@ Default: owner, **Vertex Traders** (Pro).
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | STK-001 | Stock on Basic | Owner / Basic | Aurora | Open `/inventory/adjust` | Upgrade page "Stock is on Smart Pro" | plan |
-| STK-010 | Increase | Accountant | BRG-6203 at MUM | **Stock › + › Stock adjustment** → Increase 20, reason **Found stock** → **Save adjustment** | "Stock adjusted"; New stock = current + 20; Adjustment movement logged | happy |
+| STK-010 | Increase | Accountant | BRG-6203 at MUM | **Stock › + › Stock Adjustment** → Increase 20, reason **Found stock** → **Save adjustment** | "Stock adjusted"; New stock = current + 20; Adjustment movement logged | happy |
 | STK-011 | Decrease | | | Decrease 5, **Damaged** | −5 | happy |
 | STK-012 | Negative refused | | On hand 3 | Decrease 5 → Save | Warning "This would take stock negative…"; server refuses with "… has 3 … this would take it to -2" (even with Allow negative stock on) | validation |
 | STK-013 | Reason list | | | Open **Reason** | Damaged, Lost or stolen, Expired, Sample given, Stock count correction, Internal use, Found stock, Returned from customer, Production output | happy |
 | STK-014 | Sales can't adjust | Sales | | Save an adjustment | Refused by the server | permission |
 | STK-015 | Back-dated adjustment | | 10 received on 5 Nov, none before | Decrease 5 dated 1 Nov | Refused: not enough stock on that date | edge |
 | STK-016 | Adjustment in a closed period | | Books closed through 31 Oct | Adjust dated 30 Oct | Refused (closed period) | validation |
-| STK-020 | Transfer | Accountant | MUM has 50 | **Branch transfer** MUM → PUN, 20 → **Transfer stock** | "Stock transferred"; MUM −20, PUN +20; Transfer out / Transfer in; total and value unchanged | happy |
+| STK-020 | Transfer | Accountant | MUM has 50 | **Branch Transfer** MUM → PUN, 20 → **Transfer stock** | "Stock transferred"; MUM −20, PUN +20; Transfer out / Transfer in; total and value unchanged | happy |
 | STK-021 | Transfer more than available | | MUM has 50 | Qty 60 | "Only 50 Pcs available at the source branch" | validation |
 | STK-022 | One location only | | Business with 1 branch | Open Transfer | "You only have one location" + **Add a branch** | edge |
 | STK-023 | Same branch | | | From and To both MUM | "From and To are the same branch…" | validation |
@@ -101,7 +101,7 @@ Default: owner, **Vertex Traders** (Pro).
 | STK-042 | Weighted average valuation | | Costing Weighted average; receipts 10 @ ₹100 and 10 @ ₹120 | Stock report / item detail | Value at ₹110 average × on hand | happy |
 | STK-043 | Low stock | | Item at or below reorder level | **Low stock** | Listed under "Need attention"; "Restock cost — To reach 2× reorder level"; **Raise a purchase order** opens a PO with suggested quantities | happy |
 | STK-044 | Low stock on Home | | STK-043 | Home | "Items low on stock" in "Needs your attention" | happy |
-| STK-045 | FIFO costing | Owner | No period closed; receipts 10 @ ₹100 then 10 @ ₹120; sell 15 | **Books › Close the books › Stock costing** → First in, first out → confirm | "Stock is costed first in, first out"; remaining 5 valued at ₹120; cost of goods sold ₹1,600 | happy |
+| STK-045 | FIFO costing | Owner | No period closed; receipts 10 @ ₹100 then 10 @ ₹120; sell 15 | **Books › Close the Books › Stock costing** → First in, first out → confirm | "Stock is costed first in, first out"; remaining 5 valued at ₹120; cost of goods sold ₹1,600 | happy |
 | STK-046 | Costing locked | Owner | A period closed | Try to change Stock costing | "Stock costing … can be changed only while no period is closed." | edge |
 | STK-047 | Cancelled bill out of the cost | | Bill A 10 @ ₹100; bill B 10 @ ₹1,000, then B cancelled | Item stock value | Valued at ₹100 average; B ignored | edge |
 | STK-048 | Perpetual stock postings | Owner | **Keep stock perpetually** from the FY start | Sell 5 Pcs | Stock in hand reduced and Cost of goods sold posted at cost (RULES 6.2) | happy |
@@ -110,4 +110,4 @@ Default: owner, **Vertex Traders** (Pro).
 | STK-052 | Camera scanning | | Phone | Open Scan | "Camera scanning is not available yet…". **Blocked** | edge |
 | STK-053 | Branch scope | | Top-bar branch PUN | Stock tab, item detail | Figures for PUN; "All branches" shows the total | happy |
 | STK-054 | Sell past stock | Sales | Allow negative stock off; 12 on hand | Invoice 20 | "Not enough stock at this branch on …"; picker shows **Out of stock** | validation |
-| STK-055 | Transfer needs Branches | Owner | **Settings › Modules › Branches** off | Stock › + | No **Branch transfer** action | edge |
+| STK-055 | Transfer needs Branches | Owner | **Settings › Modules › Branches** off | Stock › + | No **Branch Transfer** action | edge |

@@ -159,7 +159,7 @@ Most screens, yes, and PDFs are generated in your chosen language. Lixi answers 
 On full plans: the balance sheet, trial balance and P&L are under **More › Books** ([19](19-books.md)); TDS and reverse charge are worked out on bills ([20](20-tds-rcm-itc.md)); GSTR-2B and GSTR-3B are under **Data & compliance** ([21](21-gst-returns.md)). Payroll and batch/serial tracking are still outside the product.
 
 **How do I close the books for a period?**
-**Books › Close the books**, owner only ([19](19-books.md#close-the-books)). Filing GSTR-3B through the app closes its month on its own. Once closed, any change dated in that period is refused with `PERIOD_LOCKED`.
+**Books › Close the Books**, owner only ([19](19-books.md#close-the-books)). Filing GSTR-3B through the app closes its month on its own. Once closed, any change dated in that period is refused with `PERIOD_LOCKED`.
 
 **Can I file GSTR-1 and GSTR-3B from the app?**
 The app saves both to the portal. Filing from the app stays switched off until a chartered accountant signs off the rules and the GSP's returns routes pass its sandbox. Until then, file on the portal, where the saved return is waiting.

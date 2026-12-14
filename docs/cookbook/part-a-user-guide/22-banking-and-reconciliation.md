@@ -29,7 +29,7 @@ Where to find it:
 5. Turn on **Use as default** if it should be pre-selected when you record payments and expenses.
 6. Tap **Save**. You see **Account added**.
 
-**What happens:** the account is in the chart of accounts under **Cash in hand** or **Bank accounts**. The top card shows the **Cash and bank balance**: opening balances plus everything recorded since. Each account shows its own **Balance**. Tap a bank account in **Books › Chart of accounts** to see its statement.
+**What happens:** the account is in the chart of accounts under **Cash in hand** or **Bank accounts**. The top card shows the **Cash and bank balance**: opening balances plus everything recorded since. Each account shows its own **Balance**. Tap a bank account in **Books › Chart of Accounts** to see its statement.
 
 **Rules & gotchas**
 - **The type decides which payment methods can use it:** cash takes Cash; a bank takes bank, cheque, card and UPI; a wallet takes UPI and Wallet. See [13](#add-a-bank-cash-or-wallet-account).

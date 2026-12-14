@@ -8,7 +8,7 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| EXP-001 | Record an expense | Accountant / Pro | | **More › Money › Expenses › Add expense** → ₹1,180, category Rent, **Paid by** Bank transfer, **Paid from** HDFC → **Record expense** | "Expense recorded"; `EXP/<FY>/NNNN`; detail opens; listed | happy |
+| EXP-001 | Record an expense | Accountant / Pro | | **More › Money › Expenses › Add Expense** → ₹1,180, category Rent, **Paid by** Bank transfer, **Paid from** HDFC → **Record expense** | "Expense recorded"; `EXP/<FY>/NNNN`; detail opens; listed | happy |
 | EXP-002 | Category required | | | No category | "Pick a category for this expense" | validation |
 | EXP-003 | Account required | | | No paid-from account | "Choose the account this was paid from" | validation |
 | EXP-004 | Cash short | | Cash in hand ₹2,000 | ₹5,000 paid from cash | "Cash in hand has only ₹2,000.00" | validation |
@@ -28,7 +28,7 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 | EXP-018 | Delete | Owner | | **Delete** → confirm | "It will be removed from your reports and tax summary…" → "Expense deleted" | happy |
 | EXP-019 | Accountant can't delete | Accountant | | Delete | Refused (owner or admin only) | permission |
 | EXP-020 | Sales can't record | Sales | | Record an expense | Refused (owner, admin or accountant) | permission |
-| EXP-021 | Expenses on Basic | Owner / Basic | Aurora | Open `/expenses` | Upgrade page; no **Add expense** quick action on Home | plan |
+| EXP-021 | Expenses on Basic | Owner / Basic | Aurora | Open `/expenses` | Upgrade page; no **Add Expense** quick action on Home | plan |
 | EXP-022 | Expenses in reports | | EXP-001 | Expense summary and Profit snapshot | The amount appears; input tax in the Tax summary | happy |
 | EXP-023 | Bank account short | | HDFC holds ₹10,000 | ₹12,000 from HDFC | "HDFC Current — 8842 has only ₹10,000.00" | validation |
 | EXP-024 | Recurring held when short | | Monthly template; account empty on due date | Run `expenses.recur` | Nothing created; notification "Recurring expense EXP/… not recorded"; created on a later run once funded | edge |

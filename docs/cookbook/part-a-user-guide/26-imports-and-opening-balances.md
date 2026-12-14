@@ -26,11 +26,11 @@ Decide one day your books begin here, usually the first day of a financial year.
 | The same, invoice by invoice (so aging and allocation work) | **Import outstanding** (below) | this chapter |
 | Cash, bank and wallet balances | **Payment Accounts › Opening balance** | [22](22-banking-and-reconciliation.md#add-a-bank-cash-or-wallet-account) |
 | Stock on hand | The item's **Opening stock**, or the item import | [09](09-items-and-stock.md) |
-| Loans, capital, deposits, furniture and other accounts | **Chart of accounts › Add an account › Opening balance** | [19](19-books.md#chart-of-accounts) |
+| Loans, capital, deposits, furniture and other accounts | **Chart of Accounts › Add an account › Opening balance** | [19](19-books.md#chart-of-accounts) |
 | Depreciation already written off on an old asset | **Fixed Assets › Bought before the books began here** | [23](23-fixed-assets.md) |
 | Anything else | A journal on the first day | [19](19-books.md#vouchers) |
 
-**What happens:** every opening sits at the start of the books, or on its **As on** date when you give one. Whatever doesn't balance goes to *Opening balances* under capital (RULES 6.4). Check **Books › Trial balance** on your first day: the *Opening balances* line should equal your capital as per the last balance sheet.
+**What happens:** every opening sits at the start of the books, or on its **As on** date when you give one. Whatever doesn't balance goes to *Opening balances* under capital (RULES 6.4). Check **Books › Trial Balance** on your first day: the *Opening balances* line should equal your capital as per the last balance sheet.
 
 **Rules & gotchas**
 - **Don't enter a party's debt twice.** A contact with an opening balance can't also have opening invoices imported, and the other way round.

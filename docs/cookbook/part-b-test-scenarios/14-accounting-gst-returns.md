@@ -21,7 +21,7 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| BKS-001 | Trial balance balances | Owner | Demo data | **Books › Trial balance**, this FY | Debits equal credits; every party, cash and bank account and system account listed | happy |
+| BKS-001 | Trial balance balances | Owner | Demo data | **Books › Trial Balance**, this FY | Debits equal credits; every party, cash and bank account and system account listed | happy |
 | BKS-002 | Invoice posts | | Issue a ₹10,000 + 18% invoice to Kumar Electronics | Open Kumar's account statement | Dr ₹11,800; Sales Cr ₹10,000; Output CGST and SGST Cr ₹900 each | happy |
 | BKS-003 | Blocked credit is a cost | | Bill with a line marked blocked | Trial balance | Its GST is in Purchases, not Input CGST/SGST | edge |
 | BKS-004 | Contra | Accountant | Cash holds ₹5,000 | New voucher › Contra, cash ₹5,000 to bank | Saved; cash down, bank up | happy |
@@ -37,10 +37,10 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | CC-001 | Add and tag | Owner | | **Books › Cost Centres › Add** "Thane site"; tag an invoice and an expense with it | **Cost centre** field appears on invoice, expense and voucher line | happy |
-| CC-002 | Profit by centre | | CC-001 | **Profit by cost centre** | Thane site: the invoice's sales as income, the expense as expense | happy |
+| CC-002 | Profit by centre | | CC-001 | **Profit by Cost Centre** | Thane site: the invoice's sales as income, the expense as expense | happy |
 | CC-003 | Centre under itself | | Centre B under A | Edit A, set parent B | B isn't offered; the server refuses a loop with 422 | validation |
 | CC-004 | Delete one in use | | CC-001 | Delete via API | 409 `COST_CENTRE_IN_USE` | validation |
-| CLS-001 | Close the books | Owner | | **Books › Close the books**, through last month's end | "Books closed through …" | happy |
+| CLS-001 | Close the books | Owner | | **Books › Close the Books**, through last month's end | "Books closed through …" | happy |
 | CLS-002 | Change in a closed period | | CLS-001 | Edit an invoice, payment, expense or voucher dated in it | Refused (`PERIOD_LOCKED`) | validation |
 | CLS-003 | Not an owner | Admin | | Open the screen | "Only an owner can close or reopen the books." | role |
 | CLS-004 | Reopen | Owner | CLS-001 | **Reopen the books** | The period can be changed again | happy |

@@ -330,7 +330,7 @@
     "adjustment": "Adjustment"
   },
   "import": {
-    "title": "Import items",
+    "title": "Import Items",
     "action": "Import",
     "hint": "Paste or choose a CSV saved from Excel, Google Sheets, Tally or another app. Columns are found by their names (Name, SKU, Unit, Sale price, Purchase price, GST %, HSN, Barcode, Opening stock, Reorder level, Type). Check it first; nothing is saved until you import.",
     "hintNoStock": "Paste or choose a CSV saved from Excel, Google Sheets, Tally or another app. Columns are found by their names (Name, SKU, Unit, Sale price, Purchase price, GST %, HSN, Barcode, Type). Check it first; nothing is saved until you import.",

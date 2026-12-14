@@ -25,7 +25,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 | RPT-015 | Stock basis | Owner / Pro | | Stock report | "Quantity derived from every stock movement; value at weighted average cost."; stock value, tracked / low / out counts | happy |
 | RPT-016 | Tax summary | | | Tax summary | "Output tax on sales less input tax on purchases."; **Net tax payable**; outward and inward by rate with CGST, SGST, IGST; includes expense input tax | happy |
 | RPT-017 | Payments & cash | | | Payments & cash | **Net cash movement**; By month, **By method**, **By account** | happy |
-| RPT-018 | Profit snapshot agrees with the books | Owner / Pro | | Profit snapshot, then **Books › Profit and loss** for the same range | Same net profit. "How it adds up": Revenue − Cost of goods sold = Gross profit (+ Other income if any) − Operating expenses = Net profit | happy |
+| RPT-018 | Profit snapshot agrees with the books | Owner / Pro | | Profit snapshot, then **Books › Profit and Loss** for the same range | Same net profit. "How it adds up": Revenue − Cost of goods sold = Gross profit (+ Other income if any) − Operating expenses = Net profit | happy |
 | RPT-019 | Branch filter | Owner / Pro | Vertex (2 branches) | Branch = Pune | Only PUN figures; basis line names the branch | happy |
 | RPT-020 | Contact filter | | | Sales summary → Contact = Kumar Electronics | Only their documents | happy |
 | RPT-021 | Foreign currency converted | | AED invoice | Sales summary | Converted at the rate stored on the document | edge |
