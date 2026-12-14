@@ -14,7 +14,7 @@ Every list of places in the app comes from one menu, so a page sits in the same 
 |---|---|
 | **Home** | Dashboard ([04](04-home-dashboard.md)) |
 | **Sell** | Invoices, Quotations, Proforma Invoices, Waiting for Approval, Sales Orders, Delivery Challans · *Adjustments:* Sales Returns, Credit Notes, Debit Notes ([05](05-sales.md)) |
-| **Buy** | Purchase bills, Purchase orders, Goods receipts · *Adjustments:* Purchase returns, Supplier credit notes, Supplier debit notes · **Scan a bill** ([06](06-purchases.md)) |
+| **Buy** | Purchase bills, Purchase orders, Goods receipts · *Adjustments:* Purchase returns, Supplier credit notes, Supplier debit notes · **Scan a Bill** ([06](06-purchases.md)) |
 | **Stock** | Items & Services, Stock Movements, Low Stock ([09](09-items-and-stock.md)) |
 | **Money** | *Accounts:* Accounts & P&L, Books, Bank Reconciliation, Cash-Flow Forecast, Fixed Assets, Budgets, Cost Centres · *Cash Flow:* Receipts, Payments Made, **Advance Receipts**, Receipt Adjustment, Transfer · *Dues:* Receivables, Payables · *Spending:* Expenses ([07](07-payments.md), [19](19-books.md), [22](22-banking-and-reconciliation.md)) |
 | **GST** | *Compliance:* GST compliance · *Returns:* GSTR-1, GSTR-2B, 2B reconciliation, GST returns, Utilization entry, GST challan, GST journal ([11](11-gst-compliance.md), [21](21-gst-returns.md)) |
@@ -49,14 +49,14 @@ The tab bar depends on your plan.
 6. **GST & e-invoicing**: GST portal connection, E-invoicing & e-way bill, Transporters.
 7. **Data**: Integrations, Backup & export, Audit trail.
 8. **Account**: Modules, Invoice design, AI usage, Custom fields, Approvals, Notification preferences, Plan & billing, Appearance & language, About.
-9. **Sign out**, and the version (*Elixir Books Smart · version …*).
+9. **Sign Out**, and the version (*Elixir Books Smart · version …*).
 
 Pages from More get a back arrow in their header.
 
 ### 3.3 The phone header
 
 On every tab:
-- Your **business logo** opens **Business profile**.
+- Your **business logo** opens **Business Profile**.
 - The **business name** opens **Switch business** (3.4). The line under it names the branch and opens the branch list (3.5).
 - **No internet connection** (amber) when the server can't be reached, or **Loading your books…** while a business's setup arrives. Otherwise a small dot shows how fast the server is answering (green fast, amber a bit slow, red slow); tap it for the round trip split into **Server** and **Network**. On a wide phone the dot also shows the time.
 - **Demo**, only in the public demo ([01](01-getting-started.md#11-try-the-demo-without-signing-up)).
@@ -71,7 +71,7 @@ On every tab:
 
 **Steps**
 - 📱 Tap the business name in the header. **Switch business** opens (*Each business keeps its own books, numbering and reports.*), listing each business with its type and currency. Pick one.
-- 🖥 Click the business picker at the left of the top bar (it shows the GSTIN under the name). Pick from **Businesses**. **Business profile** at the bottom opens its settings.
+- 🖥 Click the business picker at the left of the top bar (it shows the GSTIN under the name). Pick from **Businesses**. **Business Profile** at the bottom opens its settings.
 - On either: **Your Profile › Your businesses**.
 
 **What happens:** *Switched to {business}.* The new business's setup loads before its screens show, so you never see one business's data under another's name. Each business's plan decides what you see: that's why Vertex Traders (Pro) shows Buy and Stock, and Aurora (Basic) doesn't.
@@ -106,7 +106,7 @@ On every tab:
 **Rules & gotchas**
 - Search looks only in the business you are in. *Nothing in this business matches "…".*
 - Searches are not remembered.
-- Search needs the server: *Search didn't go through* with **Try again** if it can't be reached.
+- Search needs the server: *Search didn't go through* with **Try Again** if it can't be reached.
 
 ### 3.7 Notifications
 
@@ -114,11 +114,11 @@ On every tab:
 
 **Steps**
 - 📱 The 🔔 in the header, or **More › Notifications**. Filter **All** or **Unread**; tap one to open what it's about.
-- 🖥 The bell in the top bar opens the latest few (*You're all caught up* when there are none). **View all** opens the full list.
+- 🖥 The bell in the top bar opens the latest few (*You're all caught up* when there are none). **View All** opens the full list.
 
 Then, as needed:
-- **Mark all read** (*All caught up*).
-- **Clear all** › **Clear all notifications?** *The underlying records are untouched.* (*Notifications cleared*)
+- **Mark All Read** (*All caught up*).
+- **Clear All** › **Clear all notifications?** *The underlying records are untouched.* (*Notifications cleared*)
 
 **Rules & gotchas:** *Delivered in-app · push, email and WhatsApp are configured under Integrations* (see [13 — Settings](13-settings.md)). Which events notify you is set in **Notification Preferences**.
 
@@ -149,7 +149,7 @@ Then, as needed:
   - **Demo**, in the public demo.
   - **Ask Lixi**, which opens Lixi in a panel on the right; the page stays usable beside it.
   - The notifications bell.
-  - The account menu (your avatar): your name and email, **Your Profile**, **Plan & Billing**, **Appearance & Language**, **All settings**, **Sign out**.
+  - The account menu (your avatar): your name and email, **Your Profile**, **Plan & Billing**, **Appearance & Language**, **All settings**, **Sign Out**.
 
 **What's different on desktop**
 - Pages keep a readable width; settings pages and data-heavy screens use the full width, with lists as tables.

@@ -53,15 +53,15 @@
     "customer": "I can open a new customer; the GSTIN fills in their state.",
     "item": "I can open a new item; give it an HSN/SAC so GST lands on the right slab.",
     "invoice": "I can open a new tax invoice. I won't finalise it for you — you'll pick the customer and items and issue it yourself.",
-    "labelQuote": "New quote",
-    "labelPurchaseOrder": "New purchase order",
-    "labelPurchaseBill": "New purchase bill",
-    "labelExpense": "Record expense",
-    "labelPayment": "Receive payment",
-    "labelSupplier": "Add supplier",
-    "labelCustomer": "Add customer",
-    "labelItem": "Add item",
-    "labelInvoice": "New invoice"
+    "labelQuote": "New Quote",
+    "labelPurchaseOrder": "New Purchase Order",
+    "labelPurchaseBill": "New Purchase Bill",
+    "labelExpense": "Record Expense",
+    "labelPayment": "Receive Payment",
+    "labelSupplier": "Add Supplier",
+    "labelCustomer": "Add Customer",
+    "labelItem": "Add Item",
+    "labelInvoice": "New Invoice"
   },
   "party": {
     "squareSupplier": "You're square with {{party}}.",
@@ -172,7 +172,7 @@
   },
   "upsell": {
     "text": "{{module}} isn't part of {{plan}}, so I have nothing to read there. {{fullPlan}} adds buying, stock and expenses to the same books.",
-    "seePlans": "See plans"
+    "seePlans": "See Plans"
   },
   "ui": {
     "closeLixi": "Close Lixi",
@@ -191,7 +191,7 @@
     "actionFailed": "That didn't go through: {{reason}}",
     "actionExpired": "That expired. Ask me again and I'll prepare it afresh.",
     "unavailable": "I can't reach the server right now, so I can't read your books. Check your connection and try again.",
-    "tryAgain": "Try again",
+    "tryAgain": "Try Again",
     "letGo": "Let go to ask Lixi",
     "mute": "Mute Lixi",
     "unmute": "Unmute Lixi",

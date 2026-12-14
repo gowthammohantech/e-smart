@@ -7,7 +7,7 @@
 - **Low stock**, with *N out of stock* (tap it for the low-stock list)
 - The item list, filtered by **All**, **Low**, **Out** or **Services**, and searched by name, SKU or barcode
 - **Movements**
-- The **+** button, which opens **Stock actions**: **Add item**, **Stock Adjustment**, **Branch Transfer**, **Set opening stock**, **Scan barcode** and **Stock movements**
+- The **+** button, which opens **Stock actions**: **Add Item**, **Stock Adjustment**, **Branch Transfer**, **Set Opening Stock**, **Scan Barcode** and **Stock movements**
 
 Where to find it: 📱 the **Stock** tab, or **More › Stock** on a sales plan (there only **Items & Services** opens; stock isn't tracked). 🖥 **Stock** in the sidebar: **Items & Services**, **Stock movements**, **Low stock**.
 
@@ -23,7 +23,7 @@ Every stock figure covers the branch picked in the top bar, or the whole busines
 **Who / plan:** Owner, Admin or Accountant, on any plan. Stock fields need Smart Pro.
 
 **Steps**
-1. Start from **Items & Services › New item**, **Stock › + › Add item**, **Home › Add item**, or **New item** in a document editor.
+1. Start from **Items & Services › New Item**, **Stock › + › Add Item**, **Home › Add Item**, or **New Item** in a document editor.
 2. Choose **Product** or **Service**. *Can't be changed once the item is saved.*
 3. Fill in:
 
@@ -45,7 +45,7 @@ Every stock figure covers the branch picked in the top bar, or the whole busines
    | **Opening stock date** | *The day this stock was counted. No invoice or bill with this item can be dated before it.* Can't be a future date. |
    | **Active** | *Inactive items are hidden when creating documents.* |
 
-4. Tap **Add item**. You see *Item added*, and the item opens. **Save & add another** keeps the type, unit, tax rate, category and brand for the next one.
+4. Tap **Add Item**. You see *Item added*, and the item opens. **Save & add another** keeps the type, unit, tax rate, category and brand for the next one.
 
 **What happens:** With **Opening stock**, an *Opening stock* movement is posted at your main branch on the opening stock date, at the purchase price.
 
@@ -86,11 +86,11 @@ Tap an item to see:
 - **Stock movements**: each movement with its date, type, reference, quantity and running balance.
 
 **Actions:**
-- **Edit** (then **Save changes**; you see *Item updated*)
-- **Adjust stock** and **Transfer between branches** (tracked products only)
-- **Sell this item**: opens a new invoice with this item on it
-- **Buy this item**: opens a new purchase bill with this item on it (Smart Pro)
-- **Delete item**
+- **Edit** (then **Save Changes**; you see *Item updated*)
+- **Adjust Stock** and **Transfer Between Branches** (tracked products only)
+- **Sell This Item**: opens a new invoice with this item on it
+- **Buy This Item**: opens a new purchase bill with this item on it (Smart Pro)
+- **Delete Item**
 
 ### 9.4 Search and filter the catalogue
 
@@ -107,10 +107,10 @@ Tap an item to see:
 
 **Steps**
 1. Pick the branch in the top bar. The screen says *For 〈branch〉* when you have more than one.
-2. Go to **Stock › + › Set opening stock**, or tap **Set opening stock** on an empty stock list.
+2. Go to **Stock › + › Set Opening Stock**, or tap **Set Opening Stock** on an empty stock list.
 3. Pick the **As on** date.
 4. Enter the quantity for each stock-tracked item. **Search items** helps. Each row shows *currently 40 Pcs*.
-5. Tap **Save opening stock**. You see *Opening stock set for 12 items*.
+5. Tap **Save Opening Stock**. You see *Opening stock set for 12 items*.
 
 **What happens:** An *Opening stock* movement is posted for each item at the branch, at its purchase price. It doesn't change your sales or purchase figures.
 
@@ -122,11 +122,11 @@ With no tracked items you see *No stock-tracked items*.
 **Who / plan:** Owner, Admin or Accountant, on Smart Pro and above.
 
 **Steps**
-1. Go to **Stock › + › Stock Adjustment**, or **Adjust stock** on an item.
+1. Go to **Stock › + › Stock Adjustment**, or **Adjust Stock** on an item.
 2. Pick the **Item** and, with more than one branch, the **Branch**. **Current stock** is shown.
 3. Choose **Decrease** or **Increase** and enter the **Quantity**. **New stock** previews the result.
 4. Pick a **Reason** (*Why is this changing?*): Damaged, Lost or stolen, Expired, Sample given, Stock count correction, Internal use, Found stock, Returned from customer, Production output.
-5. Set the **Date**, then tap **Save adjustment**. You see *Stock adjusted*.
+5. Set the **Date**, then tap **Save Adjustment**. You see *Stock adjusted*.
 
 **What happens:** An *Adjustment* movement is posted, at the item's purchase price. Under perpetual stock the shortage or excess posts to *Stock adjustments* in the books (RULES 6.2).
 
@@ -141,7 +141,7 @@ With no tracked items you see *No stock-tracked items*.
 **Who / plan:** Owner, Admin or Accountant, on Smart Pro and above. You need two or more branches.
 
 **Steps**
-1. Go to **Stock › + › Branch Transfer**, or **Transfer between branches** on an item.
+1. Go to **Stock › + › Branch Transfer**, or **Transfer Between Branches** on an item.
 2. Fill in the transfer:
    - **Item**
    - **From branch** (with *40 Pcs available*) and **To branch**
@@ -149,14 +149,14 @@ With no tracked items you see *No stock-tracked items*.
    - **Date**
    - **Notes**: *Vehicle, driver, LR number…*
 3. Check **After the transfer**: each branch's stock now and after.
-4. Tap **Transfer stock**. You see *Stock transferred*.
+4. Tap **Transfer Stock**. You see *Stock transferred*.
 
 **What happens:** Two movements are posted: **Transfer out** at the source and **Transfer in** at the destination, at the source's cost. Total stock and its value stay the same.
 
 **Rules & gotchas**
 - You can move only what the source has on that date: *Only 40 Pcs available at the source branch*.
 - From and To must differ: *From and To are the same branch. Pick a different branch to move stock to.*
-- With one branch you see *You only have one location*, and **Add a branch** takes you to **Settings › Branches**.
+- With one branch you see *You only have one location*, and **Add a Branch** takes you to **Settings › Branches**.
 - The date can't be in a closed period.
 
 ### 9.8 Review stock movements
@@ -190,10 +190,10 @@ When nothing is low, the screen shows *Everything is stocked*.
 ### 9.10 Look up an item by barcode
 
 **Steps**
-1. Go to **Stock › + › Scan barcode**, or the barcode icon in the Stock search.
+1. Go to **Stock › + › Scan Barcode**, or the barcode icon in the Stock search.
 2. Under **Look up a code**, type or paste it in **Barcode** (*Enter or paste a code*), or use a scanner that types for you, then tap **Use**. **Items with a barcode** lists sample codes from your items.
 3. If the code is found, the item shows with its stock (*12 Pcs in stock*); tap it to open the item.
-4. If not, you see *No item with that code*. Tap **Create item**, or add the barcode to an existing item.
+4. If not, you see *No item with that code*. Tap **Create Item**, or add the barcode to an existing item.
 
 **Not available yet:** **Camera scanning.** *Camera scanning is not available yet. Type or paste the code from the label, or pick an item below.*
 
@@ -220,13 +220,13 @@ To allow it, turn on **Allow negative stock** in **Settings › Business Profile
 - An item never bought is valued at its **Purchase price**.
 - Stock run down to nothing is worth nothing. A cancelled bill is left out of the cost.
 
-**Periodic or perpetual.** The same screen has **Stock in the books**. Periodic: closing stock is valued at the end of each period, as in Tally. **Keep stock perpetually** (from the first day of an open financial year) posts goods to *Stock in hand* as they come in and go out, and what is sold to *Cost of goods sold* (RULES 6.2, 6.10). Under perpetual stock, cost of goods sold follows each document's cost centre (6.7). See [19 — Books](19-books.md).
+**Periodic or perpetual.** The same screen has **Stock in the books**. Periodic: closing stock is valued at the end of each period, as in Tally. **Keep Stock Perpetually** (from the first day of an open financial year) posts goods to *Stock in hand* as they come in and go out, and what is sold to *Cost of goods sold* (RULES 6.2, 6.10). Under perpetual stock, cost of goods sold follows each document's cost centre (6.7). See [19 — Books](19-books.md).
 
 ### 9.13 Item categories and brands
 
 **More › Business Setup › Item Categories** and **More › Business Setup › Brands**. Owner, Admin or Accountant.
-- **Add category**: a **Category name** (e.g. *Bearings*) and a **Colour**, then **Save**. You see *Category saved*.
-- **Add brand**: a **Brand name** (e.g. *SKF*), then **Save**. You see *Brand saved*.
+- **Add Category**: a **Category name** (e.g. *Bearings*) and a **Colour**, then **Save**. You see *Category saved*.
+- **Add Brand**: a **Brand name** (e.g. *SKF*), then **Save**. You see *Brand saved*.
 - Tap one to rename it (**Edit category** / **Edit brand**).
 - **Delete**: only when no item uses it. *A category that items are filed under can't be deleted. Move those items to another category first.*
 
@@ -238,7 +238,7 @@ An owner or admin adds item fields under **More › Account › Custom Fields** 
 
 ### 9.15 Delete an item
 
-**Actions › Delete item**, then confirm **Delete 〈name〉?**. Deleting needs Owner or Admin.
+**Actions › Delete Item**, then confirm **Delete 〈name〉?**. Deleting needs Owner or Admin.
 
 Only an item on no document and with no stock movements can be deleted. Otherwise the server refuses: *This item appears in documents; mark it inactive instead*. Set it inactive instead (turn off **Active**).
 
@@ -249,7 +249,7 @@ Only an item on no document and with no stock movements can be deleted. Otherwis
 
 **Steps**
 1. On **Items & Services**, tap **Import**.
-2. 🖥 **Choose a file** (`.csv`), **Match the columns**, then **Check and import**. 📱 **Choose CSV file** or paste into **Or paste the CSV here**.
+2. 🖥 **Choose a file** (`.csv`), **Match the columns**, then **Check and import**. 📱 **Choose CSV File** or paste into **Or paste the CSV here**.
 3. Tap **Check**. Each row is **Ready**, **Already there** or **Fix**; the counts read *N new, N already there, N to fix*.
 4. Tap **Import N**. You see *N items imported*.
 

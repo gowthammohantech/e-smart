@@ -59,7 +59,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 1. Open **Sell › Waiting for Approval** (🖥 **Sales › Waiting for Approval**), or tap the notification. Documents are listed oldest request first, with kind, amount, number and party.
 2. Either:
    - Tap **Approve**. The document is issued, numbered and posted. You see *Approved and issued*.
-   - Tap **Send back**, write *Why is it going back?*, then **Send back**. You see *Sent back to its creator*.
+   - Tap **Send Back**, write *Why is it going back?*, then **Send Back**. You see *Sent back to its creator*.
 3. You can also decide from the document's own page, on the **Waiting for approval** card.
 
 **What happens:** whoever sent it for approval gets a notification: *Your invoice was approved* (with its new number), or *Your invoice was sent back* with the approver's note.
@@ -78,7 +78,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 **Who / plan:** Accountant or Sales, on Smart Pro and above.
 
 **Steps**
-1. Record the payment as usual ([07 — Payments](07-payments.md#73-pay-a-supplier)) and tap **Record payment**.
+1. Record the payment as usual ([07 — Payments](07-payments.md#73-pay-a-supplier)) and tap **Record Payment**.
 2. You see *Sent for approval. It's recorded once an owner or admin approves.* The app opens **Waiting for Approval**, where your request is listed under **Payments**.
 
 **What happens**
@@ -100,7 +100,7 @@ Approvals let an owner decide that large documents and payments need an owner or
 1. Open **Waiting for Approval**. **Payments** lists each request: amount, reference, *party · asked by name*.
 2. Either:
    - Tap **Approve**. The payment is recorded now, as you, and opens in the lists. You see *Approved and recorded*.
-   - Tap **Send back**, write *Why not?*, then **Turn down**. You see *Turned down*.
+   - Tap **Send Back**, write *Why not?*, then **Turn down**. You see *Turned down*.
 
 **What happens**
 - The requester is notified: *Your payment was approved* (with its number), or *Your payment was not approved* with your reason.

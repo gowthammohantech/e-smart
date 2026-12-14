@@ -15,8 +15,8 @@
     "apply": "Apply",
     "reset": "Reset",
     "confirm": "Confirm",
-    "recordPayment": "Record receipt",
-    "seeAll": "See all",
+    "recordPayment": "Record Receipt",
+    "seeAll": "See All",
     "saveAndAddAnother": "Save & add another",
     "saveAndAddAnotherShortcut": "Save, then start the next one ({{keys}})",
     "showLess": "Show less"
@@ -74,9 +74,9 @@
     "emptyNoneMessage": "Create your first {{kind, lowercase}} to see it here.",
     "emptyNoMatchTitle": "Nothing matches",
     "emptyNoMatchMessage": "Try clearing a filter or searching for something else.",
-    "clearFilters": "Clear filters",
+    "clearFilters": "Clear Filters",
     "statusSection": "Status",
-    "loadMore": "Load more",
+    "loadMore": "Load More",
     "tileCount_one": "{{count}} document",
     "tileCount_other": "{{count}} documents",
     "searchShort": "Search {{kind, lowercase}}",
@@ -157,8 +157,8 @@
     "clear": "Clear",
     "done": "Done",
     "noMatches": "No matches",
-    "goBack": "Go back",
-    "signOut": "Sign out",
+    "goBack": "Go Back",
+    "signOut": "Sign Out",
     "skip": "Skip",
     "noChartData": "No data for this period",
     "quantity": "Quantity",
@@ -236,13 +236,13 @@
     "item": "This item may have been deleted.",
     "payment": "This payment may have been deleted.",
     "route": "There's nothing at this address. It may have moved, or the link may be wrong.",
-    "goHome": "Go to home"
+    "goHome": "Go to Home"
   },
   "notifications": {
-    "markAllRead": "Mark all read",
+    "markAllRead": "Mark All Read",
     "emptyBody": "Invoices sent, payments received, overdue reminders and stock alerts land here.",
     "deliveryNote": "Delivered in-app · push, email and WhatsApp are configured under Integrations",
-    "clearAll": "Clear all",
+    "clearAll": "Clear All",
     "clearTitle": "Clear all notifications?",
     "clearMessage": "They will be removed from this business",
     "clear": "Clear",
@@ -272,13 +272,13 @@
     "expense": "Expense",
     "failedTitle": "Search didn’t go through",
     "failedMessage": "We couldn’t reach the server to search. Check the connection and try again.",
-    "retry": "Try again"
+    "retry": "Try Again"
   },
   "filters": {
     "title": "Filters",
     "reset": "Reset",
     "apply": "Apply",
-    "clearParty": "Clear party filter",
+    "clearParty": "Clear Party Filter",
     "branch": "Branch",
     "dateRange": "Date range",
     "status": "Status",
@@ -317,7 +317,7 @@
     "reference": "Reference",
     "total": "Total",
     "allDates": "All dates",
-    "clear": "Clear filters",
+    "clear": "Clear Filters",
     "sortBy": "Sort by {{column}}",
     "sortedAsc": "{{column}}, sorted ascending",
     "sortedDesc": "{{column}}, sorted descending",
@@ -329,7 +329,7 @@
     "rowsPerPage": "Rows per page: {{n}}",
     "selected_one": "{{count}} selected",
     "selected_other": "{{count}} selected",
-    "clearSelection": "Clear selection",
+    "clearSelection": "Clear Selection",
     "selectPage": "Select all on this page",
     "selectRow": "Select {{label}}",
     "rowActions": "Actions for {{label}}",
@@ -347,10 +347,10 @@
     "reactivated_other": "{{count}} reactivated",
     "duplicate": "Duplicate",
     "preview": "Preview",
-    "markSent": "Mark sent",
+    "markSent": "Mark Sent",
     "markedSent_one": "{{count}} marked sent",
     "markedSent_other": "{{count}} marked sent",
-    "deleteDrafts": "Delete drafts",
+    "deleteDrafts": "Delete Drafts",
     "deleteDraftsTitle_one": "Delete {{count}} draft?",
     "deleteDraftsTitle_other": "Delete {{count}} drafts?",
     "deleteDraftsBody": "Drafts have no number yet, so none is lost. This can’t be undone. Selected documents that aren’t drafts are left alone.",
@@ -369,8 +369,8 @@
     "error": "Couldn't complete that",
     "warning": "Action needed",
     "info": "Good to know",
-    "recordPayment": "Record payment",
-    "paySupplier": "Pay supplier",
+    "recordPayment": "Record Payment",
+    "paySupplier": "Pay Supplier",
     "switchedBusiness": "Switched to {{name}}",
     "switchedBranch": "Now showing {{name}}",
     "signedOut": "Signed out",
@@ -393,15 +393,15 @@
   "crash": {
     "title": "Something went wrong",
     "body": "This screen hit an error. Your data is safe: anything you saved is still here. Try again, or go back to the home screen.",
-    "retry": "Try again",
-    "home": "Go to home",
+    "retry": "Try Again",
+    "home": "Go to Home",
     "misconfigured": "This build of the app doesn't know where its server is. Please update the app, or contact support.",
     "cantOpen": "Couldn't open {{what}} on this device."
   },
   "update": {
     "title": "Update required",
     "body": "This version of the app is no longer supported. Update to version {{version}} or later to keep working.",
-    "action": "Update the app",
+    "action": "Update the App",
     "reload": "Reload"
   },
   "network": {
@@ -410,7 +410,7 @@
     "busyBody": "It couldn't open your books just now. We'll try again in a few seconds.",
     "offlineTitle": "You're offline",
     "offlineBody": "Elixir Books Smart needs an internet connection. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try Again"
   },
   "latency": {
     "a11y": "Server response {{ms}} milliseconds, {{tone}}",
@@ -434,7 +434,7 @@
     "title": "You're exploring a demo",
     "body": "Eight sample businesses, one of each type, with six months of sales, purchases, payments, stock, books and GST. Look around as much as you like: changes aren't saved, and the demo is refreshed every week.",
     "createAccount": "Create your free account",
-    "keepExploring": "Keep exploring"
+    "keepExploring": "Keep Exploring"
   },
   "accountStatus": {
     "active": "Active",

@@ -93,13 +93,13 @@
   "branches": {
     "title": "Locations",
     "subtitle": "Add a branch or warehouse if you operate from more than one place. You can skip this.",
-    "finish": "Finish setup",
+    "finish": "Finish Setup",
     "primary": "Primary location",
     "name": "Branch name",
     "code": "Code",
     "city": "City",
     "cityPlaceholder": "Pune",
-    "add": "Add branch",
+    "add": "Add Branch",
     "namePlaceholder": "e.g. Pune warehouse",
     "headOffice": "Head office",
     "createdAutomatically": "{{place}} · created automatically",
@@ -109,7 +109,7 @@
     "unsavedDiscardMessage": "The branch details you typed are incomplete and will not be saved.",
     "unsavedAdd": "Add and finish",
     "unsavedDiscard": "Discard and finish",
-    "unsavedKeepEditing": "Keep editing"
+    "unsavedKeepEditing": "Keep Editing"
   },
   "done": {
     "readyTitle": "{{business}} is ready",
@@ -117,7 +117,7 @@
     "defaultName": "My business",
     "defaultTaxLabel": "Tax number",
     "createInvoice": "Create my first invoice",
-    "goToDashboard": "Go to dashboard",
+    "goToDashboard": "Go to Dashboard",
     "next": {
       "invoiceLabel": "Raise your first invoice",
       "invoiceBody": "Share it on WhatsApp in seconds."

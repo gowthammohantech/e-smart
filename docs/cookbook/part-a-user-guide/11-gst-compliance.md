@@ -53,14 +53,14 @@ Where to find it:
 **Steps**
 1. On the same screen, open **Portal credentials**. The e-invoice (IRP) and e-way bill portals have separate logins, which need not match, so each has its own tab: **E-invoice** and **E-way bill**.
 2. Enter the **E-invoice portal username** and **E-invoice portal password**. Tap **Save credentials**. You see **Credentials saved. They are encrypted on the server and never shown again.**
-3. Tap **Test connection**. You see **Connected.** or **Could not sign in to the portal.**
+3. Tap **Test Connection**. You see **Connected.** or **Could not sign in to the portal.**
 4. Repeat steps 2–3 on the **E-way bill** tab with the **E-way bill portal username** and **password**.
 
 **Rules & gotchas**
 - Logins are **stored encrypted on the server and never shown again**.
   - The tab shows **Connected as …** once saved, or **Not connected yet. Enter the login and save it.**
   - To keep a saved password, leave the field blank. Type a new one to replace it.
-  - **Test connection** with nothing saved says **Enter the portal username and password first.**
+  - **Test Connection** with nothing saved says **Enter the portal username and password first.**
 - The GSP's own client ID and secret belong to the server and are never asked for here.
 - This login is for e-invoices and e-way bills only. GSTR-2B and filing use your own GST portal session, connected under **GST Portal Connection** ([21](21-gst-returns.md#connect-to-the-gst-portal)).
 
@@ -80,7 +80,7 @@ Where to find it:
 **Goal:** zero-rate exports and SEZ supplies without paying IGST.
 **Who / plan:** owner or admin · any plan.
 
-1. Open **Business profile** and fill in **LUT number (exports)** and **LUT valid till**.
+1. Open **Business Profile** and fill in **LUT number (exports)** and **LUT valid till**.
 2. Mark the customer: an overseas buyer, or **SEZ unit or developer** as the GST registration type ([08](08-contacts.md)).
 3. On the invoice, an overseas buyer's place of supply is **Other country (export)**.
 
@@ -139,7 +139,7 @@ Invoices are reported as `INV`, credit notes and sales returns as `CRN`, and deb
 - You see **IRN generated**, and the status changes to **IRN generated**.
 - **Ack No.** and **Ack date** appear. **Copy IRN** copies the number (you see **IRN copied**).
 - The IRN, Ack No. and signed QR are printed on the PDF.
-- If the portal refuses the document, you see **The portal refused the invoice**, the status becomes **Rejected**, and the reasons are listed. Fix them and tap **Try again**. Rejected invoices also show on Home under **Needs your attention**, and as a count beside **GST compliance** in the menu.
+- If the portal refuses the document, you see **The portal refused the invoice**, the status becomes **Rejected**, and the reasons are listed. Fix them and tap **Try Again**. Rejected invoices also show on Home under **Needs your attention**, and as a count beside **GST compliance** in the menu.
 
 **Rules & gotchas**
 - **Keep numbers to 16 characters.** `INV/2026-27/0042` (exactly 16 characters) is fine. Adding a branch code, as in `INV/MUM/2026-27/0042` (20 characters), is too long for the portal. **Settings › Document Numbering** warns you: *"Longer than 16 characters — the e-invoice portal will reject this number."*
@@ -192,7 +192,7 @@ The document's e-way bill status shows one of: **Not applicable**, **Not require
 **Who / plan:** owner, admin or accountant · any plan.
 
 **Steps**
-1. Open the finalised invoice or delivery note and tap **Generate e-way bill**, on the **E-way bill** card or in the actions menu. If an earlier bill on this document was cancelled or has expired, the button reads **Raise a new e-way bill**. Once a bill exists, the actions menu offers **View e-way bill**.
+1. Open the finalised invoice or delivery note and tap **Generate E-Way Bill**, on the **E-way bill** card or in the actions menu. If an earlier bill on this document was cancelled or has expired, the button reads **Raise a new e-way bill**. Once a bill exists, the actions menu offers **View e-way bill**.
    - Or, in the register, open **E-way bills › Needs e-way bill** and pick the document.
 2. Check the **Supply** section: **Document type**, **Sub-supply type** (**Supply**, **Export**, **Job work**, **For own use**, **Job work returns**, **Sales return**, **Exhibition or fairs**, **Line sales**, **Recipient not known**, **Others**), **Taxable value**, **Total value** and **Main HSN**. **Others** asks you to **Describe the sub-supply**.
 3. Check **From** and **To**: **Legal name**, GSTIN, **Address**, **Place**, **PIN code**, **State**, **Despatch state** and **Delivery state**.
@@ -205,7 +205,7 @@ The document's e-way bill status shows one of: **Not applicable**, **Not require
    - For road: the **Vehicle number**, for example `MH12AB1234`, in capitals with no spaces or hyphens.
    - For rail, air or ship: the **Transport document number** (RR / AWB / BL number) and the **Transport document date**.
 5. Check the validity preview, for example **2 days · valid to 〈date〉**. It updates as you change the distance or the cargo.
-6. Tap **Generate e-way bill**. While it works you see **Raising the e-way bill…**.
+6. Tap **Generate E-Way Bill**. While it works you see **Raising the e-way bill…**.
 
 **What happens**
 - You see **E-way bill generated**. The bill gets an **E-way bill number**, **Valid from** and **Valid until**.
@@ -259,9 +259,9 @@ The new validity is worked out from the **distance still to cover**, counted fro
 **Allowed:** within **24 hours** of raising it, and only if it hasn't already been verified in transit. The screen tells you the deadline.
 
 **Steps**
-1. Open the bill and tap **Cancel this bill**.
+1. Open the bill and tap **Cancel This Bill**.
 2. Choose a **Reason**: **Duplicate**, **Order cancelled**, **Data entry mistake** or **Other**.
-3. Confirm with **Cancel the bill**.
+3. Confirm with **Cancel the Bill**.
 
 **What happens**
 - You see **E-way bill cancelled**, and the bill shows **Cancelled on 〈date〉**.

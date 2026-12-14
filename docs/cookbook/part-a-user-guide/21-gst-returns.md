@@ -11,7 +11,7 @@ The app connects to the GST portal through your own taxpayer session. It reads G
 
 > **Filing is switched off.** Filing through the app stays off until a chartered accountant has signed off the rules and the GSP's returns routes have been tested on its sandbox. The switch is the server setting `GST_FILING_ENABLED`, off by default. While it is off:
 > - GSTR-3B is worked out from the books, and you can still save both returns to the portal, freeze GSTR-1 and set off GSTR-3B there.
-> - **Send the EVC**, the **EVC code** and **File the return** don't appear. The screen says: **Filing through the app is not switched on yet. Save the returns here, then file them on the GST portal, where the saved data is waiting.** The server refuses a filing with `FILING_DISABLED`.
+> - **Send the EVC**, the **EVC code** and **File the Return** don't appear. The screen says: **Filing through the app is not switched on yet. Save the returns here, then file them on the GST portal, where the saved data is waiting.** The server refuses a filing with `FILING_DISABLED`.
 > - On a server where the returns connection isn't set up at all, connecting and downloading say **Filing through the GSP is not set up on this server**. Upload the 2B file instead, and file on the portal.
 >
 > In demo and development the portal is a simulator: its OTP and EVC code are `575757`.
@@ -52,7 +52,7 @@ There are two pages:
 1. Open **GSTR-2B**. Pick the GSTIN and the **Return period**.
 2. Either:
    - tap **Download GSTR-2B** (with a portal session). GSTN makes it on the 14th of the next month. Before then you see that it isn't made yet (`GSTR2B_NOT_GENERATED`). A daily job downloads it on its own from the 14th and tells you. You see **GSTR-2B downloaded and matched**.
-   - or tap **Upload 2B file** and pick the JSON or Excel file from the portal (**Returns → GSTR-2B → Download**). You see **GSTR-2B file read and matched**. Without a session this is the only way: *"This GSTIN isn’t connected to the GST portal. Download GSTR-2B there … and upload the file here."*
+   - or tap **Upload 2B File** and pick the JSON or Excel file from the portal (**Returns → GSTR-2B → Download**). You see **GSTR-2B file read and matched**. Without a session this is the only way: *"This GSTIN isn’t connected to the GST portal. Download GSTR-2B there … and upload the file here."*
 3. Read the key figures: **Credit you can claim**, **Matched**, **To review** and **Bills not in 2B**.
 4. **Totals by status** lists each status's lines, taxable value and tax, with **All lines in 2B** at the foot. Check that total against the portal's own GSTR-2B summary.
 5. Tap **2B Reconciliation** to go on, or **Export Excel** / **Export CSV**.
@@ -81,10 +81,10 @@ There are two pages:
 2. Act on the lines that need you:
    - **Accept** a mismatch or likely match.
    - **Link to a bill** picks one of the supplier's unclaimed bills (**Which bill is it?**).
-   - **Add the bill** opens a new bill filled from a line that isn't in your books.
-   - **Claim later** or **Not ours**. **Undo** reverses a decision.
-3. **N bills your suppliers haven’t reported** lists your bills dated in or before the period that aren't in 2B. Their credit can't be claimed until the supplier files them. **Ask the suppliers** shares the list.
-4. Tap **Claim matched credit** and confirm (**Claim the credit for 〈period〉?**). You see **Credit claimed for the period**. Matched, dated-apart, linked and claimed lines are claimed in this period's GSTR-3B; lines still to review aren't.
+   - **Add the Bill** opens a new bill filled from a line that isn't in your books.
+   - **Claim Later** or **Not Ours**. **Undo** reverses a decision.
+3. **N bills your suppliers haven’t reported** lists your bills dated in or before the period that aren't in 2B. Their credit can't be claimed until the supplier files them. **Ask the Suppliers** shares the list.
+4. Tap **Claim Matched Credit** and confirm (**Claim the credit for 〈period〉?**). You see **Credit claimed for the period**. Matched, dated-apart, linked and claimed lines are claimed in this period's GSTR-3B; lines still to review aren't.
 
 **Related figures:** Home's filing calendar shows **ITC from GSTR-2B** with **Claimable credit** and **₹… of credit waits on suppliers**.
 
@@ -104,9 +104,9 @@ There are two pages:
 3. Switch between **Summary** and **Detailed sheet**. The detailed sheet is laid out like the portal's form, every row of 3.1, 3.1.1, 3.2, 4A–4D, 5, 5.1 and 6.1, with IGST, CGST, SGST/UTGST and cess columns, and the **Credit utilisation** matrix.
 4. Under a table, tap a row's button (for example **3.1(a) · 12**) to see **What makes up 3.1(a)**: the documents, expenses and advances behind it.
 5. **Export PDF**, **Export Excel** or **Export CSV**.
-6. **Utilization entry** and **Record a challan** open the set-off and challan screens below.
+6. **Utilization Entry** and **Record a Challan** open the set-off and challan screens below.
 
-Without a portal session the screen says **Worked out from your books. Connect the GST portal to save and file it.** With no GSTIN at all you see **No GSTIN yet** and a link to the **Business profile**.
+Without a portal session the screen says **Worked out from your books. Connect the GST portal to save and file it.** With no GSTIN at all you see **No GSTIN yet** and a link to the **Business Profile**.
 
 **The tables, all from the books**
 
@@ -137,11 +137,11 @@ Without a portal session the screen says **Worked out from your books. Connect t
 **Who / plan:** owner, admin or accountant · full plans.
 
 **Steps**
-1. Open **GST Challan**, or **Record a challan** from GST returns or the Utilization entry.
+1. Open **GST Challan**, or **Record a Challan** from GST returns or the Utilization entry.
 2. Pick **Paid from** (the bank or cash account).
 3. Enter the **CPIN** (14 letters and digits), and the **CIN** and **BRN** if you have them, and **Paid on**.
 4. For each head (IGST, CGST, SGST, cess), enter what was paid under **Tax**, **Interest**, **Penalty**, **Fee** and **Others**. The screen shows **Challan total: ₹…**.
-5. Tap **Record challan**. You see **Challan recorded**. It appears under **Recent challans**.
+5. Tap **Record Challan**. You see **Challan recorded**. It appears under **Recent challans**.
 
 **What happens:** the money moves from the bank into *GST cash ledger IGST/CGST/SGST/cess*, an asset in the books. Money left there carries forward.
 
@@ -160,8 +160,8 @@ Without a portal session the screen says **Worked out from your books. Connect t
 2. **This period** shows, per head, the tax **Payable**, the **Reverse charge**, the **Credit available** (this period's net credit plus what last period carried forward) and the cash ledger.
 3. **Paid from credit** is filled in the order the law sets. Change it if you need to, within the rules. **Start again from the suggested set-off** puts it back.
 4. **Paid from the cash ledger** holds **Tax paid in cash**, **Older reverse charge payable**, **Interest** and **Late fee**. Reverse charge is paid in cash in full.
-5. If the cash ledger holds too little, you see **The GST cash ledger holds too little. Record a challan first.** with a **Record a challan** button.
-6. Add a narration if you like, then tap **Post set-off**. You see **Set-off posted**.
+5. If the cash ledger holds too little, you see **The GST cash ledger holds too little. Record a challan first.** with a **Record a Challan** button.
+6. Add a narration if you like, then tap **Post Set-Off**. You see **Set-off posted**.
 
 **What happens:** one GST journal posts: Output against Input for the credit used, and Output (with interest and late fee as expenses) against the GST cash ledger for the cash part.
 
@@ -183,16 +183,16 @@ Without a portal session the screen says **Worked out from your books. Connect t
 
 Each return has its own card on **GST returns**, with its state: **Not saved**, **Saved on the portal**, **Ready to file**, **Filed** or **The portal found errors**.
 
-**GSTR-1:** **Save to the portal** › **Freeze for filing** › **Send the EVC** › enter the **EVC code** › **File the return**.
+**GSTR-1:** **Save to the portal** › **Freeze for Filing** › **Send the EVC** › enter the **EVC code** › **File the Return**.
 
-**GSTR-3B:** **Save to the portal** › **Set off the tax** › **Send the EVC** › enter the **EVC code** › **File the return**.
+**GSTR-3B:** **Save to the portal** › **Set off the tax** › **Send the EVC** › enter the **EVC code** › **File the Return**.
 
 The last three steps appear only while filing is switched on (see the note at the top).
 
-- **Saving again:** a return can be saved again (**Save again**) any time before filing; each save replaces the last.
+- **Saving again:** a return can be saved again (**Save Again**) any time before filing; each save replaces the last.
 - **GSTR-1 first:** GSTR-3B can't be filed until the period's GSTR-1 is (**File the period’s GSTR-1 first.**).
 - **The EVC code** goes to the authorised signatory's phone, who may not be you.
-- **Asked first:** **File the return** asks **File 〈return〉 for 〈period〉?**: a filed return can't be changed or withdrawn.
+- **Asked first:** **File the Return** asks **File 〈return〉 for 〈period〉?**: a filed return can't be changed or withdrawn.
 - **Never filed twice:** before filing, the app asks the portal whether the return is already filed. A filed return can't be saved or filed again (`RETURN_FILED`). Corrections go in a later period, through the GSTR-1 amendment tables ([11](11-gst-compliance.md#gstr-1)).
 - **If the portal doesn't answer** a filing, the app checks the portal's own record straight away. If it still can't tell, it says **don't file it on the portal yet**, and checks again every 15 minutes until it knows.
 - **When filed,** the card shows **ARN 〈arn〉, filed 〈date〉**.

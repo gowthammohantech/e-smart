@@ -28,7 +28,7 @@ Where your books are kept, how to take a copy of them, and what happens to them 
    - **Machine-readable JSON**: full records, ready to import elsewhere.
    - **CSV files**: every table as a CSV file, zipped together.
    - **Tally XML**: ledgers and vouchers to import into Tally.
-   - The **Export this business** button at the foot exports JSON.
+   - The **Export This Business** button at the foot exports JSON.
 3. Confirm **Export company data?** with **Export**. The package contains customer details and financial records, so share it only with people who should see them.
 4. You see **Preparing your export…**, then **Export package prepared**. 📱 The file is offered for sharing. 🖥 It downloads in a new tab.
 
@@ -96,7 +96,7 @@ Financial records under statutory retention are kept even if you remove them fro
 3. Read **Archive 〈name〉?**. Tap **Download a backup first** if you want one.
 4. **Type 〈name〉 to confirm.** Upper or lower case doesn't matter.
 5. Prove it's you: enter your password, or ask for a code by text and enter it.
-6. Tap **Archive business**. You see **Archiving…**, then **Business archived**.
+6. Tap **Archive Business**. You see **Archiving…**, then **Business archived**.
 
 **What happens**
 - Its subscription is cancelled now, and the business moves to the Free plan.
@@ -149,7 +149,7 @@ To look at an archived business's books, or export them, restore it first. The a
 1. **Your Profile › Delete account**.
 2. Read **Delete your account?**. Tap **Download a backup first** if you'll need the records.
 3. Enter **Your password**, or tap **Use a code sent to my phone instead** and **Send a code to 〈phone〉**.
-4. **Type DELETE to confirm**, then tap **Delete my account**. You see **Your account was deleted.**
+4. **Type DELETE to confirm**, then tap **Delete My Account**. You see **Your account was deleted.**
 
 **What happens**
 - Your name, email, phone and logins are erased, and you're signed out on every device. This can't be undone.

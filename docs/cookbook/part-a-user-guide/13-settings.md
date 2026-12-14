@@ -12,7 +12,7 @@ Settings pages leave the list when your plan doesn't include them, or when the m
 
 | Group | Page | What it's for | Covered in |
 |---|---|---|---|
-| **Business Setup** | **Business profile** | Name, address, tax identity, bank details, signature, rules, archiving | [below](#business-profile) |
+| **Business Setup** | **Business Profile** | Name, address, tax identity, bank details, signature, rules, archiving | [below](#business-profile) |
 | | **Branches** | Locations, each with its own stock and documents | [below](#branches) |
 | | **Users & Roles** | Inviting people, their role and branches | [14](14-team-roles-plans.md) |
 | | **Taxes** | Tax rates and when they apply | [11](11-gst-compliance.md) |
@@ -62,7 +62,7 @@ Everyone can open settings; a save the role doesn't allow is refused by the serv
 
 **Steps**
 1. Edit your **Name**, **Email** and **Phone**.
-2. Tap **Save changes** (🖥 or press Ctrl+S / ⌘S). You see **Profile updated**.
+2. Tap **Save Changes** (🖥 or press Ctrl+S / ⌘S). You see **Profile updated**.
 
 The page also holds:
 - **Your businesses:** every business you can open, with its type and base currency. The one you're in shows **Active**. To switch, use the business picker in the header ([03](03-navigation.md)); this list doesn't switch, so nothing you typed is lost.
@@ -84,13 +84,13 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 1. **Your Profile › Sign-in security › Turn on**.
 2. Scan the QR code with an app such as Google Authenticator, Microsoft Authenticator or 1Password. If you can't scan it, type the key shown under it.
 3. Enter the 6-digit **Code from the app** and tap **Turn on**.
-4. **Save your recovery codes.** Each one signs you in once if you lose your phone, and they are shown only now. Tap **Copy codes**, keep them safe, then **I have saved them**.
+4. **Save your recovery codes.** Each one signs you in once if you lose your phone, and they are shown only now. Tap **Copy Codes**, keep them safe, then **I have saved them**.
 
 **What happens**
 - Each time you sign in on a new device, you also give a code from the app (**Enter your code**). A recovery code works there too.
 - The card shows **On** and how many recovery codes are left.
 
-**To turn it off:** **Turn off**, then give a code from the app or a recovery code. You see **Authenticator turned off**.
+**To turn it off:** **Turn Off**, then give a code from the app or a recovery code. You see **Authenticator turned off**.
 
 ---
 
@@ -114,7 +114,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 **Your Profile › Devices & sessions**
 
 - Lists every signed-in device: **This device**, **Active now**, or **Last active 〈when〉**.
-- **Sign out** a lost or old device, and confirm **Sign out 〈device〉?**. You see **Device signed out**. Its session ends immediately; it can't keep using a cached sign-in.
+- **Sign Out** a lost or old device, and confirm **Sign out 〈device〉?**. You see **Device signed out**. Its session ends immediately; it can't keep using a cached sign-in.
 - Session tokens are kept in the device's secure keychain.
 
 ---
@@ -133,7 +133,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
    - **Tax and fiscal year:** **Country** and **Base currency** (read-only), **Financial year starts**, your GSTIN, **Composition scheme**, **GST returns** (**Monthly** or **Quarterly (QRMP)**), **TAN**, **LUT number (exports)** and **LUT valid till**.
    - **Inventory:** **Allow negative stock**.
    - **Rules:** **RBI bank rate (%)** and **GSTR-2B date tolerance (days)**.
-2. Tap **Save changes**. You see **Business profile updated**.
+2. Tap **Save Changes**. You see **Business profile updated**.
 
 **The settings that need a word**
 - **Quarterly (QRMP)** files GSTR-1 and GSTR-3B every quarter and pays tax monthly. It is open to turnover up to ₹5 crore ([21](21-gst-returns.md)).
@@ -144,13 +144,13 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 - **GSTR-2B date tolerance (days):** a 2B line and a bill with the same amounts, this many days apart or less, can be claimed without anyone accepting it. 0–30; 0 means the same day only.
 
 **Logo**
-- **Add logo**, **Change logo** or **Remove**. PNG or JPEG, up to 5 MB.
+- **Add Logo**, **Change Logo** or **Remove**. PNG or JPEG, up to 5 MB.
 - The logo uploads as soon as you pick it. If the upload fails, your old logo comes back and you see **The logo you added couldn't be uploaded…**.
 - **Remove the logo?** asks before it comes off your documents.
 
 **Signature**
-- **Add signature**: a photo of your signature on white paper works; a transparent PNG looks best.
-- **Check the signature** shows how it prints above "Authorised signatory". Tap **Use this signature**. You see **Signature updated**.
+- **Add Signature**: a photo of your signature on white paper works; a transparent PNG looks best.
+- **Check the signature** shows how it prints above "Authorised signatory". Tap **Use This Signature**. You see **Signature updated**.
 - **Remove** asks **Remove the signature?** first.
 
 **Rules & gotchas**
@@ -171,7 +171,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 **Steps**
 1. Enter **Bank name**, **Account holder name** (the business name is suggested), **Account number**, **IFSC**, **Branch** and **UPI ID**.
 2. Pick the **Account in your books**: one of your bank accounts under Payment accounts, or **Not linked**.
-3. Tap **Save changes**.
+3. Tap **Save Changes**.
 
 **What happens**
 - The details print on invoices, quotes and orders. With a UPI ID, the invoice carries a QR code for the amount.
@@ -191,7 +191,7 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 
 Branches keep stock and documents separate by location. Every document records its branch, and reports can be filtered by branch.
 
-**On Free and Basic** the page opens with your one branch. You can rename it; its address, GSTIN and phone follow the business profile. **Add branch** is locked: *"Your plan includes one branch. Upgrade to add more branches."*
+**On Free and Basic** the page opens with your one branch. You can rename it; its address, GSTIN and phone follow the business profile. **Add Branch** is locked: *"Your plan includes one branch. Upgrade to add more branches."*
 
 **On Pro and Business:**
 - **Add branch:**
@@ -263,7 +263,7 @@ Each module in your plan has a switch:
 
 **Steps**
 1. Flip a module's switch off.
-2. Confirm **Switch off 〈module〉?** with **Switch off**. You see **〈module〉 switched off**.
+2. Confirm **Switch off 〈module〉?** with **Switch Off**. You see **〈module〉 switched off**.
 3. To bring it back, flip it on. You see **〈module〉 switched on**.
 
 **What happens**
@@ -287,7 +287,7 @@ Each module in your plan has a switch:
 
 **Steps**
 1. Pick **Contacts**, **Items** or **Documents** at the top.
-2. Tap **Add a field**.
+2. Tap **Add a Field**.
 3. Enter the **Name** and pick its kind: **Text**, **Number**, **Date**, **List** or **Tick box**. For a list, enter the **Choices**, separated by commas.
 4. Optional: **Required**, and (contacts and documents) **Printed on documents**.
 5. Tap **Save**. You see **Field saved**.
@@ -299,7 +299,7 @@ Each module in your plan has a switch:
 **Rules & gotchas**
 - A field keeps its kind. For a different kind, add another field.
 - Switch **In use** off to take a field off the forms but keep what records hold. It shows **Inactive**.
-- **Delete field** asks **Delete 〈name〉?**: records stop showing what they held for it. To keep that, mark it unused instead.
+- **Delete Field** asks **Delete 〈name〉?**: records stop showing what they held for it. To keep that, mark it unused instead.
 - Text is at most 500 characters.
 
 ---
@@ -339,7 +339,7 @@ Each module in your plan has a switch:
 
 **More › Account › Notification Preferences** · everyone, for themselves.
 
-- If notifications are off on the phone, tap **Turn on notifications**; if they are blocked, **Open phone settings**.
+- If notifications are off on the phone, tap **Turn On Notifications**; if they are blocked, **Open Phone Settings**.
 - Choose which push notifications you get: **Payments received**, **Invoices overdue**, **E-invoices and e-way bills**, **Low stock**, and **Exports, backups and everything else**.
 - Everything still shows in the app's notification list, whatever you turn off here.
 - 🖥 *"The web app doesn't send notifications."* Use the phone app, or check the notification list.

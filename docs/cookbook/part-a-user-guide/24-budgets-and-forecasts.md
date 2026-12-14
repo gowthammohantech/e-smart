@@ -20,12 +20,12 @@ Where to find it: 📱 **More › Money › Budgets** or **Cash-Flow Forecast**.
 **Who / plan:** owner, admin or accountant. Full plans.
 
 **Steps**
-1. **Budgets › New budget**.
+1. **Budgets › New Budget**.
 2. **Name**: "Budget 2026-27" by default. Pick the year: this financial year or the next.
-3. Tap **Add an account** and pick an income or expense account (sales, an expense category, your own indirect expenses…). Repeat for each account.
+3. Tap **Add an Account** and pick an income or expense account (sales, an expense category, your own indirect expenses…). Repeat for each account.
 4. For each account enter the figure **For the year**. It is spread evenly over the twelve months ("Spread evenly over the months; open the months to set any on its own").
 5. To plan a month on its own (a festive month, an annual fee), tap **Set month by month** and change that month. **Hide months** folds them away. **Remove** takes an account out.
-6. Tap **Save budget**. You see **Budget saved** and the budget opens.
+6. Tap **Save Budget**. You see **Budget saved** and the budget opens.
 
 **Rules & gotchas**
 - **Each account is planned once**, and only income and expense accounts can be planned.
@@ -45,7 +45,7 @@ Where to find it: 📱 **More › Money › Budgets** or **Cash-Flow Forecast**.
 **What happens**
 - Three tiles: **Income**, **Expenses** and **Profit**, each as actual / planned. Green when you earned more, or spent less, than planned.
 - **Income** and **Expenses** tables: **Account**, **Planned**, **Actual**, **Difference** (actual less planned) and **Of plan** (actual as a % of planned), with a total.
-- **Edit budget** opens the form; **Delete budget** is at its foot.
+- **Edit Budget** opens the form; **Delete Budget** is at its foot.
 - The table can be exported.
 
 **Rules & gotchas** (RULES 6.16)

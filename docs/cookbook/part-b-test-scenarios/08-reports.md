@@ -47,7 +47,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| RPT-040 | Custom range | | | Date chip → **Custom range** → From 1 Jul, To 30 Sep → **Show this range** | Chip reads "01 Jul 2026 – 30 Sep 2026"; figures for that range | happy |
+| RPT-040 | Custom range | | | Date chip → **Custom range** → From 1 Jul, To 30 Sep → **Show This Range** | Chip reads "01 Jul 2026 – 30 Sep 2026"; figures for that range | happy |
 | RPT-041 | Custom range back to front | | | From after To | "Ends before it starts"; can't apply | validation |
 | RPT-042 | Range presets | | | Open the date chip | Today, Yesterday, Last 7 days, Last 30 days, This month, Last month, Last 90 days, This financial year, Last financial year, All time, Custom range | happy |
 | RPT-043 | Clear a filter | | Branch filter set | Tap the × on the branch chip | Back to all branches | happy |

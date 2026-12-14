@@ -4,7 +4,7 @@ Onboarding runs straight after sign-up, and again whenever a signed-in user's se
 - It takes about two minutes. The progress line shows where you are (*Step 1 of 3 · Tax*).
 - What you type is kept on this device, so a refresh or a relaunch halfway through brings you back to the same answers. Nothing is created on the server until the last screen.
 - 🖥 On a desktop, a rail on the left (**Set up your business**, *Signed in as …*) lists the steps and ticks them off; you can click back to a finished step.
-- **Sign out** is at the top of every step.
+- **Sign Out** is at the top of every step.
 
 The steps are **Tax → Business → Numbering**, then the done screen. Every plan sees the same three steps.
 - **Country** isn't asked: the app is sold in India only for now, so every business starts with India, INR and a financial year starting in April. The year can be changed later in **Settings**.
@@ -85,7 +85,7 @@ Nearly everything can be changed later under **Settings**. The exceptions are li
 
 Choose one:
 - **Create my first invoice**: creates the business and opens a new invoice (see [05 — Sales](05-sales.md)).
-- **Go to dashboard**: creates the business and opens **Home**, with its setup checklist ([04](04-home-dashboard.md#46-first-steps-for-a-new-business)).
+- **Go to Dashboard**: creates the business and opens **Home**, with its setup checklist ([04](04-home-dashboard.md#46-first-steps-for-a-new-business)).
 
 You see *Your business is ready*.
 
@@ -100,7 +100,7 @@ You see *Your business is ready*.
 **Rules & gotchas**
 - The business is created only when you tap one of the two buttons, and only once, however many times you tap.
 - It needs a connection. Without one the save fails with a message and you stay on the done screen; nothing half-made is left behind. Try again once you are online.
-- If the logo upload fails, the business is still created; add the logo again from **Business profile**.
+- If the logo upload fails, the business is still created; add the logo again from **Business Profile**.
 - After this screen the on-device draft is cleared.
 
 ---

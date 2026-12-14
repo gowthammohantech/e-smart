@@ -14,7 +14,7 @@ The app keeps a double-entry ledger worked out from everything you record. Every
 
 Where to find it: 📱 **More › Money › Books**. 🖥 **Money › Books** in the sidebar.
 
-The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost Centres**, **Trial Balance**, **Profit and loss**, **Balance sheet**, **Day Book**, **Integrity Check** and **Close the books**. The other pages under **Money › Accounts** have their own chapters:
+The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost Centres**, **Trial Balance**, **Profit and loss**, **Balance sheet**, **Day Book**, **Integrity Check** and **Close the Books**. The other pages under **Money › Accounts** have their own chapters:
 
 | Page | Chapter |
 |---|---|
@@ -52,14 +52,14 @@ The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost 
 **Who / plan:** everyone can read it; owner, admin or accountant can add or edit. Full plans.
 
 **Steps**
-1. **Books › Chart of Accounts**. Accounts are grouped by **Assets**, **Liabilities**, **Income** and **Expenses**, then by group (for example **Duties and taxes**, **Bank accounts**). Tap a group to open or close it, or use **Expand all** / **Collapse all**. **Search accounts** finds one by name.
+1. **Books › Chart of Accounts**. Accounts are grouped by **Assets**, **Liabilities**, **Income** and **Expenses**, then by group (for example **Duties and taxes**, **Bank accounts**). Tap a group to open or close it, or use **Expand All** / **Collapse All**. **Search accounts** finds one by name.
 2. Each row shows the account's opening, debits, credits and closing for the period at the top. A desktop shows them in columns; the **Total** row shows ✓ when debits equal credits.
-3. To add your own account (a loan from a director, rent deposit, furniture), tap **Add an account**:
+3. To add your own account (a loan from a director, rent deposit, furniture), tap **Add an Account**:
    - **Name**, for example *Loan from HDFC*.
    - **Group**: any group except Sundry debtors, Sundry creditors and Stock in hand (those come from contacts and the stock ledger).
    - **Opening balance** and its side, **Debit (Dr)** or **Credit (Cr)**.
    - **Opening balance as on a date**: off, the balance stands at the start of your books; on, pick the **As on** day. It can't be in the future.
-4. Tap **Save account**. You see **Account saved**.
+4. Tap **Save Account**. You see **Account saved**.
 5. To edit one of yours, tap the pencil beside it (🖥) or long-press it (📱). Accounts you added show **Added by you**.
 
 **What happens:** tap any account to open its statement: **Opening balance**, every posting with a running balance, **Closing balance**, and a **Balance trend** chart (balance at each month end). A bank account's statement also has **Reconcile with the bank statement** ([22](22-banking-and-reconciliation.md)). The chart and each statement can be exported.
@@ -78,7 +78,7 @@ The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost 
 **Who / plan:** owner, admin or accountant. Full plans.
 
 **Steps**
-1. **Books › Journal and contra**, then **New voucher** (📱 the **+** button).
+1. **Books › Journal and contra**, then **New Voucher** (📱 the **+** button).
 2. Pick the kind:
 
    | Kind | Use it for | Rule |
@@ -90,17 +90,17 @@ The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost 
 
 3. Fill in **Date**, **Narration** and, if you like, **Reference** (a challan number and BSR code, or a cheque number). A TDS challan also asks for **BSR code** (7 digits), **Challan serial number** (up to 5 digits) and **Deposited on**.
 4. Fill the lines. Each line has **Dr/Cr**, an **Account**, an amount and an optional **Line narration**. Once you have cost centres, each line also has a **Cost centre**. 🖥 Type the account name into its cell. 📱 Tap the account to pick it.
-5. Watch the totals under the lines: **Debits equal credits**, or **Credits short by ₹…** / **Debits short by ₹…**. **Add a line** adds a line on the side that is short.
-6. Tap **Save voucher** to post it, or **Save as draft** to finish later.
+5. Watch the totals under the lines: **Debits equal credits**, or **Credits short by ₹…** / **Debits short by ₹…**. **Add a Line** adds a line on the side that is short.
+6. Tap **Save voucher** to post it, or **Save as Draft** to finish later.
 
 **What happens:** a posted voucher takes the next number for its date and posts at once. You see **Voucher saved** and its page opens, with debits and credits in their own columns and **Totals** under them.
 
 **Rules & gotchas**
 - **Drafts** (RULES 6.9) have no number, may be unbalanced or one line, and post nothing. They show as **Draft voucher** with a **Draft** badge. Open one and tap **Post** to check it in full and number it; you see **Voucher posted**. A posted voucher can't go back to draft.
 - **Filter** the list by **All**, **Drafts** or **Posted**.
-- **Templates:** tap **Save as template** on a voucher you use often (monthly rent, salary provision) and give it a **Template name**. Next time, **Use a template** fills in the kind, accounts and sides.
-- **Edit a posted voucher** with **Edit voucher**. Its kind can't change, and it can't move to another financial year (`VOUCHER_YEAR_LOCKED`). Delete it and post again instead.
-- **Delete voucher** takes its entries off the books.
+- **Templates:** tap **Save as Template** on a voucher you use often (monthly rent, salary provision) and give it a **Template name**. Next time, **Use a Template** fills in the kind, accounts and sides.
+- **Edit a posted voucher** with **Edit Voucher**. Its kind can't change, and it can't move to another financial year (`VOUCHER_YEAR_LOCKED`). Delete it and post again instead.
+- **Delete Voucher** takes its entries off the books.
 - **A voucher can't take more out of a cash or bank account than it holds** (`INSUFFICIENT_BALANCE`, RULES 6.26).
 - **A voucher can't be dated in a closed period** (`PERIOD_LOCKED`).
 - **Some accounts are worked out by the books** and can't be picked: Stock in hand, Accumulated depreciation and Goods received, not billed.
@@ -113,8 +113,8 @@ The **Books** page lists: **Chart of Accounts**, **Journal and contra**, **Cost 
 
 **Books › Cost Centres** (also **Money › Cost Centres**) holds projects, departments or sites.
 
-1. Tap **Add cost centre**. Give it a **Name** (for example *Thane site*), a **Kind** (for example *Project*) and, optionally, **Under** another centre. **In use** is on by default.
-2. Tap **Save cost centre**. You see **Cost centre saved**.
+1. Tap **Add Cost Centre**. Give it a **Name** (for example *Thane site*), a **Kind** (for example *Project*) and, optionally, **Under** another centre. **In use** is on by default.
+2. Tap **Save Cost Centre**. You see **Cost centre saved**.
 
 Once you have one, a **Cost centre** field appears on invoices and bills, on expenses, and on each voucher line. **Profit by Cost Centre** then shows each centre's income, expenses and profit for a period.
 
@@ -153,7 +153,7 @@ At the top you see **Everything agrees** or **N checks need a look**. A failing 
 
 ## Stock in the books
 
-The **Close the books** page also holds how stock is kept. An owner changes it; everyone else can read it.
+The **Close the Books** page also holds how stock is kept. An owner changes it; everyone else can read it.
 
 **Periodic** (the default for an existing business): purchases go to *Purchases*, and closing stock is valued from the stock ledger at the end of each period, as in Tally. Profit uses opening stock + purchases − closing stock.
 
@@ -176,13 +176,13 @@ The stock earlier years closed with is brought onto the books on the first perpe
 **Steps**
 1. **Books › Close the Books**. The top says **The books are open** or **The books are closed through [date]**.
 2. Pick **Close through**, usually the last day of a filed month or of the audited year.
-3. Tap **Close the books** and confirm. You see **Books closed through [date]**.
+3. Tap **Close the Books** and confirm. You see **Books closed through [date]**.
 
 **What happens:** nothing dated on or before that day can be added, changed or removed: invoices, bills, notes, payments, expenses, vouchers, fixed-asset changes and imported openings. Trying it gives `PERIOD_LOCKED` (RULES 6.6).
 
 **Rules & gotchas**
 - **Filing GSTR-3B through the app closes its month on its own** ([21](21-gst-returns.md)).
-- **Reopen the books** clears the close. Anything you then change may no longer match what was filed or audited.
+- **Reopen the Books** clears the close. Anything you then change may no longer match what was filed or audited.
 - **Stock costing can't change while any period is closed.**
 
 ## Export for Tally

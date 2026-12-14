@@ -25,7 +25,7 @@ Where to find them:
 **Steps**
 1. Open **Expenses** and tap **Add Expense**.
 2. Enter the **Amount**.
-3. Pick a **Category**. If the one you need doesn't exist, tap **Add category**, type a **Category name** and tap **Save category**.
+3. Pick a **Category**. If the one you need doesn't exist, tap **Add Category**, type a **Category name** and tap **Save Category**.
 4. Check the **Date**. It defaults to today.
 5. Choose **Paid by** (Cash, Bank transfer, UPI, Card, Cheque, Wallet or Other), then **Paid from**, the account the money left (for example *HDFC Current — 8842*). The accounts offered fit the method.
 6. *Optional:* **Supplier**: who you paid.
@@ -39,8 +39,8 @@ Where to find them:
 9. *Optional:* **Repeats**: **Every week**, **Every month**, **Every quarter** or **Every year** (10.5).
 10. *Optional:* **Billable to a customer** (*Flag it so you can re-charge it later.*), then **Bill to** a customer or leave **Any customer** (10.6).
 11. *Optional:* **Cost centre** and **Vehicle**. These show only when you have cost centres ([19](19-books.md)) or vehicles (10.8).
-12. *Optional:* **Attach a receipt**: **Take photo** (📱) or **Choose photo**. A new photo replaces the one there; **Remove receipt** takes it off.
-13. Tap **Record expense**.
+12. *Optional:* **Attach a receipt**: **Take Photo** (📱) or **Choose Photo**. A new photo replaces the one there; **Remove Receipt** takes it off.
+13. Tap **Record Expense**.
 
 **What happens**
 - You see **Expense recorded** (*· Receipt attached* when there is one), and the expense opens. It is numbered `EXP/<FY>/NNNN`.
@@ -63,7 +63,7 @@ Where to find them:
 
 ### 10.2 Record an expense from a bank statement line
 
-In bank reconciliation, an unmatched bank line can be turned into an expense with **Record expense**. See [22 — Banking & reconciliation](22-banking-and-reconciliation.md).
+In bank reconciliation, an unmatched bank line can be turned into an expense with **Record Expense**. See [22 — Banking & reconciliation](22-banking-and-reconciliation.md).
 
 ---
 
@@ -81,7 +81,7 @@ In bank reconciliation, an unmatched bank line can be turned into an expense wit
 
 ### 10.4 Edit or delete an expense
 
-- **Edit:** open the expense, tap **Edit**, change the fields and tap **Save changes**. You see **Expense updated**.
+- **Edit:** open the expense, tap **Edit**, change the fields and tap **Save Changes**. You see **Expense updated**.
 - **Delete:** tap **Delete** and confirm **Delete this expense?** (*It will be removed from your reports and tax summary. This cannot be undone.*). You see **Expense deleted**. Only owner and admin can delete.
 
 **Rules & gotchas**
@@ -130,10 +130,10 @@ Each category is an expense account in your chart of accounts ([19](19-books.md)
 ### 10.8 Vehicles
 
 **More › Business Setup › Vehicles.** Owner, admin or accountant. *Tag fuel, repairs and other expenses, and deliveries, with the vehicle.*
-- **Add vehicle**: **Registration number** and **Name (optional)**, then **Save**. You see *Vehicle saved*.
+- **Add Vehicle**: **Registration number** and **Name (optional)**, then **Save**. You see *Vehicle saved*.
 - Each vehicle shows **Spent this year**: *₹… on N expenses · N documents*.
 - Turn off **In use** to hide it from pickers (shows *Not in use*).
-- **Delete vehicle**: *Only a vehicle on no expense or document can be deleted; mark it not in use instead.*
+- **Delete Vehicle**: *Only a vehicle on no expense or document can be deleted; mark it not in use instead.*
 
 Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicle** by default).
 
@@ -146,9 +146,9 @@ Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicl
 **Before you start:** use the **installed Elixir Books app on Android or iPhone**. The app reads the text on the phone. In a web browser or Expo Go there is no reader today (see Rules & gotchas).
 
 **Steps**
-1. Open **Scan a bill** (from **Buy**, or **Scan with OCR instead** on the expense form).
+1. Open **Scan a Bill** (from **Buy**, or **Scan with OCR instead** on the expense form).
 2. Choose what you are scanning: **Expense receipt** or **Supplier bill**.
-3. Tap **Take a photo** or **Choose from gallery**. *Lay the bill flat with good light for the best result.*
+3. Tap **Take a photo** or **Choose from Gallery**. *Lay the bill flat with good light for the best result.*
    - The first time, allow camera or photo access. If you said no, you see **Allow camera access in Settings to scan a bill.** or **Allow photo access in Settings to pick a bill.**
 4. Wait while the app shows **Reading the bill…**. The photo is kept with your books, and the vendor, GSTIN, date, amount, tax, reference and line items are read. For a receipt, a matching expense category is suggested. You see **Bill read. Check the details**.
 5. On **Review Extraction**, check each field. Each shows how sure the app is, for example **82% sure**.
@@ -156,7 +156,7 @@ Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicl
    - A date must be typed as YYYY-MM-DD, or it won't carry into the form.
    - **Line items** shows each line's **Item**, **Qty**, **Rate** and **Sure**, and the **Extracted total**.
    - **View the bill full screen** shows the photo.
-6. Tap **Create expense** or **Create bill**. If fields are still unchecked you're asked once more (**Check them**, or go on).
+6. Tap **Create Expense** or **Create Bill**. If fields are still unchecked you're asked once more (**Check Them**, or go on).
 
 **What happens**
 - A **filled-in form** opens (*Fields carried into the form*):
@@ -167,7 +167,7 @@ Once you have a vehicle, the expense form shows a **Vehicle** field (**No vehicl
 
 **Rules & gotchas**
 - **No text found. Retake the photo flat and in good light.** means the phone found no text in the photo.
-- Opening **Review Extraction** with nothing scanned shows **Nothing scanned yet** and **Scan a bill**.
+- Opening **Review Extraction** with nothing scanned shows **Nothing scanned yet** and **Scan a Bill**.
 - Text read on the phone doesn't use your monthly AI allowance.
 
 **Not available yet:** **Reading bills on the web.** The browser page lets you **Upload a photo of the bill**, but the server has no reader for photos yet, so you see *Bill scanning works in the installed Elixir Books app on Android or iPhone. It is not available in the browser or in Expo Go.* Use the phone app. See [18](18-troubleshooting-faq.md#not-available-yet).

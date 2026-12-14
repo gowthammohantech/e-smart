@@ -43,7 +43,7 @@
   "upgrade": {
     "lockedTitle": "{{module}} is on {{plan}}",
     "lockedMessage": "{{currentPlan}} covers selling and GST. Upgrade to buy, stock and track expenses in the same books — anything you recorded before stays as it was.",
-    "seePlans": "See plans",
+    "seePlans": "See Plans",
     "thisFeature": "This feature"
   },
   "billing": {
@@ -62,7 +62,7 @@
     "free": "Free",
     "perMonth": "per month",
     "perYear": "per year",
-    "currentPlan": "Current plan",
+    "currentPlan": "Current Plan",
     "downgrade": "Downgrade",
     "choose": "Choose this plan",
     "switched": "Switched to {{plan}}",

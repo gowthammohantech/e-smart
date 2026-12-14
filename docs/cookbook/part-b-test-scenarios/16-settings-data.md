@@ -8,14 +8,14 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SET-052 | Edit your profile | Any | | Name card on **More** → change **Phone** → **Save changes** | "Profile updated"; back on More | happy |
+| SET-052 | Edit your profile | Any | | Name card on **More** → change **Phone** → **Save Changes** | "Profile updated"; back on More | happy |
 | SET-053 | Profile validation | Any | | Clear **Email** → save | Required error; nothing saved | validation |
 | SET-054 | Your businesses | Owner | 2 businesses | Open Your profile | Both listed with type and currency; current one **Active**; tapping doesn't switch | happy |
 | SET-055 | Old links land on Profile | Any | | Open `/settings/devices`, `/settings/security`, `/settings/privacy` | Each opens Your profile | edge |
-| SET-056 | Turn on an authenticator | Any | | **Sign-in security › Turn on** → scan → code → **Turn on** | Recovery codes shown once; **Copy codes** → "Recovery codes copied"; **I have saved them**; card **On**, "10 recovery codes left" (or the count issued) | happy |
+| SET-056 | Turn on an authenticator | Any | | **Sign-in security › Turn on** → scan → code → **Turn on** | Recovery codes shown once; **Copy Codes** → "Recovery codes copied"; **I have saved them**; card **On**, "10 recovery codes left" (or the count issued) | happy |
 | SET-057 | Authenticator asked on a new device | Any | SET-056 | Sign in on another browser | **Enter your code**; a recovery code also works and the count drops by one | happy |
-| SET-058 | Turn off the authenticator | Any | SET-056 | **Turn off** → code | "Authenticator turned off" | happy |
-| SET-059 | Sign out a device | Any | Signed in on two devices | **Devices & sessions** → **Sign out** → confirm | "Device signed out"; the other device must sign in again | happy |
+| SET-058 | Turn off the authenticator | Any | SET-056 | **Turn Off** → code | "Authenticator turned off" | happy |
+| SET-059 | Sign out a device | Any | Signed in on two devices | **Devices & sessions** → **Sign Out** → confirm | "Device signed out"; the other device must sign in again | happy |
 | SET-060 | Delete account blocked by others | Owner | Others use the business | **Delete account** | "Other people use … Make one of them an owner under Users first…" with **Open Users** | negative |
 
 ### Business profile & bank details
@@ -26,7 +26,7 @@ The app is online-only: every save needs a connection.
 | SET-062 | Account number mismatch | Admin | SET-061 | Change the account number to one not on HDFC Current | Warning "The account number above isn't the one saved for HDFC Current (…)" | validation |
 | SET-063 | No bank account to link | Admin | No bank payment accounts | Open **Account in your books** | "Add a bank account under Cash and bank accounts to link it here." | edge |
 | SET-064 | IFSC, account number, UPI checks | Admin | | IFSC `HDFC123`, account `12`, UPI `abc` → save | IFSC, account number and UPI errors; not saved | validation |
-| SET-065 | Signature | Owner | | **Add signature** → **Use this signature** | "Signature updated"; prints above "Authorised signatory" | happy |
+| SET-065 | Signature | Owner | | **Add Signature** → **Use This Signature** | "Signature updated"; prints above "Authorised signatory" | happy |
 | SET-066 | GST returns QRMP | Owner | | **GST returns** = Quarterly (QRMP) → save | Saved; returns are quarterly ([14](14-accounting-gst-returns.md)) | happy |
 | SET-067 | Rules range checks | Owner | | RBI bank rate 60; 2B tolerance 45 → save | "Enter a rate from 0 to 50%"; "Enter a whole number of days from 0 to 30" | validation |
 | SET-068 | Profile by an accountant | Accountant | | Change the business name → save | Refused by the server (owner or admin) | permission |
@@ -35,7 +35,7 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SET-069 | One branch on Basic | Owner / Basic | Aurora | Open **Branches** | "Your plan includes one branch…"; can rename; **Add branch** locked ("Upgrade to add more branches.") | plan |
+| SET-069 | One branch on Basic | Owner / Basic | Aurora | Open **Branches** | "Your plan includes one branch…"; can rename; **Add Branch** locked ("Upgrade to add more branches.") | plan |
 | SET-070 | Delete a branch in use | Admin / Pro | Pune has documents | **Delete** → confirm | Refused: "This branch has documents" | negative |
 | SET-071 | Delete the primary branch | Admin / Pro | | Delete Mumbai (primary) | Refused: make another branch primary first | negative |
 | SET-072 | Duplicate branch code | Admin / Pro | | Add a branch with code `PUN` | "Another branch already uses the code PUN…" | validation |
@@ -45,7 +45,7 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SET-074 | Switch off a module | Owner / Pro | | **Modules** → Stock off → **Switch off** | "Stock switched off"; Stock tab and pages gone for everyone; stock actions refused by the server | happy |
+| SET-074 | Switch off a module | Owner / Pro | | **Modules** → Stock off → **Switch Off** | "Stock switched off"; Stock tab and pages gone for everyone; stock actions refused by the server | happy |
 | SET-075 | Dependent module goes too | Owner / Pro | | Switch off Purchases | Message says it also switches off Payables; both off | edge |
 | SET-076 | Switch back on | Owner / Pro | SET-074 | Stock on | "Stock switched on"; records all back | happy |
 | SET-077 | Modules by an admin | Admin / Pro | | Open Modules | "Only an owner can switch modules on or off."; switches greyed; server refuses too (OWNER_ONLY) | permission |
@@ -55,10 +55,10 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| SET-079 | Add a printed document field | Admin | | **Documents › Add a field** → "Vehicle no.", Text, Printed → **Save** | "Field saved"; shows on the invoice form and PDF | happy |
+| SET-079 | Add a printed document field | Admin | | **Documents › Add a Field** → "Vehicle no.", Text, Printed → **Save** | "Field saved"; shows on the invoice form and PDF | happy |
 | SET-080 | Required list field on contacts | Admin | | Contacts → List "Licence type", choices "Retail, Wholesale", Required | New contact can't save without it ("… is required") | validation |
 | SET-081 | Mark unused | Admin | SET-079 | **In use** off | **Inactive**; off the form; old invoices keep the value | edge |
-| SET-082 | Delete a field | Admin | | **Delete field** → confirm | "Field deleted"; records stop showing it | happy |
+| SET-082 | Delete a field | Admin | | **Delete Field** → confirm | "Field deleted"; records stop showing it | happy |
 | SET-083 | Custom fields by sales | Sales | | Add a field | Refused (owner or admin) | permission |
 
 ### AI usage, notifications, integrations, backup, appearance
@@ -84,9 +84,9 @@ The app is online-only: every save needs a connection.
 
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
-| ARC-001 | Archive a business | Owner / Pro | Two businesses on the account | **Business Profile › Close this business › Archive this business** → type the name → password → **Archive business** | "Business archived"; it leaves the business list for everyone; plan becomes Free; subscription cancelled | happy |
+| ARC-001 | Archive a business | Owner / Pro | Two businesses on the account | **Business Profile › Close this business › Archive this business** → type the name → password → **Archive Business** | "Business archived"; it leaves the business list for everyone; plan becomes Free; subscription cancelled | happy |
 | ARC-002 | Only open business | Owner | One business | Open the section | Row greyed: "This is your only open business. To close it, delete your account under Profile instead." | negative |
-| ARC-003 | Wrong name | Owner | | Type a different name | **Archive business** stays disabled; API returns NAME_MISMATCH | validation |
+| ARC-003 | Wrong name | Owner | | Type a different name | **Archive Business** stays disabled; API returns NAME_MISMATCH | validation |
 | ARC-004 | Wrong password or code | Owner | | Wrong password | "That password isn't right."; nothing archived | negative |
 | ARC-005 | By phone code | Owner | Phone on the account | Use a code → enter it | Archived | happy |
 | ARC-006 | Not the owner | Admin | | Open Business profile | No **Close this business** section; API refuses | permission |

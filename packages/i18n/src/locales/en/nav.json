@@ -128,7 +128,7 @@
     "gstr2bReconciliation": "2B Reconciliation",
     "advanceReceipt": "Advance receipt",
     "advanceReceipts": "Advance Receipts",
-    "adjustAdvance": "Adjust advance",
+    "adjustAdvance": "Adjust Advance",
     "advanceAdjustments": "Receipt Adjustment",
     "costCentres": "Cost Centres",
     "transfer": "Transfer",
@@ -187,10 +187,10 @@
       "privacy": "Privacy and usage data"
     },
     "signOut": {
-      "row": "Sign out",
+      "row": "Sign Out",
       "title": "Sign out?",
       "message": "You can sign back in at any time. Your books stay safe on the server.",
-      "confirm": "Sign out"
+      "confirm": "Sign Out"
     },
     "build": "Elixir Books Smart · version {{version}}"
   },
@@ -201,7 +201,7 @@
     "branches": "Branches",
     "notifications": "Notifications",
     "allCaughtUp": "You're all caught up",
-    "viewAll": "View all",
+    "viewAll": "View All",
     "account": "Account",
     "settings": "Settings",
     "quickActions": "Quick actions",

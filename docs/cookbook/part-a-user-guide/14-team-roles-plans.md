@@ -20,9 +20,9 @@ This chapter covers who can use a business, what each person may do, and what ea
 
 **Steps**
 1. Open **More › Business Setup › Users & Roles**.
-2. Tap **Invite someone**.
+2. Tap **Invite Someone**.
 3. Enter their **Name** and **Email**, and pick a **Role**. Each role shows a one-line description; see [Role matrix](#role-matrix).
-4. Tap **Send invitation**. You see **Invitation sent**.
+4. Tap **Send Invitation**. You see **Invitation sent**.
 
 **What happens**
 - The person appears in the list as **Invited**, with **Invitation pending**.
@@ -32,7 +32,7 @@ This chapter covers who can use a business, what each person may do, and what ea
 - Once they accept, they're listed with **Last active 〈when〉**.
 
 **Rules & gotchas**
-- **Seat limits count pending invitations.** When every seat is taken, you see **Upgrade to invite more people** with a **See plans** button. For example: *"Your Smart Basic plan includes 2 users, and every seat is taken (pending invitations count). Upgrade to invite more people."*
+- **Seat limits count pending invitations.** When every seat is taken, you see **Upgrade to invite more people** with a **See Plans** button. For example: *"Your Smart Basic plan includes 2 users, and every seat is taken (pending invitations count). Upgrade to invite more people."*
 - Inviting an email that is already on your team: *"This person is already on your team"*. Edit their role instead.
 - Inviting someone from another account who already has access: *"〈Name〉 already has access to 〈business〉"*.
 - If the email can't be sent, the invitation is still saved: *"The invitation for 〈email〉 was saved, but the email could not be sent. Use "Resend invite" to try again."*
@@ -210,7 +210,7 @@ What the plan cards say, plan by plan:
 **Goal:** move to a plan with more modules or seats, or down to a cheaper one.
 **Who / plan:** owner.
 
-> **Not available yet in the app.** Online plan payments aren't live, so the plan page has no **Choose this plan**, **Downgrade** or **Cancel subscription** buttons. Only the current plan shows a (disabled) **Current plan** button. Every new business starts on **Free**.
+> **Not available yet in the app.** Online plan payments aren't live, so the plan page has no **Choose this plan**, **Downgrade** or **Cancel subscription** buttons. Only the current plan shows a (disabled) **Current Plan** button. Every new business starts on **Free**.
 
 **Steps (today)**
 1. Contact Elixir Books support (**More › Account › About › Support**) and say which plan you want.
@@ -229,7 +229,7 @@ What the plan cards say, plan by plan:
 
 Opening something your plan doesn't include (purchases, suppliers, payables, payments made, stock, expenses, OCR, the books, receipts, GSTR-2B matching, or a full-plan report) shows the upgrade page.
 - It reads, for example: **Purchases is on Smart Pro**. Below that: *"Smart Basic covers selling and GST. Upgrade to buy, stock and track expenses in the same books — anything you recorded before stays as it was."*
-- Tap **See plans** to go to **Plan & Billing**, or **Go back**.
+- Tap **See Plans** to go to **Plan & Billing**, or **Go Back**.
 
 Menu entries for locked modules are hidden, so you mostly reach this page from an old link or from one of Lixi's suggestions.
 

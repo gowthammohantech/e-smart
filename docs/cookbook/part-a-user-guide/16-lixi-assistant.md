@@ -4,7 +4,7 @@ Lixi answers questions from your books in plain language: sales, who owes you, w
 
 - **Plan:** every plan, within the plan's monthly AI allowance ([AI usage](#ai-usage-and-the-monthly-allowance)).
 - **Roles:** every role can ask questions. An action Lixi prepares runs with your own permissions; if your role can't do it, it fails when you confirm.
-- **Connection:** Lixi runs on the server and needs the internet. If the server can't be reached, you see *"I can't reach the server right now, so I can't read your books. Check your connection and try again."* with **Try again**.
+- **Connection:** Lixi runs on the server and needs the internet. If the server can't be reached, you see *"I can't reach the server right now, so I can't read your books. Check your connection and try again."* with **Try Again**.
 - **How it answers:** the server passes your question to an AI model. The model reads your books through the same checks the app uses (your role, your plan, your branches) and replies in two or three short sentences, in English or Tamil to match the app. Figures come only from your books; if it can't find something, it says so.
 
 ---
@@ -125,7 +125,7 @@ Each business has a monthly allowance of **AI actions**. One Lixi question is on
 
 **What happens**
 - The count starts again on the 1st of each month (India time).
-- When the allowance is used up, the screen shows *"The allowance is used up. Lixi and bill scanning pause until the 1st."* Lixi then answers *"This business has used its 〈limit〉 AI actions for 〈month〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)."*, with no **Try again**.
+- When the allowance is used up, the screen shows *"The allowance is used up. Lixi and bill scanning pause until the 1st."* Lixi then answers *"This business has used its 〈limit〉 AI actions for 〈month〉. It resets on the 1st, or the owner can raise the budget (up to the plan's)."*, with no **Try Again**.
 
 **Rules & gotchas**
 - A budget can only be lower than the plan's allowance, never higher: *"Keep AI use below the plan's allowance. It can't go above it."*

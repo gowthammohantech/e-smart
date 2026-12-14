@@ -46,7 +46,7 @@ The app is online only. Saving, finalising, sharing and every other action needs
 
 **Steps** (📱 the phone uses a 4-step wizard: **Who → What → Tax & terms → Review**. 🖥 Desktop shows **Who**, **What** and **Tax & terms** on one page, with the review summary and totals kept in view on the right.)
 
-1. **Sales › Invoices › New invoice**, or **+ Invoice** on the Sales tab, or **Home › New invoice**.
+1. **Sales › Invoices › New Invoice**, or **+ Invoice** on the Sales tab, or **Home › New Invoice**.
 2. **Who:** tap **Select Customer**.
    - Search your contacts, or tap **Add new customer**. The customer you save becomes the invoice's customer.
    - The card shows the customer's terms badge (*30d terms*), and their currency if it isn't yours.
@@ -61,20 +61,20 @@ The app is online only. Saving, finalising, sharing and every other action needs
    | **Place of supply** | Defaults to the customer's billing state. *Decides whether IGST or CGST + SGST applies.* |
    | **Currency** | Smart Pro and above; see 5.9 |
 
-4. **What:** tap **Add item**.
+4. **What:** tap **Add Item**.
    - Choose from the catalogue. You can tick several items, then tap **Add 3 items**.
-   - Or tap **One-off line**, or **New item** to create an item and come back with it on the invoice.
+   - Or tap **One-Off Line**, or **New Item** to create an item and come back with it on the invoice.
    - The picker shows the stock at this branch on the invoice date: *12 Nos in stock*, *Low stock · 3 Nos left* or *Out of stock*. An out-of-stock item can't be picked unless negative stock is allowed.
    - **Rates are**: **Before tax** or **Tax included** sets every line at once. If the lines disagree you see *Some lines include tax and some don’t. Pick one to set them all.*
 5. Edit a line:
    - 📱 Change the quantity with the − / + buttons on the line, or tap the line to open it.
    - 🖥 Type straight into the line grid. *Enter moves down a column; on the last line it adds an item.* **More details** opens the full line.
-   - In the full line: **Quantity**, **Unit**, **Rate**, **Rate includes tax**, **Discount** (% or amount), **Tax rate**, **HSN code** / **SAC code** (*Taken from the item master*) and **Description**. Then tap **Save line**. **Remove** asks *Remove this line?* first.
+   - In the full line: **Quantity**, **Unit**, **Rate**, **Rate includes tax**, **Discount** (% or amount), **Tax rate**, **HSN code** / **SAC code** (*Taken from the item master*) and **Description**. Then tap **Save Line**. **Remove** asks *Remove this line?* first.
 6. **Tax & terms:**
    - **Reverse charge**, for a supply where *The buyer pays this GST to the government*.
    - **TDS the customer will deduct** and **TCS (income tax)**: see 5.17.
    - **Cost centre** and **Vehicle**, when your business uses them, and your own custom fields.
-   - **Paid into** shows the bank details printed on the invoice, with **Change in settings** (or **Add bank details**). With a UPI ID on an INR invoice: *UPI QR for the total prints on the invoice*. See [27 — Invoice design](27-invoice-design.md#277-bank-details-and-the-upi-qr).
+   - **Paid into** shows the bank details printed on the invoice, with **Change in Settings** (or **Add Bank Details**). With a UPI ID on an INR invoice: *UPI QR for the total prints on the invoice*. See [27 — Invoice design](27-invoice-design.md#277-bank-details-and-the-upi-qr).
    - **Discount on total**, as % or an amount.
    - **Other charges**: freight, packing or installation. See 5.18 for how they are taxed.
    - **Round off the total**: **Auto**, or **Manual** with a **Round-off amount**. A negative amount rounds down, for example −0.40.
@@ -107,7 +107,7 @@ The app is online only. Saving, finalising, sharing and every other action needs
 | *Not enough stock on {date}: …* | Add stock, change the branch, or turn on **Allow negative stock** in the business profile |
 | *Can't be before {date}, the opening stock date of {item}* | Date the invoice on or after the item's opening stock date |
 | *Can't be before the document date, {date}* | The due date is before the invoice date |
-| **Credit limit exceeded**: *… has a credit limit of … With this invoice they would owe …* | A warning only. Tap **Continue anyway** |
+| **Credit limit exceeded**: *… has a credit limit of … With this invoice they would owe …* | A warning only. Tap **Continue Anyway** |
 | *Round-off must be less than ₹1.00 either way.* | Manual round-off is limited to less than one unit |
 | *Not saved: can't reach the server. Try again when online.* | You lost the connection; nothing was saved and no number was used |
 
@@ -145,7 +145,7 @@ The total is the same; only the split changes. If the goods are delivered somewh
 **Who / plan:** Owner, Admin, Accountant or Sales, on any plan.
 
 **Steps**
-1. **Sales › Quotations › New quotation**, or **Home › New quote**.
+1. **Sales › Quotations › New quotation**, or **Home › New Quote**.
 2. Fill it in as for an invoice (5.1). Quotations have **Valid until** (default: 15 days) instead of a due date.
 3. **Save Draft**, or **Mark as Sent**. This numbers the quotation (`QT/2026-27/…`) and sets it to **Sent**. **Save & send** does the same and emails it.
 
@@ -235,7 +235,7 @@ The main action is **Save Invoice** (or the kind's own finalise word) on a draft
 - **Edit** works on any draft.
 - **Delete draft** asks *Delete this draft?* (*Drafts are not numbered, so nothing is left behind.*) and then shows *Draft deleted*.
 - An issued quotation, order, delivery note, return or note can't be edited. Tapping **Edit** says *An issued quotation can't be changed. Duplicate it to start again, or cancel it.* Issued invoices are different: see 5.16.
-- 🖥 In a list, tick several rows to **Export CSV**, **Mark sent** (quotations and proformas) or **Delete drafts** in one go. Rows that aren't drafts are left alone.
+- 🖥 In a list, tick several rows to **Export CSV**, **Mark Sent** (quotations and proformas) or **Delete Drafts** in one go. Rows that aren't drafts are left alone.
 
 ### 5.10 Invoice in a foreign currency
 
@@ -243,7 +243,7 @@ The main action is **Save Invoice** (or the kind's own finalise word) on a draft
 **Who / plan:** Smart Pro or Smart Business. Multi-currency is a Pro feature; on Free and Basic the **Currency** field isn't shown.
 
 **Example:** **Harbour Supplies FZE** (Dubai, AED).
-1. Start a **New invoice** and pick **Harbour Supplies FZE**. The prices of the items are converted into AED.
+1. Start a **New Invoice** and pick **Harbour Supplies FZE**. The prices of the items are converted into AED.
 2. **Place of supply** shows **Other country (export)**, because the contact is overseas.
 3. **Currency** shows *AED · 1 AED = 23.8500 INR*. The **Exchange rate** comes from **Settings › Currencies & Rates** for the invoice date, and you can change it on this invoice. *The rate is stored on the document so it stays reproducible.*
 4. The totals show *≈ ₹… at 1 AED = 23.85 INR*. The issued invoice carries the badge *AED @ 23.85*.
@@ -260,7 +260,7 @@ From a finalised document's **Actions** (or the main button for the PDF):
 | Action | What happens |
 |---|---|
 | **Share PDF** (📱) / **Save as PDF** (🖥) | The server makes the PDF in the document's template, in English or Tamil to match your app language. It includes the IRN, signed QR, e-way bill number and UPI QR when present. 📱 It opens the share sheet; 🖥 it downloads (*PDF downloaded*). |
-| **Preview document** | Opens the print preview, where you can pick the **Template** and the **Copy**, then **Print** or save the PDF. See [27 — Invoice design](27-invoice-design.md). |
+| **Preview Document** | Opens the print preview, where you can pick the **Template** and the **Copy**, then **Print** or save the PDF. See [27 — Invoice design](27-invoice-design.md). |
 | **Send by email** | If the customer has an email address, the server emails them a designed message with the business logo, the amount, and buttons to view the document and download the PDF: *On its way to the customer*. Without an email address on file, your own mail app opens with the message filled in. |
 | **Send on WhatsApp** | Your own WhatsApp opens (📱 the app, 🖥 WhatsApp Web) with *Invoice INV/… — ₹…* and a link to the document, addressed to the customer's phone number. You press send. |
 | **Copy link** (🖥) / **Share link** (📱) | A link to the PDF, valid for 7 days (*Link copied*). |
@@ -279,7 +279,7 @@ From a finalised document's **Actions** (or the main button for the PDF):
 
 ### 5.12 Record a payment against an invoice
 
-On an issued invoice with a balance, tap **Record payment** in the outstanding card. The payment form opens with the customer and invoice already filled in (see [07 — Payments](07-payments.md)).
+On an issued invoice with a balance, tap **Record Payment** in the outstanding card. The payment form opens with the customer and invoice already filled in (see [07 — Payments](07-payments.md)).
 - If the customer holds an advance, **Adjust advance (₹…)** applies it instead.
 - On a draft: *Issue it first to record a payment.*
 - On a paid invoice: *Nothing is due on this document.*
@@ -293,7 +293,7 @@ On an issued invoice with a balance, tap **Record payment** in the outstanding c
 
 **Cancel**
 1. **Actions › Cancel invoice** (the kind's own name).
-2. Confirm **Cancel INV/…?** with **Cancel document**.
+2. Confirm **Cancel INV/…?** with **Cancel Document**.
 
 *The number stays reserved and the document is kept for your audit trail, but it no longer counts towards your books.*
 
@@ -442,14 +442,14 @@ Invoices your customers still owed when you started using the app are imported a
 - **Filters**: **Status** chips, **Date range** (Today, Last 7 days, This month, Last 90 days, This financial year, Custom, …), **Branch** and customer. Tap **Apply**, or **Reset**.
 - The list follows the branch picked in the top bar (*Branch: Mumbai — Head office*; clear it to see all branches).
 - 📱 Each issued invoice row shows what it still owes (*₹2,124.00 due 12 Dec*).
-- The list footer shows the count and total of what you're looking at. **Load more** fetches the next page.
+- The list footer shows the count and total of what you're looking at. **Load More** fetches the next page.
 - 🖥 Desktop shows a sortable table with **Number, Customer, Date, Due, Status, Amount, Balance due**.
 
 Filters are kept in the page address, so a filtered list can be bookmarked or shared with a colleague.
 
 ### 5.22 Start a sale from somewhere else
 
-- From an item: **Sell this item** (see [09 — Items & stock](09-items-and-stock.md)).
+- From an item: **Sell This Item** (see [09 — Items & stock](09-items-and-stock.md)).
 - From a customer: open them in **People**, then start a new document. The customer is filled in.
 - From **Receivables**, to chase what is already owed (see [07 — Payments](07-payments.md)).
 

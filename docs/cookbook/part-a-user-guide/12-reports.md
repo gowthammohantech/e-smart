@@ -87,9 +87,9 @@ How TDS and TCS are worked out is in [20 — TDS, reverse charge, credit & adjus
 **Steps**
 1. Open the report.
 2. Tap the date chip and pick a range: **Today**, **Yesterday**, **Last 7 days**, **Last 30 days**, **This month**, **Last month**, **Last 90 days**, **This financial year**, **Last financial year** or **All time**.
-3. For any other period, tap **Custom range**, set **From** and **To**, then tap **Show this range**. If the end is before the start you see **Ends before it starts**.
+3. For any other period, tap **Custom range**, set **From** and **To**, then tap **Show This Range**. If the end is before the start you see **Ends before it starts**.
 4. Tap the branch chip to limit the report to one branch. It only shows when the business has more than one branch. The default is all branches.
-5. On **Sales summary**, **Purchase summary**, **Payments & cash** and **Advances**, tap the contact chip to limit it to one customer or supplier. The default is **All contacts**.
+5. On **Sales summary**, **Purchase summary**, **Payments & cash** and **Advances**, tap the contact chip to limit it to one customer or supplier. The default is **All Contacts**.
 6. To remove a branch or contact filter, tap the **×** on its chip (**Clear 〈filter〉**).
 
 **What happens**
