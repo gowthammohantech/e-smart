@@ -287,13 +287,14 @@ export function SelectSheet({
     (rowRefs.current.get(filtered[i]?.value) as unknown as { scrollIntoView?: (o: object) => void } | undefined)?.scrollIntoView?.({ block: 'nearest' });
   };
 
-  const onSearchKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
-    const { key, ctrlKey, metaKey } = e.nativeEvent as TextInputKeyPressEventData & { ctrlKey?: boolean; metaKey?: boolean };
-    const stop = () => (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+  /** ↑ ↓ move the highlight, Enter takes it (Ctrl/⌘+Enter adds the ticked rows). True when the key was one of these. */
+  const navKey = (key: string, ctrlKey: boolean | undefined, metaKey: boolean | undefined, stop: () => void) => {
     if (key === 'ArrowDown' || key === 'ArrowUp') {
       stop();
       if (filtered.length) moveTo((current + (key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length);
-    } else if (key === 'Enter') {
+      return true;
+    }
+    if (key === 'Enter') {
       stop();
       // Several being picked: Enter ticks the row, Ctrl/⌘+Enter adds what is ticked.
       if (multiple && (ctrlKey || metaKey)) {
@@ -306,8 +307,39 @@ export function SelectSheet({
         onCreate?.(typed);
         close();
       }
+      return true;
     }
+    return false;
   };
+
+  const onSearchKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    const { key, ctrlKey, metaKey } = e.nativeEvent as TextInputKeyPressEventData & { ctrlKey?: boolean; metaKey?: boolean };
+    navKey(key, ctrlKey, metaKey, () => (e as unknown as { preventDefault?: () => void }).preventDefault?.());
+  };
+
+  // Selecting text in the drawer (or clicking anywhere in it that isn't a control) takes the cursor out
+  // of the search, and with it the keys. Pressed anywhere in the page that isn't a field or a button of
+  // its own, they still move the highlight and take it, and the cursor goes back to the search.
+  const navKeyRef = useRef(navKey);
+  navKeyRef.current = navKey;
+  useEffect(() => {
+    if (!WEB || !drawerOpen || !desktop || !showSearch || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.isComposing) return;
+      const el = e.target as HTMLElement | null;
+      const search = searchRef.current as unknown as HTMLElement | null;
+      if (el && search && (el === search || search.contains?.(el))) return;
+      // A field takes its own keys; a button or link its own Enter.
+      if (el?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key === 'Enter' && el?.closest?.('button, a[href], [role="button"], [role="link"], [role="tab"], [role="checkbox"]')) return;
+      if (navKeyRef.current(e.key, e.ctrlKey, e.metaKey, () => e.preventDefault())) {
+        window.getSelection?.()?.removeAllRanges();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawerOpen, desktop, showSearch]);
 
   const createRow = canCreate ? (
     <Pressable
