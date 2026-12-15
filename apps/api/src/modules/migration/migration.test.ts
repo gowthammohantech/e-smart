@@ -67,9 +67,9 @@ describe('reading legacy records as the Migrator’s sheets', () => {
       [invoice({ reference: 'VPRC/001' })],
       [line(), line({ row: 2, item: 'Interior Paint', qty: 15, rate: 333, discountAmount: 100, taxText: '', igst: 0, cgst: 9, sgst: 9, hsn: 'NONGST' })],
     );
-    expect(sheet.rows[0]).toEqual(['Invoice No', 'Date', 'Due Date', 'Customer', 'Customer GSTIN', 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes']);
+    expect(sheet.rows[0]).toEqual(['Invoice No', 'Date', 'Due Date', 'Customer', 'Customer GSTIN', 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes', 'Reverse Charge']);
     expect(sheet.rows).toHaveLength(3);
-    expect(sheet.rows[1]).toEqual(['BP_01_25-26', '2025-11-07', '2025-12-07', 'NIPPON PAINTS', '32AACFN3331K1ZL', 'Exterior Paint - White_1', '', '100', 'LTR', '350', '', '18', '28211010', 'Reference: VPRC/001']);
+    expect(sheet.rows[1]).toEqual(['BP_01_25-26', '2025-11-07', '2025-12-07', 'NIPPON PAINTS', '32AACFN3331K1ZL', 'Exterior Paint - White_1', '', '100', 'LTR', '350', '', '18', '28211010', 'Reference: VPRC/001', '']);
     expect(sheet.rows[2].slice(7, 13)).toEqual(['15', 'LTR', '333', '2', '18', '']);
   });
 
