@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -47,13 +48,37 @@ export function Confetti() {
   );
 }
 
+/**
+ * A full-window layer for dialogs. It is drawn on the page body, so a screen's entrance animation can't
+ * pin it to the scrolling content, and it stops the page scrolling behind it while it is open.
+ */
+function Overlay({ children, onMouseDown }: { children: React.ReactNode; onMouseDown?: React.MouseEventHandler<HTMLDivElement> }) {
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    const bodyBefore = document.body.style.overflow;
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = before;
+      document.body.style.overflow = bodyBefore;
+    };
+  }, []);
+  return createPortal(
+    <div className="overlay" onMouseDown={onMouseDown} onWheel={(e) => e.preventDefault()}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
 export type RunStep = { id: string; title: string; count: number };
 
 /**
  * What the check or the import is doing: a ring for how far along it is, and each sheet ticked off as
  * it is done. `index` is the sheet being worked on. As a modal it holds the window while an import runs.
  */
-export function RunPanel({ mode, steps, index, modal }: { mode: 'check' | 'import'; steps: RunStep[]; index: number; modal?: boolean }) {
+export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping }: { mode: 'check' | 'import'; steps: RunStep[]; index: number; modal?: boolean; rows?: { done: number; total: number }; onStop?: () => void; stopping?: boolean }) {
   const importing = mode === 'import';
   if (!importing) {
     // The check is quick, so it is one calm line and a spinner, not a list to read.
@@ -61,14 +86,15 @@ export function RunPanel({ mode, steps, index, modal }: { mode: 'check' | 'impor
       <div className={`runpanel simple ${modal ? 'modal-card' : ''}`} role="status" aria-live="polite">
         <span className="bigspin" aria-hidden />
         <h2>Checking your data</h2>
-        <span className="muted">{steps[index] ? `Looking at ${steps[index].title.toLowerCase()}…` : 'Almost done…'}</span>
+        <span className="muted">{steps[index] ? `Looking at ${steps[index].title.toLowerCase()}${rows && rows.total > 1 ? ` · ${rows.done.toLocaleString('en-IN')} of ${rows.total.toLocaleString('en-IN')}` : '…'}` : 'Almost done…'}</span>
         <span className="muted small">Nothing is saved while we check.</span>
       </div>
     );
-    return modal ? <div className="overlay">{calmCard}</div> : calmCard;
+    return modal ? <Overlay>{calmCard}</Overlay> : calmCard;
   }
   const total = Math.max(1, steps.length);
-  const pct = Math.round((Math.min(index, total) / total) * 100);
+  const part = rows && rows.total > 0 ? Math.min(1, rows.done / rows.total) : 0;
+  const pct = Math.round((Math.min(index + (index < total ? part : 0), total) / total) * 100);
   const circ = 2 * Math.PI * 44;
   const body = (
     <div className={`runpanel ${modal ? 'modal-card' : ''}`} role="status" aria-live="polite">
@@ -81,9 +107,11 @@ export function RunPanel({ mode, steps, index, modal }: { mode: 'check' | 'impor
         <div className="runtext">
           <h2>{importing ? 'Importing your data' : 'Checking with the server'}</h2>
           <span className="muted small">
-            {steps[index] ? `${importing ? 'Adding' : 'Checking'} ${steps[index].title.toLowerCase()} (${steps[index].count})…` : 'Finishing up…'}
+            {steps[index]
+              ? `${importing ? 'Adding' : 'Checking'} ${steps[index].title.toLowerCase()}${rows && rows.total > 0 ? ` · ${rows.done.toLocaleString('en-IN')} of ${rows.total.toLocaleString('en-IN')}` : ` (${steps[index].count})…`}`
+              : 'Finishing up…'}
           </span>
-          <span className="muted small">{importing ? 'Please keep this window open. Nothing is lost if it takes a while.' : 'Nothing is saved while checking.'}</span>
+          <span className="muted small">{stopping ? 'Stopping after the rows already on their way…' : importing ? 'Please keep this window open. Nothing is lost if it takes a while.' : 'Nothing is saved while checking.'}</span>
         </div>
       </div>
       <ul className="runsteps">
@@ -98,9 +126,17 @@ export function RunPanel({ mode, steps, index, modal }: { mode: 'check' | 'impor
           );
         })}
       </ul>
+      {importing && onStop && (
+        <div className="runstop">
+          <button className="btn" type="button" onClick={onStop} disabled={stopping}>
+            {stopping ? 'Stopping…' : 'Stop the import'}
+          </button>
+          <span className="muted small">What is already in stays in. Import the same file again later and it carries on from there.</span>
+        </div>
+      )}
     </div>
   );
-  return modal ? <div className="overlay">{body}</div> : body;
+  return modal ? <Overlay>{body}</Overlay> : body;
 }
 
 /** Asks once before something that adds records for real. Escape or the backdrop cancels. */
@@ -111,7 +147,7 @@ export function Confirm({ title, children, confirm, onConfirm, onCancel }: { tit
     return () => window.removeEventListener('keydown', key);
   }, [onCancel]);
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+    <Overlay onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="modal-card confirm" role="dialog" aria-modal="true" aria-label={title}>
         <span className="cicon" aria-hidden>
           <Icon name="upload" size={22} />
@@ -127,6 +163,6 @@ export function Confirm({ title, children, confirm, onConfirm, onCancel }: { tit
           </button>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

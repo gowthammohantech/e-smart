@@ -188,6 +188,7 @@ export function sampleSheets(ctx: Ctx, { mistakes = false, tag = newTag() }: { m
   const cash = ordinary.find((a) => /^cash/i.test(a.name))?.name ?? 'Cash';
   // The other side of cash coming in: the owner's capital, or else any other ordinary account.
   const capital = ordinary.find((a) => /capital/i.test(a.name))?.name ?? ordinary.find((a) => a.name !== cash)?.name ?? 'Capital';
+  const expense = ordinary.find((a) => /rent|expense|salar|travel/i.test(a.name))?.name ?? capital;
   const capitalAmount = r.pick([50000, 75000, 100000, 150000]);
   const receivedFrom = r.some(customers, 2);
 
@@ -258,6 +259,66 @@ export function sampleSheets(ctx: Ctx, { mistakes = false, tag = newTag() }: { m
           : []),
       ],
     },
+    {
+      name: 'Bank Accounts',
+      rows: [
+        ['Account Name', 'Type', 'Account Holder', 'Bank Name', 'Branch', 'Account Number', 'IFSC', 'UPI ID'],
+        [`Sample Bank ${tag}`, 'Bank', `Sample Traders${t}`, 'HDFC Bank', r.pick(['Andheri', 'Indiranagar', 'T Nagar']), `5020${r.int(1_0000_0000, 9_9999_9999)}`, 'HDFC0001234', ''],
+      ],
+    },
+    { name: 'Tax Rates', rows: [['Rate %', 'Name', 'Effective From'], [String(r.pick([3, 1.5, 0.25])), '', '01/07/2017']] },
+    { name: 'Budgets', rows: [['Budget', 'Year From', 'Account', ...Array.from({ length: 12 }, (_, i) => `Month ${i + 1}`)], [`Sample Budget ${tag}`, '01/04/2026', expense, '25000', ...Array(11).fill('25000')]] },
+    { name: 'Item Categories', rows: [['Name', 'Colour'], [`Sample Category ${tag}`, '#4DA3FF']] },
+    { name: 'Brands', rows: [['Name'], [`Sample Brand ${tag}`]] },
+    { name: 'Vehicles', rows: [['Registration', 'Name'], [`TN${r.int(10, 99)}AB${r.int(1000, 9999)}`, 'Sample van']] },
+    { name: 'Transporters', rows: [['Name', 'Transporter ID', 'Phone'], [`Sample Carrier ${tag}`, `33AAACS${r.int(1000, 9999)}F1Z5`, '']] },
+    { name: 'Branches', rows: [['Name', 'Code', 'Address', 'Address Line 2', 'City', 'State', 'PIN Code', 'GSTIN', 'Phone'], [`Sample Branch ${tag}`, `S${tag}`.slice(0, 6), '12 Market Road', '', 'Pune', 'Maharashtra', '411001', '', '']] },
+    { name: 'Cost Centres', rows: [['Name', 'Category', 'Under'], [`Sample Project ${tag}`, 'Project', '']] },
+    { name: 'Chart of Accounts', rows: [['Account Name', 'Group', 'Opening Balance', 'Dr/Cr'], [`Sample Expense ${tag}`, 'Indirect Expenses', '', '']] },
+    { name: 'Fixed Assets', rows: [['Asset Name', 'Category', 'Asset Code', 'Bought On', 'In Use From', 'Cost', 'Method', 'Rate %'], [`Sample Asset ${tag}`, 'Furniture', `FA-${tag}`, at(r.int(100, 200)), '', '50000', 'WDV', '10']] },
+    {
+      name: 'Quotations',
+      rows: [
+        ['Quotation No', 'Date', 'Due Date', 'Customer', 'Customer GSTIN', 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes'],
+        [`QT-${r.int(1000, 9999)}-${tag}`, at(r.int(5, 20)), '', customers[0].name, '', goods[0].sku, '', r.int(1, 5), 'NOS', goods[0].price, '', gst, '', 'Valid for 15 days'],
+      ],
+    },
+    {
+      name: 'Sales Returns',
+      rows: [
+        ['Credit Note No', 'Date', 'Due Date', 'Customer', 'Customer GSTIN', 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes'],
+        [`CN-${r.int(1000, 9999)}-${tag}`, at(r.int(30, 45)), '', customers[0].name, '', goods[0].sku, '', 1, 'NOS', goods[0].price, '', gst, '', 'Returned in good condition'],
+      ],
+    },
+    {
+      name: 'Purchase Orders',
+      rows: [
+        ['PO No', 'Date', 'Due Date', 'Supplier', 'Supplier GSTIN', 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes'],
+        [`PO-${r.int(1000, 9999)}-${tag}`, at(r.int(10, 30)), '', supplier.name, '', bought.sku, '', r.int(10, 100), 'NOS', cost(bought), '', gst, '', ''],
+      ],
+    },
+    ...(
+      [
+        ['Sales Orders', 'Order No', 'SO', 'Customer', false],
+        ['Proforma Invoices', 'Proforma No', 'PF', 'Customer', false],
+        ['Delivery Challans', 'Challan No', 'DC', 'Customer', false],
+        ['Debit Notes', 'Debit Note No', 'DN', 'Customer', true],
+        ['Goods Receipts', 'GRN No', 'GRN', 'Supplier', false],
+        ['Purchase Returns', 'Return No', 'PR', 'Supplier', false],
+        ['Supplier Debit Notes', 'Debit Note No', 'SDN', 'Supplier', true],
+        ['Supplier Credit Notes', 'Credit Note No', 'SCN', 'Supplier', true],
+      ] as const
+    ).map(([name, first, prefix, who, note]) => {
+      const buying = who === 'Supplier';
+      const item = buying ? bought : goods[0];
+      return {
+        name,
+        rows: [
+          [first, 'Date', 'Due Date', who, `${who} GSTIN`, 'Item', 'Description', 'Qty', 'Unit', 'Rate', 'Discount %', 'GST %', 'HSN', 'Notes', ...(note ? ['Original Invoice No', 'Original Invoice Date'] : [])],
+          [`${prefix}-${r.int(1000, 9999)}-${tag}`, at(r.int(10, 30)), '', buying ? supplier.name : customers[0].name, '', item.sku, '', r.int(1, 5), 'NOS', buying ? cost(item) : item.price, '', gst, '', '', ...(note ? [`ORIG-${r.int(1000, 9999)}-${tag}`, at(r.int(35, 50))] : [])],
+        ],
+      };
+    }),
     {
       name: 'Purchase Invoices',
       rows: [

@@ -22,6 +22,19 @@ const KINDS = ['invoice', 'debitNote', 'salesReturn', 'creditNote', 'purchaseBil
  * since the books began, and the opening balances. The same `@esmart/core` functions the app runs,
  * so the server's trial balance is the app's. Covers every branch: the caller checks the user may see them.
  */
+/** Just the records the chart of accounts is made from, not every posting: quick on a business with a long history. */
+export async function loadChartBook(s: Scope): Promise<Book> {
+  const id = s.company.id;
+  const base = s.company.baseCurrency.trim();
+  const parties = (await s.db.select().from(schema.parties).where(eq(schema.parties.companyId, id))).map(partyCore);
+  const A = schema.paymentAccounts;
+  const paymentAccounts = (await s.db.select().from(A).where(eq(A.companyId, id))).map((a) => ({ id: a.id, name: a.name, type: a.type, openingBalance: { minor: a.openingBalanceMinor, currency: base }, openingRate: Number(a.openingRate) }));
+  const expenseCategories = await loadExpenseCategories(s);
+  const LA = schema.ledgerAccounts;
+  const ledgerAccounts = (await s.db.select().from(LA).where(eq(LA.companyId, id))).map((a) => ({ id: a.id, name: a.name, group: a.group, openingBalance: { minor: a.openingBalanceMinor, currency: base }, openingBalanceDate: a.openingBalanceDate ?? undefined }));
+  return { parties, paymentAccounts, expenseCategories, ledgerAccounts };
+}
+
 export async function loadBook(s: Scope): Promise<{ postings: Posting[]; book: Book; stock: Stock }> {
   const all: Scope = { ...s, from: '1900-01-01' };
   const base = s.company.baseCurrency.trim();

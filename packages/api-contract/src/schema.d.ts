@@ -1203,6 +1203,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/migration/{source}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the person's account in the platform they are moving from
+         * @description Checks that an account exists in the other platform under this email and returns what can be read from it, each as a short-lived `id` to hand to `extractMigrationSource`. Nothing is read or written yet. The password is accepted but, for now, not checked (the platform's own sign-in is not reachable from here), so this proves only that the email is known. Who may ask is limited to people who can import into the business.
+         */
+        post: operations["connectMigrationSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/migration/{source}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what the business's plan can use from the platform they are moving from
+         * @description Reads, without changing anything there, the records the company's plan can hold (on Free: customers, items and sales invoices) and returns them as sheets laid out like the Migrator's own templates, so the same review and import steps handle them. Where a kind of record could be saved in more than one way (an invoice as an opening balance or as a normal invoice) each way is a `target` and the person chooses.
+         */
+        post: operations["extractMigrationSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/items/import": {
         parameters: {
             query?: never;
@@ -1573,6 +1621,28 @@ export interface paths {
          * @description The client's `lineCalc` gives an instant preview. This endpoint is the authoritative check.
          */
         post: operations["calculateDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/documents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create many documents in one call, as a migration does
+         * @description Each item is exactly what `createDocument` takes, and goes through the same checks and the same totals, so a document made here is the same as one made there. The difference is the cost: the batch is written in one transaction, in a few statements, where creating them one by one takes a request and a transaction each. A document the checks refuse is left out with its reasons and the rest go in; if the database itself refuses something, the batch is retried one document at a time so only that one is lost. A draft takes no number; a finalised one is made the same way as `createDocument` makes it, one after another. With `dryRun` nothing is written.
+         */
+        post: operations["importDocuments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2385,6 +2455,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/payments/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record many payments in one call, as a migration does
+         * @description Each item is exactly what `createPayment` takes and goes through the same checks, the same account rules (an account cannot go below zero) and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused payment costs only itself. Money in is saved before money out. A payment held for approval is reported as refused with that reason. With `dryRun` nothing is written.
+         */
+        post: operations["importPayments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/payments/{id}": {
         parameters: {
             query?: never;
@@ -2769,6 +2861,28 @@ export interface paths {
         put?: never;
         /** @description The server assigns `number`. A recurring expense is copied again on `nextRecurrenceDate` by a scheduled job. */
         post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/expenses/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record many expenses in one call, as a migration does
+         * @description Each item is exactly what `createExpense` takes and goes through the same checks, the same account rule and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused expense costs only itself. With `dryRun` nothing is written.
+         */
+        post: operations["importExpenses"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6445,6 +6559,8 @@ export interface components {
             date?: string;
             /** Format: date */
             dueDate?: string;
+            /** @description The number the document had where it came from, as an import keeps it */
+            reference?: string;
             /** @description On a purchase: the supplier's own number for it */
             supplierDocNumber?: string;
             /** @description The GSTR-2B period (MMYYYY) its credit was claimed in */
@@ -6502,6 +6618,77 @@ export interface components {
         ComplianceResult: {
             ok?: boolean;
             issues?: components["schemas"]["ComplianceIssue"][];
+        };
+        MigrationConnectRequest: {
+            email: string;
+            /** @description Accepted, and not yet checked */
+            password: string;
+        };
+        MigrationConnected: {
+            source: string;
+            email: string;
+            /** @description What can be read under that email. Hand `id` to `extractMigrationSource`; it lapses after half an hour. */
+            accounts: {
+                id: string;
+                name: string;
+                detail?: string;
+            }[];
+        };
+        MigrationExtractRequest: {
+            /** @description The `id` of an account from `connectMigrationSource` */
+            connection: string;
+        };
+        MigrationSheet: {
+            name: string;
+            /** @description The first row is the header; every row has the same number of cells. */
+            rows: string[][];
+        };
+        MigrationTarget: {
+            /**
+             * @description The Migrator kind of data the sheet is laid out as
+             * @enum {string}
+             */
+            entity: "contacts" | "items" | "accounts" | "sales" | "quotes" | "salesReturns" | "openings" | "purchases" | "purchaseOrders" | "payments" | "expenses" | "journals" | "salesOrders" | "proformas" | "deliveries" | "goodsReceipts" | "purchaseReturns" | "debitNotes" | "supplierDebitNotes" | "supplierCreditNotes" | "itemCategories" | "brands" | "vehicles" | "transporters" | "branches" | "costCentres" | "ledgerAccounts" | "fixedAssets" | "taxRates" | "budgets";
+            label: string;
+            hint?: string;
+            sheet: components["schemas"]["MigrationSheet"];
+        };
+        MigrationDataset: {
+            id: string;
+            title: string;
+            blurb?: string;
+            /** @description Records found, not rows: an invoice with three lines is one */
+            count: number;
+            /** @description A plain list of the records for the person to look over, the same whichever way they are saved. Capped; `count` is the real total. */
+            preview?: {
+                columns: string[];
+                rows: string[][];
+            };
+            /** @description Whether the plan includes this. Everything found is listed; one the plan does not include is shown but not selectable, and says which plan has it. */
+            access?: {
+                /**
+                 * @description available: can be brought over. locked: the business's plan does not include it.
+                 * @enum {string}
+                 */
+                state: "available" | "locked";
+                /** @description The plan that includes it, when locked, as its name */
+                requires?: string;
+                /** @description Why it cannot be selected, in a sentence */
+                message?: string;
+            };
+            /** @description Ways to save it. One means no choice; several mean the person chooses, and the first is the suggestion. Empty when the plan does not include it (see `access`). */
+            targets: components["schemas"]["MigrationTarget"][];
+        };
+        MigrationExtract: {
+            source: string;
+            business: string;
+            datasets: components["schemas"]["MigrationDataset"][];
+            /** @description Things found and left out, with the reason */
+            skipped: {
+                label: string;
+                count: number;
+                reason: string;
+            }[];
         };
         CancelRequest: {
             reasonCode: components["schemas"]["CancelReasonCode"];
@@ -7960,6 +8147,8 @@ export interface components {
         CompanyId: string;
         Id: string;
         IdempotencyKey: string;
+        /** @description The platform the data comes from */
+        MigrationSource: "elixir-books";
         /** @description The app's version (`web` from the web app); older than the server's minimum gets 426 */
         AppVersion: string;
         /** @description ETag from the last read */
@@ -10460,6 +10649,69 @@ export interface operations {
             };
         };
     };
+    connectMigrationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrationConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description The accounts found under that email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationConnected"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["FeatureUnavailable"];
+        };
+    };
+    extractMigrationSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                /** @description The platform the data comes from */
+                source: components["parameters"]["MigrationSource"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrationExtractRequest"];
+            };
+        };
+        responses: {
+            /** @description What was found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationExtract"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["FeatureUnavailable"];
+        };
+    };
     importItems: {
         parameters: {
             query?: never;
@@ -11374,6 +11626,49 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentTotals"];
                 };
             };
+        };
+    };
+    importDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    documents: components["schemas"]["NewDocumentInput"][];
+                    /** @default false */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What happened to each document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created?: number;
+                        invalid?: number;
+                        results?: {
+                            index?: number;
+                            /** @enum {string} */
+                            status?: "created" | "invalid";
+                            id?: string;
+                            number?: string;
+                            issues?: components["schemas"]["ComplianceIssue"][];
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     importOpeningDocuments: {
@@ -12776,6 +13071,48 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    importPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    payments: components["schemas"]["Payment"][];
+                    /** @default false */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What happened to each one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created?: number;
+                        invalid?: number;
+                        results?: {
+                            index?: number;
+                            /** @enum {string} */
+                            status?: "created" | "invalid";
+                            id?: string;
+                            number?: string;
+                            issues?: components["schemas"]["ComplianceIssue"][];
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getPayment: {
         parameters: {
             query?: never;
@@ -13452,6 +13789,48 @@ export interface operations {
             };
         };
     };
+    importExpenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expenses: components["schemas"]["Expense"][];
+                    /** @default false */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What happened to each one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created?: number;
+                        invalid?: number;
+                        results?: {
+                            index?: number;
+                            /** @enum {string} */
+                            status?: "created" | "invalid";
+                            id?: string;
+                            number?: string;
+                            issues?: components["schemas"]["ComplianceIssue"][];
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getExpense: {
         parameters: {
             query?: never;
@@ -14119,6 +14498,8 @@ export interface operations {
                 breakdown?: "month" | "quarter";
                 /** @description For `profit-loss` and `balance-sheet`: beside the period before, or the same dates last year */
                 compare?: "previousPeriod" | "previousYear";
+                /** @description For `accounts`: false leaves out each account's balance, which is the slow part on a business with a long history; the chart and the book it names accounts from come back at once */
+                balances?: boolean;
             };
             header?: never;
             path: {

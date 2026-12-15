@@ -24,4 +24,7 @@ export type SheetPlan = {
 /** What happened to one sheet's rows. */
 export type PlanResult = { plan: SheetPlan; parsed: Parsed; sent: SendResult };
 
-export type Step = 'source' | 'account' | 'company' | 'data' | 'review' | 'done';
+export type Step = 'source' | 'account' | 'company' | 'connect' | 'data' | 'review' | 'done';
+
+/** A signed-in link to an account in the platform the person is moving from, for the server to read. */
+export type Connection = { source: string; id: string; name: string; email: string };

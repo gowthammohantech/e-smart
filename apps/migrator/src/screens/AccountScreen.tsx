@@ -2,17 +2,26 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage, tokenStore } from '../lib/api';
 import type { Account } from '../types';
 import { Icon } from '../components/Icon';
+import { BrandMark } from '../components/Brand';
+import { PasswordInput } from '../components/PasswordInput';
+import { openExternal } from '../lib/links';
+
+/** Links out open in the person's browser, since the desktop window can't follow them. */
+const openLink = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  e.preventDefault();
+  void openExternal(e.currentTarget.href);
+};
 import { BusinessForm } from './BusinessForm';
 
-type Mode = 'checking' | 'ask' | 'signin' | 'signup' | 'business' | 'resume' | 'code';
+type Mode = 'checking' | 'signin' | 'signup' | 'business' | 'resume' | 'code';
 
 /** The version of the terms and privacy policy shown at sign-up (the same date the web and mobile apps send). */
 const TERMS_VERSION = '2026-11-02';
 const SITE = 'https://elixirbooks.smart';
 
 /**
- * "Do you already have an account?" comes before anything else: the data has to land in somebody's
- * business, so we need to know whose. Someone new signs up and sets up their business right here.
+ * Signing in comes before anything else: the data has to land in somebody's business, so we need to
+ * know whose. Sign in and sign up are tabs on one card; someone new sets up their business right here.
  */
 export function AccountScreen({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: (account: Account, businessId?: string) => void }) {
   const [mode, setMode] = useState<Mode>('checking');
@@ -21,7 +30,7 @@ export function AccountScreen({ onBack, onSignedIn }: { onBack: () => void; onSi
   // A session from last time: offer to carry on with it.
   useEffect(() => {
     if (!tokenStore.get()) {
-      setMode('ask');
+      setMode('signin');
       return;
     }
     api()
@@ -31,11 +40,11 @@ export function AccountScreen({ onBack, onSignedIn }: { onBack: () => void; onSi
         if (u) {
           setAccount({ name: u.name ?? '', email: u.email ?? '' });
           setMode('resume');
-        } else setMode('ask');
+        } else setMode('signin');
       })
       .catch(() => {
         tokenStore.set(null);
-        setMode('ask');
+        setMode('signin');
       });
   }, []);
 
@@ -68,7 +77,7 @@ export function AccountScreen({ onBack, onSignedIn }: { onBack: () => void; onSi
               className="btn"
               onClick={() => {
                 tokenStore.set(null);
-                setMode('ask');
+                setMode('signin');
               }}
             >
               Use a different account
@@ -77,55 +86,21 @@ export function AccountScreen({ onBack, onSignedIn }: { onBack: () => void; onSi
         </>
       )}
 
-      {mode === 'ask' && (
-        <>
-          <div className="hero">
-            <h1>Do you already have an Elixir Books Smart account?</h1>
-            <p className="lead">We bring your data into your business, so we need to know which one. It takes a minute either way.</p>
-          </div>
-          <div className="choices">
-            <button className="choice" onClick={() => setMode('signin')}>
-              <span className="mark">
-                <Icon name="user" size={22} />
-              </span>
-              <strong>Yes, I have an account</strong>
-              <span className="muted">Sign in, then choose the business to bring your data into.</span>
-            </button>
-            <button className="choice" onClick={() => setMode('signup')}>
-              <span className="mark">
-                <Icon name="building" size={22} />
-              </span>
-              <strong>No, I’m new</strong>
-              <span className="muted">Create your account and set up your business. Then bring your data in.</span>
-            </button>
-          </div>
-          <div>
-            <button className="btn link" onClick={onBack}>
-              ← Back
-            </button>
-          </div>
-        </>
-      )}
-
       {mode === 'code' && account && <CodeStep account={account} onBack={() => setMode('resume')} onDone={(a) => onSignedIn(a)} />}
-      {mode === 'signin' && <SignIn onBack={() => setMode('ask')} onDone={(a) => onSignedIn(a)} />}
-      {mode === 'signup' && (
-        <SignUp
-          onBack={() => setMode('ask')}
-          onDone={(a) => {
+      {(mode === 'signin' || mode === 'signup') && (
+        <AuthPanel
+          tab={mode}
+          onTab={setMode}
+          onBack={onBack}
+          onSignedIn={(a) => onSignedIn(a)}
+          onSignedUp={(a) => {
             setAccount(a);
             setMode('business');
           }}
         />
       )}
       {mode === 'business' && account && (
-        <>
-          <div className="hero">
-            <h1>Now set up your business</h1>
-            <p className="lead">Hi {account.name}. Tell us about your business. You can change all of this later in Elixir Books Smart.</p>
-          </div>
-          <BusinessForm onCreated={(id) => onSignedIn(account, id)} />
-        </>
+        <BusinessForm step="Step 2 of 2" title="Now set up your business" subtitle={`Hi ${account.name || 'there'}. Just the basics to get started.`} onCreated={(id) => onSignedIn(account, id)} />
       )}
     </div>
   );
@@ -171,7 +146,11 @@ function CodeStep({ account, onBack, onDone }: { account: Account; onBack: () =>
           Code
           <input type="text" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" autoFocus />
         </label>
-        {error && <div className="notice bad" role="alert">{error}</div>}
+        {error && (
+          <div className="notice bad" role="alert">
+            {error}
+          </div>
+        )}
         <div className="row">
           <button className="btn primary" disabled={busy} type="submit">
             {busy ? 'Checking…' : 'Continue'}
@@ -185,7 +164,70 @@ function CodeStep({ account, onBack, onDone }: { account: Account; onBack: () =>
   );
 }
 
-function SignIn({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) => void }) {
+/** Sign in and sign up share one card: tabs and the form on the left, why we ask on the right. */
+function AuthPanel({
+  tab,
+  onTab,
+  onBack,
+  onSignedIn,
+  onSignedUp,
+}: {
+  tab: 'signin' | 'signup';
+  onTab: (t: 'signin' | 'signup') => void;
+  onBack: () => void;
+  onSignedIn: (a: Account) => void;
+  onSignedUp: (a: Account) => void;
+}) {
+  const signin = tab === 'signin';
+  return (
+    <div className="stack">
+      <button className="btn link backlink" type="button" onClick={onBack}>
+        <Icon name="back" size={16} /> Back
+      </button>
+      <div className="auth">
+        <section className="auth-main">
+          <div className="auth-tabs" role="tablist" aria-label="Account">
+            <button type="button" role="tab" aria-selected={signin} onClick={() => onTab('signin')}>
+              Sign in
+            </button>
+            <button type="button" role="tab" aria-selected={!signin} onClick={() => onTab('signup')}>
+              Create account
+            </button>
+          </div>
+          <header className="auth-head">
+            <h1>{signin ? 'Welcome back' : 'Create your account'}</h1>
+            <p className="muted">{signin ? 'Use the email and password you use for Elixir Books Smart.' : 'Step 1 of 2. Next you set up your business.'}</p>
+          </header>
+          {signin ? <SignIn key="in" onDone={onSignedIn} /> : <SignUp key="up" onDone={onSignedUp} />}
+          <p className="auth-switch small muted">
+            {signin ? 'New to Elixir Books Smart?' : 'Already have an account?'}{' '}
+            <button type="button" className="btn link inline" onClick={() => onTab(signin ? 'signup' : 'signin')}>
+              {signin ? 'Create an account' : 'Sign in instead'}
+            </button>
+          </p>
+        </section>
+        <aside className="auth-side" aria-label="Why we ask">
+          <BrandMark size={40} tile className="xl" />
+          <h2>Your data needs a home</h2>
+          <p>We bring your records into one of your businesses, so we need to know whose it is.</p>
+          <ul>
+            <li>
+              <Icon name="lock" size={18} /> Nothing is saved until you review it
+            </li>
+            <li>
+              <Icon name="layers" size={18} /> Pick the business it goes into
+            </li>
+            <li>
+              <Icon name="clock" size={18} /> Takes about five minutes
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function SignIn({ onDone }: { onDone: (a: Account) => void }) {
   const [ask, setAsk] = useState<Account | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -197,10 +239,18 @@ function SignIn({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) =
     setBusy(true);
     setError('');
     try {
-      const { data } = await api().POST('/auth/sign-in', { body: { email: email.trim(), password } });
+      const { data } = await api().POST('/auth/sign-in', {
+        body: { email: email.trim(), password },
+      });
       if (!data?.accessToken || !data.refreshToken) throw new Error('Sign-in did not return a session.');
-      tokenStore.set({ accessToken: data.accessToken, refreshToken: data.refreshToken });
-      const account = { name: data.user?.name ?? '', email: data.user?.email ?? email };
+      tokenStore.set({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+      });
+      const account = {
+        name: data.user?.name ?? '',
+        email: data.user?.email ?? email,
+      };
       if (await needsCode()) setAsk(account);
       else onDone(account);
     } catch (err) {
@@ -223,35 +273,28 @@ function SignIn({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) =
     );
 
   return (
-    <div className="stack">
-      <div className="hero">
-        <h1>Sign in</h1>
-        <p className="lead">Use the email and password you use for Elixir Books Smart.</p>
-      </div>
-      <form className="form card" onSubmit={submit}>
-        <label className="field">
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
-        </label>
-        <label className="field">
-          Password
-          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" />
-        </label>
-        {error && <div className="notice bad" role="alert">{error}</div>}
-        <div className="row">
-          <button className="btn primary" disabled={busy} type="submit">
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-          <button className="btn link" type="button" onClick={onBack}>
-            ← Back
-          </button>
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        Email
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+      </label>
+      <label className="field">
+        Password
+        <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" />
+      </label>
+      {error && (
+        <div className="notice bad" role="alert">
+          {error}
         </div>
-      </form>
-    </div>
+      )}
+      <button className="btn primary big block" disabled={busy} type="submit">
+        {busy ? 'Signing in…' : 'Sign in'}
+      </button>
+    </form>
   );
 }
 
-function SignUp({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) => void }) {
+function SignUp({ onDone }: { onDone: (a: Account) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -265,9 +308,19 @@ function SignUp({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) =
     setBusy(true);
     setError('');
     try {
-      const { data } = await api().POST('/auth/sign-up', { body: { name: name.trim(), email: email.trim(), password, termsVersion: TERMS_VERSION } });
+      const { data } = await api().POST('/auth/sign-up', {
+        body: {
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          termsVersion: TERMS_VERSION,
+        },
+      });
       if (!data?.accessToken || !data.refreshToken) throw new Error('Sign-up did not return a session.');
-      tokenStore.set({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+      tokenStore.set({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+      });
       onDone({ name: name.trim(), email: email.trim() });
     } catch (err) {
       setError(errorMessage(err));
@@ -277,63 +330,45 @@ function SignUp({ onBack, onDone }: { onBack: () => void; onDone: (a: Account) =
   };
 
   return (
-    <div className="stack">
-      <div className="hero">
-        <h1>Create your account</h1>
-        <p className="lead">Step 1 of 2. Next you set up your business.</p>
-      </div>
-      <form className="form card" onSubmit={submit}>
-        <label className="field">
-          Your name
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required autoFocus />
-        </label>
-        <label className="field">
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
-        </label>
-        <label className="field">
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        Your name
+        <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required autoFocus />
+      </label>
+      <label className="field">
+        Email
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
+      </label>
+      <label className="field">
+        <span>
           Password <span className="opt">(at least 8 characters)</span>
-          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={8} />
-          <Strength password={password} />
-        </label>
-        <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
-          <span className="small">
-            I agree to the{' '}
-            <a href={`${SITE}/terms`} target="_blank" rel="noreferrer">
-              Terms
-            </a>{' '}
-            and{' '}
-            <a href={`${SITE}/privacy`} target="_blank" rel="noreferrer">
-              Privacy Policy
-            </a>
-            .
-          </span>
-        </label>
-        {error && <div className="notice bad" role="alert">{error}</div>}
-        <div className="row">
-          <button className="btn primary" disabled={busy} type="submit">
-            {busy ? 'Creating…' : 'Create account'}
-          </button>
-          <button className="btn link" type="button" onClick={onBack}>
-            ← Back
-          </button>
+        </span>
+        <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" minLength={8} />
+        <Strength password={password} />
+      </label>
+      <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
+        <span className="small">
+          I agree to the{' '}
+          <a href={`${SITE}/terms`} target="_blank" rel="noreferrer" onClick={openLink}>
+            Terms
+          </a>{' '}
+          and{' '}
+          <a href={`${SITE}/privacy`} target="_blank" rel="noreferrer" onClick={openLink}>
+            Privacy Policy
+          </a>
+          .
+        </span>
+      </label>
+      {error && (
+        <div className="notice bad" role="alert">
+          {error}
         </div>
-      </form>
-    </div>
-  );
-}
-
-/** A password box with a button to show what was typed. */
-function PasswordInput({ value, onChange, autoComplete, minLength }: { value: string; onChange: (v: string) => void; autoComplete: string; minLength?: number }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <span className="pw">
-      <input type={shown ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} minLength={minLength} required />
-      <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'}>
-        <Icon name={shown ? 'eyeoff' : 'eye'} size={18} />
+      )}
+      <button className="btn primary big block" disabled={busy} type="submit">
+        {busy ? 'Creating…' : 'Create account'}
       </button>
-    </span>
+    </form>
   );
 }
 

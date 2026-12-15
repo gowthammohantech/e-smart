@@ -61,7 +61,7 @@ describe.skipIf(!API)('against a live server', () => {
 
     await api().POST('/companies/{companyId}/payment-accounts', {
       params: { path: { companyId: id } },
-      body: { name: 'E2E Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+      body: { name: 'E2E Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
     });
     const business = await loadBusiness(id);
     const accounts = business.ctx.accounts;
@@ -96,6 +96,7 @@ describe.skipIf(!API)('against a live server', () => {
     const pending = {
       parties: new Set([partyKey(sharma), partyKey(kumar), normalizeGstin('')].filter(Boolean)),
       items: new Set([norm(`Bearing ${stamp}`), norm(sku)]),
+      accounts: new Set<string>(),
     };
     const envFor = (entity: Entity): Env => ({ companyId: id, ctx: business.ctx, pending, rejected: { parties: new Map() }, options: defaultOptions(entity, business.ctx) });
     const send = (entity: Entity, values: unknown[], dryRun: boolean) => entity.send(values, dryRun, envFor(entity));
@@ -155,7 +156,7 @@ describe.skipIf(!API)('against a live server', () => {
     }
     await api().POST('/companies/{companyId}/payment-accounts', {
       params: { path: { companyId: id } },
-      body: { name: 'Demo Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+      body: { name: 'Demo Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
     });
     const business = await loadBusiness(id);
 
@@ -166,7 +167,7 @@ describe.skipIf(!API)('against a live server', () => {
         .map((p) => ({ p, entity: ENTITIES.find((e) => e.id === p.entity)! }))
         .sort((a, b) => ENTITIES.indexOf(a.entity) - ENTITIES.indexOf(b.entity))
         .map(({ p, entity }) => ({ entity, p, parsed: entity.parse(p.sheet.rows, p.mapping, business.ctx, p.options) }));
-      const pending = { parties: new Set<string>(), items: new Set<string>() };
+      const pending = { parties: new Set<string>(), items: new Set<string>(), accounts: new Set<string>() };
       for (const x of plans) for (const r of x.parsed.records) {
         if (x.entity.id === 'contacts') pending.parties.add(partyKey((r.value as { name: string }).name));
         if (x.entity.id === 'items') {

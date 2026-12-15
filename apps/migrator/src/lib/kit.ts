@@ -1,8 +1,9 @@
+import { errorMessage } from './api';
 import type { TaxCategory } from '@esmart/core/types';
 import type { TemplateSheet } from './sheets';
 
 /** Bumped when a template's columns change, so an old file can still be told apart. */
-export const TEMPLATE_VERSION = '2';
+export const TEMPLATE_VERSION = '8';
 
 /** What we need to know about the business to read a sheet the way the app does. */
 export type Ctx = {
@@ -11,6 +12,8 @@ export type Ctx = {
   trackInventory: boolean;
   /** The chart of accounts, for journals; empty when the business has no Books module. */
   accounts: { key: string; name: string }[];
+  /** Whether the chart above has been read yet (it is read only when a journals sheet needs it). */
+  chartLoaded?: boolean;
   /** 1 to 12: the month the financial year begins. */
   fiscalYearStartMonth: number;
   /** What the business's plan includes (purchases, expenses, books...). Unset when not known: nothing is warned about. */
@@ -19,12 +22,19 @@ export type Ctx = {
   planName?: string;
 };
 
-export type EntityId = 'contacts' | 'items' | 'openings' | 'sales' | 'purchases' | 'payments' | 'expenses' | 'journals';
+export type EntityId = 'contacts' | 'items' | 'accounts' | 'openings' | 'sales' | 'quotes' | 'salesReturns' | 'purchases' | 'purchaseOrders' | 'payments' | 'expenses' | 'journals' | 'salesOrders' | 'proformas' | 'deliveries' | 'goodsReceipts' | 'purchaseReturns' | 'debitNotes' | 'supplierDebitNotes' | 'supplierCreditNotes' | 'itemCategories' | 'brands' | 'vehicles' | 'transporters' | 'branches' | 'costCentres' | 'ledgerAccounts' | 'fixedAssets' | 'taxRates' | 'budgets';
 export type Group = 'Masters' | 'Opening balances' | 'Transactions';
 
 export type Mapping = Record<string, number | undefined>;
 export type Field = { key: string; label: string; required?: boolean };
-export type Parsed = { records: { line: number; value: unknown; /** Every sheet row the record is made of, when more than one. */ rows?: number[] }[]; errors: { line: number; message: string }[] };
+export type Parsed = {
+  records: { line: number; value: unknown; /** Every sheet row the record is made of, when more than one. */ rows?: number[] }[];
+  errors: { line: number; message: string; kind?: 'plan' }[];
+  /** Rows the business's plan cannot hold. They are already out of `records` and in `errors`; this says so in one sentence. */
+  blocked?: { count: number; message: string };
+};
+/** A feature of the plan a record needs, so a record the plan cannot hold is left out before anything is sent. */
+export type PlanBlock = { module: string; what: string };
 export type Outcome = { index: number; status: 'created' | 'duplicate' | 'invalid'; message?: string };
 export type SendResult = { created: number; skipped: number; invalid: number; results: Outcome[]; warnings: string[] };
 
@@ -33,10 +43,12 @@ export type Env = {
   companyId: string;
   ctx: Ctx;
   /** Names and GSTINs, SKUs and names, that this same run adds first, so a later sheet can refer to them in the check. */
-  pending: { parties: Set<string>; items: Set<string> };
+  pending: { parties: Set<string>; items: Set<string>; accounts: Set<string> };
   /** Contacts of this same run that were refused, with why, so a sheet that refers to one can say so. */
   rejected: { parties: Map<string, string> };
   options: Record<string, string>;
+  /** What each cash or bank account would hold as this run's payments and expenses are taken out of it, by account id. */
+  balances?: Map<string, number>;
 };
 
 /** A choice the person makes about a sheet: one of a few values, or a date. */
@@ -74,6 +86,8 @@ export type Entity = {
   send: (values: unknown[], dryRun: boolean, env: Env) => Promise<SendResult>;
   /** What the business's plan will refuse in these records, said before anything is sent; undefined when nothing. */
   planNeeds?: (records: unknown[], ctx: Ctx) => string | undefined;
+  /** The plan feature one record needs, if any. A record whose feature the plan lacks is left out of the import. */
+  planBlocks?: (record: unknown) => PlanBlock | undefined;
   /** Shown on the review step: the main columns of a good row. */
   preview: { label: string; value: (record: never) => string }[];
 };
@@ -94,11 +108,55 @@ export const col = (label: string, sample: string, hint: string, extra: Partial<
 
 const MAX_PER_REQUEST = 500;
 
-/** The server takes up to a few hundred rows a call; sends in steps and puts the answers back together. */
-export async function inChunks(values: unknown[], one: (chunk: unknown[]) => Promise<SendResult>, size = MAX_PER_REQUEST): Promise<SendResult> {
+/**
+ * What a running check or import tells the sheets around it: whether the person has asked to stop, and how many
+ * rows have been dealt with, so the wait can say "1,200 of 8,000". One run goes at a time.
+ */
+export const runControl: { signal?: AbortSignal; tick?: (rows: number) => void } = {};
+export const stopped = () => !!runControl.signal?.aborted;
+export const tick = (rows = 1) => runControl.tick?.(rows);
+export const STOPPED_MESSAGE = 'Not imported: the import was stopped before this row.';
+
+const errorText = (err: unknown) => errorMessage(err);
+
+/**
+ * The server takes up to a few hundred rows a call; sends in steps and puts the answers back together. A step the
+ * server refuses as a whole is split in halves and tried again, so one bad row costs only itself and the rows
+ * saved in the other steps are still counted.
+ */
+export async function inChunks(values: unknown[], one: (chunk: unknown[]) => Promise<SendResult>, size = MAX_PER_REQUEST, alongside = 1): Promise<SendResult> {
   const out = emptyResult();
-  for (let at = 0; at < values.length; at += size) {
-    const part = await one(values.slice(at, at + size));
+  // A check writes nothing, so several chunks can be asked about at once; an import goes one at a time, in order.
+  const starts: number[] = [];
+  for (let at = 0; at < values.length; at += size) starts.push(at);
+
+  const attempt = async (chunk: unknown[]): Promise<SendResult> => {
+    if (stopped()) return tally(chunk.map((_, index) => ({ index, status: 'invalid' as const, message: STOPPED_MESSAGE })));
+    try {
+      const part = await one(chunk);
+      tick(chunk.length);
+      return part;
+    } catch (err) {
+      if (chunk.length === 1) {
+        tick(1);
+        return tally([{ index: 0, status: 'invalid', message: errorText(err) }]);
+      }
+      const mid = Math.ceil(chunk.length / 2);
+      const [left, right] = [await attempt(chunk.slice(0, mid)), await attempt(chunk.slice(mid))];
+      return merge([left, right], [0, mid]);
+    }
+  };
+
+  const parts = await pool(starts, alongside, (at) => attempt(values.slice(at, at + size)));
+  const merged = merge(parts, starts);
+  return merged;
+}
+
+/** Answers for consecutive pieces of one list, put together with each piece's rows numbered from the whole's start. */
+function merge(parts: SendResult[], starts: number[]): SendResult {
+  const out = emptyResult();
+  for (const [i, part] of parts.entries()) {
+    const at = starts[i];
     out.created += part.created;
     out.skipped += part.skipped;
     out.invalid += part.invalid;
@@ -123,14 +181,14 @@ export const shape = (data: Raw): SendResult => ({
 });
 
 /** Runs `work` over the items a few at a time. */
-export async function pool<T, R>(items: T[], size: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], size: number, work: (item: T, index: number) => Promise<R>, whenStopped?: (item: T, index: number) => R): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(size, items.length) }, async () => {
       while (next < items.length) {
         const i = next++;
-        out[i] = await work(items[i], i);
+        out[i] = whenStopped && stopped() ? whenStopped(items[i], i) : await work(items[i], i);
       }
     }),
   );
