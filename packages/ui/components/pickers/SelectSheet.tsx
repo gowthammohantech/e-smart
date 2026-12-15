@@ -321,7 +321,9 @@ export function SelectSheet({
   // of the search, and with it the keys. Pressed anywhere in the page that isn't a field or a button of
   // its own, they still move the highlight and take it, and the cursor goes back to the search.
   const navKeyRef = useRef(navKey);
-  navKeyRef.current = navKey;
+  useEffect(() => {
+    navKeyRef.current = navKey;
+  });
   useEffect(() => {
     if (!WEB || !drawerOpen || !desktop || !showSearch || typeof document === 'undefined') return;
     const onKey = (e: KeyboardEvent) => {
