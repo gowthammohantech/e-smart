@@ -18,7 +18,7 @@ import { assertNotReconciled } from '../banking/engine';
 import { assertWithinPaymentLimit } from '../payments/requests';
 import { costCentreIssues } from './costCentres';
 import { CONTROL_KEY, GST_CASH_LEDGER_PREFIX, RETAINED_EARNINGS, RETAINED_EARNINGS_ROLES, VOUCHER_BLOCKED_KEYS } from '@esmart/core/domain/ledger/voucherRules';
-import { loadBook, loadVouchers } from './book';
+import { loadBook, loadChartBook, loadVouchers } from './book';
 import { cashLedgerBalance } from '@esmart/core/domain/gstUtilization';
 import { postVoucher } from '@esmart/core/domain/ledger/postings';
 import { comparisonPeriod, profitAndLossColumns, balanceSheetColumns, splitPeriods } from '@esmart/core/domain/ledger/comparative';
@@ -417,6 +417,11 @@ export const booksHandlers = defineHandlers({
       if (branches.some((b) => !ctx.user.branchIds.includes(b.id))) throw forbidden('BOOKS_ALL_BRANCHES', 'The books cover every branch; ask an owner or admin');
     }
     const { from = '1900-01-01', to, account, breakdown, compare } = ctx.query;
+    // The chart alone (no balances) needs none of the postings, which on a long history are most of the wait.
+    if (ctx.params.view === 'accounts' && (ctx.query as { balances?: boolean }).balances === false) {
+      const book = await loadChartBook({ db: ctx.db, company: ctx.company, user: ctx.user, now: ctx.now, from, to });
+      return { book, accounts: chartOfAccounts(book), balances: {} } as never;
+    }
     const { postings, book, stock } = await loadBook({ db: ctx.db, company: ctx.company, user: ctx.user, now: ctx.now, from, to });
     const range = { from, to };
     const fy = ctx.company.fiscalYearStartMonth;

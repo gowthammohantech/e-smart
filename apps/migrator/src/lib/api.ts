@@ -64,6 +64,8 @@ export const serverUrl = () => cleanServerUrl(read(SERVER) || DEFAULT_SERVER);
 function build() {
   return createApiClient({
     baseUrl: `${serverUrl()}/v1`,
+    // Posting invoices one by one is slow; the default two minutes is too short for a big batch.
+    timeoutMs: 600_000,
     getTokens: () => tokenStore.get(),
     setTokens: (tokens) => tokenStore.set(tokens),
   });

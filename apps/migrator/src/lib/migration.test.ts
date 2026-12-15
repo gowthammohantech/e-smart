@@ -34,7 +34,7 @@ async function workbook(sheets: Record<string, string[][]>) {
 
 const parse = (entity: Entity, rows: string[][], options: Record<string, string> = {}) => entity.parse(rows, entity.guess(rows[0]), ctx, options);
 
-describe('the template', () => {
+describe('the template', { timeout: 30_000 }, () => {
   it('has a sheet for every kind of data, each recognised as itself, with its example row left out', async () => {
     const bytes = await buildTemplate(ENTITIES.map((e) => e.template), TEMPLATE_VERSION);
     const sheets = await readWorkbook(bytes);

@@ -44,7 +44,11 @@ export async function loadCustomFields(db: DbOrTx, companyId: string, entity?: C
 export async function cleanCustomValues(db: DbOrTx, companyId: string, entity: CustomFieldEntity, values: CustomValues | undefined, current?: unknown): Promise<CustomValues> {
   // A save that leaves them out keeps the record's; a new record that leaves them out has none (so required ones are missing).
   if (values === undefined && current !== undefined) return current as CustomValues;
-  const fields = await loadCustomFields(db, companyId, entity);
+  return cleanCustomValuesWith(await loadCustomFields(db, companyId, entity), entity, values);
+}
+
+/** The same check with the company's fields already in hand, so an import checking many rows reads them once, not once a row. */
+export function cleanCustomValuesWith(fields: Awaited<ReturnType<typeof loadCustomFields>>, entity: CustomFieldEntity, values: CustomValues | undefined): CustomValues {
   if (!fields.length) return {};
   const { values: clean, problems } = checkCustomValues(fields, entity, values ?? {});
   if (problems.length) throw unprocessable(problems.map((p) => ({ field: `customFields.${p.fieldId}`, message: p.message, severity: 'blocking' as const })));

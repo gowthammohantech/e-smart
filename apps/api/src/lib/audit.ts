@@ -48,3 +48,33 @@ export async function recordChange(db: DbOrTx, actor: AuthUser, change: Change, 
     version: change.version,
   });
 }
+
+/** Many changes recorded at once, in two inserts instead of two for each: an import of thousands of rows is mostly this. */
+export async function recordChanges(db: DbOrTx, actor: AuthUser, changes: Change[], meta: { device?: string; ip?: string } = {}) {
+  if (!changes.length) return;
+  await db.insert(schema.auditEvents).values(
+    changes.map((change) => ({
+      id: newId('aud'),
+      companyId: change.companyId,
+      actorId: actor.id,
+      actorName: actor.name,
+      action: change.action,
+      entityType: change.entityType,
+      entityId: change.entityId,
+      entityLabel: change.entityLabel.slice(0, 200),
+      before: change.before ?? null,
+      after: change.after ?? null,
+      device: meta.device?.slice(0, 100) ?? null,
+      ipAddress: meta.ip ?? null,
+    })),
+  );
+  await db.insert(schema.changeLog).values(
+    changes.map((change) => ({
+      companyId: change.companyId,
+      entityType: change.entityType,
+      entityId: change.entityId,
+      op: change.deleted ? ('delete' as const) : ('upsert' as const),
+      version: change.version,
+    })),
+  );
+}

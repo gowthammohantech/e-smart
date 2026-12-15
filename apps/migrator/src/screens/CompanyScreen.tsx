@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import type { Business } from '../types';
 import { BusinessForm } from './BusinessForm';
 
-type Listed = { id: string; name: string; role?: string };
+type Listed = { id: string; name: string; role?: string; plan?: string };
 
 /** Which business gets the data. A person with one business sees it already chosen. */
 export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: string; onBack: () => void; onPicked: (b: Business) => void }) {
@@ -20,7 +20,7 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
     api()
       .GET('/companies')
       .then((res) => {
-        const rows = ((res.data?.data ?? []) as unknown as Listed[]).map((c) => ({ id: c.id, name: c.name, role: c.role }));
+        const rows = ((res.data?.data ?? []) as unknown as Listed[]).map((c) => ({ id: c.id, name: c.name, role: c.role, plan: c.plan }));
         setList(rows);
         setPicked((p) => p || rows[0]?.id || '');
       })
@@ -34,7 +34,7 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
     setBusy(true);
     setError('');
     try {
-      const business = await loadBusiness(id);
+      const business = await loadBusiness(id, { withChart: false });
       // A business made here before this step existed is still marked as not set up on the server; this settles it.
       await markSetUp();
       onPicked(business);
@@ -56,18 +56,16 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
   if (list && (list.length === 0 || creating)) {
     return (
       <div className="stack">
-        <div className="hero">
-          <h1>{list.length === 0 ? 'Set up your business' : 'Add a business'}</h1>
-          <p className="lead">{list.length === 0 ? 'This account has no business yet. Add one to bring your data into.' : 'Create a new business to bring your data into.'}</p>
-        </div>
-        <BusinessForm onCreated={(id) => void open(id)} />
         {creating && (
-          <div>
-            <button className="btn link" onClick={() => setCreating(false)}>
-              ← Choose an existing business
-            </button>
-          </div>
+          <button className="btn link backlink" onClick={() => setCreating(false)}>
+            <Icon name="back" size={16} /> Choose an existing business
+          </button>
         )}
+        <BusinessForm
+          title={list.length === 0 ? 'Set up your business' : 'Add a business'}
+          subtitle={list.length === 0 ? 'This account has no business yet. Add one to bring your data into.' : 'Create a new business to bring your data into.'}
+          onCreated={(id) => void open(id)}
+        />
       </div>
     );
   }
@@ -95,7 +93,7 @@ export function CompanyScreen({ preselect, onBack, onPicked }: { preselect?: str
               </span>
               <span className="who">
                 <strong>{c.name}</strong>
-                {c.role && <span className="muted small">{c.role}</span>}
+                {(c.role || c.plan) && <span className="muted small">{[c.role, c.plan && `${c.plan[0].toUpperCase()}${c.plan.slice(1)} plan`].filter(Boolean).join(' · ')}</span>}
               </span>
             </label>
           ))}

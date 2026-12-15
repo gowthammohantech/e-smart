@@ -46,6 +46,7 @@ import { platformHandlers } from './platform/handlers';
 import { mfaHandlers } from './platform/mfa';
 import { outboundCallHandlers } from './platform/outbound';
 import { bankingHandlers } from './banking/handlers';
+import { migrationHandlers } from './migration/handlers';
 export { webhookHandlers } from './webhooks/handlers';
 
 /** Every module's handlers, keyed by operationId. */
@@ -98,4 +99,5 @@ export const handlers: Handlers = {
   ...outboundCallHandlers,
   ...mfaHandlers,
   ...bankingHandlers,
+  ...migrationHandlers,
 };

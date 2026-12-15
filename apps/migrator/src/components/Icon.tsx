@@ -36,7 +36,7 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 /** The icon for each kind of data, shared by the choose-what-to-import and the finished screens. */
-export const ENTITY_ICON: Record<string, IconName> = { contacts: 'users', items: 'box', openings: 'scale', journals: 'journal', sales: 'receipt', purchases: 'cart', payments: 'wallet', expenses: 'tag' };
+export const ENTITY_ICON: Record<string, IconName> = { contacts: 'users', items: 'box', accounts: 'scale', quotes: 'receipt', salesReturns: 'receipt', purchaseOrders: 'cart', openings: 'scale', journals: 'journal', sales: 'receipt', purchases: 'cart', payments: 'wallet', expenses: 'tag', salesOrders: 'receipt', proformas: 'receipt', deliveries: 'box', debitNotes: 'receipt', goodsReceipts: 'cart', purchaseReturns: 'cart', supplierDebitNotes: 'cart', supplierCreditNotes: 'cart', itemCategories: 'tag', brands: 'tag', vehicles: 'box', transporters: 'users', branches: 'scale', costCentres: 'scale', ledgerAccounts: 'journal', fixedAssets: 'box', taxRates: 'tag', budgets: 'scale' };
 
 /** A small line icon that takes the colour of the text around it. */
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

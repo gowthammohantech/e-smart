@@ -89,6 +89,13 @@ const Env = z.object({
    * lower it in production. Paid plans stay unlimited.
    */
   FREE_PLAN_INVOICE_LIMIT: z.coerce.number().int().min(0).default(20),
+  /**
+   * The legacy Elixir Books (v2) MySQL server, `mysql://user:password@host:3306`, which the Smart Migrator's
+   * "Elixir Books" source reads from (src/modules/migration). Read-only: nothing is ever written to it. Unset:
+   * that source answers "not set up" and nothing else changes. Add `?sslVerify=false` only if the server's
+   * certificate can't be checked from here.
+   */
+  LEGACY_BOOKS_DATABASE_URL: z.string().url().optional(),
   /** Sign-in, sign-up, OTP and password-reset calls per IP per minute, on top of the per-account limits. */
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().default(10),
   /**

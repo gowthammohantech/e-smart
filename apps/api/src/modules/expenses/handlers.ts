@@ -12,7 +12,7 @@ import { money } from '@esmart/core/lib/money';
 import { schema } from '@esmart/db';
 import { defineHandlers, type Ctx } from '../../context';
 import { checkIfMatch, setEtag } from '../../http/etag';
-import { conflict, notFound, planUpgradeRequired, preconditionFailed, unprocessable, type Issue } from '../../http/errors';
+import { ApiError, conflict, notFound, planUpgradeRequired, preconditionFailed, unprocessable, type Issue } from '../../http/errors';
 import { keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import { recordChange, type DbOrTx } from '../../lib/audit';
@@ -300,6 +300,60 @@ export const expensesHandlers = defineHandlers({
     track(ctx, 'expense_created', { hasTax: row.taxAmountMinor > 0 });
     setEtag(ctx.reply, row.version);
     return toWire(ctx.db, row);
+  },
+
+  /**
+   * Many expenses at once, as a migration brings them. Each is checked and written by the same steps as
+   * `createExpense` (period, account that cannot go below zero, number, notice for cash over the limit), in one
+   * transaction with a savepoint for each, so one refused expense costs only itself and the rest are written
+   * without a request and a transaction apiece.
+   */
+  async importExpenses(ctx) {
+    const { expenses, dryRun } = ctx.body;
+    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
+    const results: Result[] = [];
+    const issuesOf = (err: unknown): Issue[] =>
+      err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This expense couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
+    class DryRun extends Error {}
+    try {
+      await ctx.db.transaction(async (tx) => {
+        for (const [index, body] of expenses.entries()) {
+          try {
+            const row = await tx.transaction(async (sp) => {
+              assertPeriodOpen(ctx.company, body.date);
+              assertNotAhead(body.date, ctx.now);
+              const cols = await prepare(ctx, sp, body);
+              await assertPeriodOpenNow(sp, ctx.company, cols.date);
+              assertExpenseWithinLimit(ctx.company, ctx.user, cols);
+              await assertAccountCovers(sp, ctx.company.id, ctx.company.baseCurrency.trim(), cols);
+              const number = await assignNumber(sp, { companyId: ctx.company.id, kind: 'expense', branchId: cols.branchId, date: cols.date });
+              const [created] = await sp
+                .insert(E)
+                .values({ id: newId('exp'), companyId: ctx.company.id, number, createdBy: ctx.user.id, ...cols, createdAt: ctx.now, updatedAt: ctx.now })
+                .returning();
+              await linkExpenseAttachments(sp, ctx.company.id, created.id, body.attachmentIds);
+              const base = Math.round(created.amountMinor * Number(created.exchangeRate));
+              if (created.method === 'cash' && base > CASH_PAYMENT_LIMIT) {
+                await notify(sp, ctx.deps, { companyId: ctx.company.id, kind: 'system', title: 'Cash payment over ₹10,000', body: `${created.number}: ${noteMoney(base, ctx.company.baseCurrency)} paid in cash. Cash over ₹10,000 to one person in a day isn't allowed as an expense for income tax (s.40A(3)); pay by bank where you can.`, entityType: 'expense', entityId: created.id });
+              }
+              const wire = await toWire(sp, created);
+              await recordChange(sp, ctx.user, { companyId: ctx.company.id, action: 'created', entityType: 'expense', entityId: created.id, entityLabel: created.number, version: created.version, after: wire });
+              return created;
+            });
+            results.push({ index, status: 'created', id: row.id, number: row.number });
+          } catch (err) {
+            results.push({ index, status: 'invalid', issues: issuesOf(err) });
+          }
+        }
+        // A dry run did all of it, to be told what would happen, and takes none of it back.
+        if (dryRun) throw new DryRun();
+      });
+    } catch (err) {
+      if (!(err instanceof DryRun)) throw err;
+    }
+    results.sort((a, b) => a.index - b.index);
+    const created = results.filter((r) => r.status === 'created').length;
+    return { created, invalid: results.length - created, results };
   },
 
   async getExpense(ctx) {

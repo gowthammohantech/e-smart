@@ -3,14 +3,14 @@ import { api } from './api';
 import { norm, type Env } from './kit';
 
 export type PartyRef = { id: string; name: string; taxId?: string; kind: string };
-export type ItemRef = { id: string; sku: string; name: string; unit: string; taxCategoryId: string; hsnCode?: string };
-export type AccountRef = { id: string; name: string; type: string };
+export type ItemRef = { id: string; sku: string; name: string; unit: string; taxCategoryId: string; hsnCode?: string; trackInventory?: boolean; openingStockDate?: string | null };
+export type AccountRef = { id: string; name: string; type: string; balanceMinor?: number };
 export type CategoryRef = { id: string; name: string };
 
 type Page<T> = { data?: T[]; nextCursor?: string | null };
 
 /** Every page of a list the server hands out in pages. */
-async function all<T>(get: (cursor: string | undefined) => Promise<Page<T> | undefined>): Promise<T[]> {
+export async function all<T>(get: (cursor: string | undefined) => Promise<Page<T> | undefined>): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | undefined;
   for (let guard = 0; guard < 500; guard++) {
@@ -22,19 +22,40 @@ async function all<T>(get: (cursor: string | undefined) => Promise<Page<T> | und
   return out;
 }
 
-export async function loadParties(companyId: string): Promise<PartyRef[]> {
+/**
+ * A run checks or saves several sheets in one business, and most of them want the same long lists (every contact,
+ * every item). They are read once for the run and shared; the run clears them at its start and after a sheet that adds
+ * contacts, items or accounts, so what a later sheet sees is what is really there.
+ */
+const memo = new Map<string, Promise<unknown>>();
+export const forgetLookups = () => memo.clear();
+function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  let p = memo.get(key) as Promise<T> | undefined;
+  if (!p) {
+    p = load().catch((err) => {
+      memo.delete(key);
+      throw err;
+    });
+    memo.set(key, p);
+  }
+  return p;
+}
+
+export const loadParties = (companyId: string): Promise<PartyRef[]> => once(`parties|${companyId}`, () => readParties(companyId));
+async function readParties(companyId: string): Promise<PartyRef[]> {
   const rows = await all<PartyRef>(async (cursor) => (await api().GET('/companies/{companyId}/parties', { params: { path: { companyId }, query: { limit: 200, cursor } } })).data as Page<PartyRef> | undefined);
   return rows.map((p) => ({ id: p.id, name: p.name, taxId: p.taxId, kind: p.kind }));
 }
 
-export async function loadItems(companyId: string): Promise<ItemRef[]> {
+export const loadItems = (companyId: string): Promise<ItemRef[]> => once(`items|${companyId}`, () => readItems(companyId));
+async function readItems(companyId: string): Promise<ItemRef[]> {
   const rows = await all<ItemRef>(async (cursor) => (await api().GET('/companies/{companyId}/items', { params: { path: { companyId }, query: { limit: 200, cursor } } })).data as Page<ItemRef> | undefined);
-  return rows.map((i) => ({ id: i.id, sku: i.sku, name: i.name, unit: i.unit, taxCategoryId: i.taxCategoryId, hsnCode: i.hsnCode }));
+  return rows.map((i) => ({ id: i.id, sku: i.sku, name: i.name, unit: i.unit, taxCategoryId: i.taxCategoryId, hsnCode: i.hsnCode, trackInventory: i.trackInventory, openingStockDate: i.openingStockDate }));
 }
 
 export async function loadAccounts(companyId: string): Promise<AccountRef[]> {
   const res = await api().GET('/companies/{companyId}/payment-accounts', { params: { path: { companyId } } });
-  return ((res.data as { data?: AccountRef[] } | undefined)?.data ?? []).map((a) => ({ id: a.id, name: a.name, type: a.type }));
+  return ((res.data as { data?: (AccountRef & { currentBalance?: { minor?: number } })[] } | undefined)?.data ?? []).map((a) => ({ id: a.id, name: a.name, type: a.type, balanceMinor: a.currentBalance?.minor }));
 }
 
 export async function loadCategories(companyId: string): Promise<CategoryRef[]> {
@@ -47,19 +68,23 @@ export async function loadCategories(companyId: string): Promise<CategoryRef[]> 
  * show the number a document had where it came from, so a contact that has documents is searched by number
  * and each hit is opened to compare. A contact with none costs nothing. Cancelled ones don't count.
  */
-export async function documentChecker(companyId: string, kind: 'invoice' | 'purchaseBill'): Promise<(partyId: string, number: string) => Promise<boolean>> {
-  type Row = { id: string; number?: string; partyId?: string; supplierDocNumber?: string; status?: string };
+export async function documentChecker(companyId: string, kind: 'invoice' | 'purchaseBill' | 'quote' | 'creditNote' | 'purchaseOrder' | 'salesOrder' | 'proforma' | 'delivery' | 'goodsReceipt' | 'purchaseReturn' | 'debitNote' | 'supplierDebitNote' | 'supplierCreditNote'): Promise<(partyId: string, number: string) => Promise<boolean>> {
+  type Row = { id: string; number?: string; partyId?: string; reference?: string; supplierDocNumber?: string; status?: string };
   const rows = await all<Row>(async (cursor) => (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: [kind], limit: 200, cursor } as never } })).data as Page<Row> | undefined);
   const byParty = new Map<string, Row[]>();
   for (const r of rows) {
     if (!r.partyId || r.status === 'cancelled' || r.status === 'rejected') continue;
     byParty.set(r.partyId, [...(byParty.get(r.partyId) ?? []), r]);
   }
+  // The list carries the number a document had where it came from, so every check is made here, in memory. An older
+  // server leaves it out: then a contact's documents are searched and opened one by one, as before.
+  const listHasReference = rows.some((r) => r.reference !== undefined);
   return async (partyId, number) => {
     const mine = byParty.get(partyId);
     if (!mine?.length) return false;
     const n = norm(number);
-    if (mine.some((d) => norm(d.number ?? '') === n || (d.supplierDocNumber && norm(d.supplierDocNumber) === n))) return true;
+    if (mine.some((d) => norm(d.number ?? '') === n || (d.reference && norm(d.reference) === n) || (d.supplierDocNumber && norm(d.supplierDocNumber) === n))) return true;
+    if (listHasReference) return false;
     const found = (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: [kind], partyId, q: number, limit: 100 } as never } })).data as Page<Row> | undefined;
     for (const hit of found?.data ?? []) {
       if (hit.status === 'cancelled' || hit.status === 'rejected') continue;
@@ -129,4 +154,21 @@ export function missingParty(env: Env, name: string, gstin: string | undefined, 
   const why = env.rejected.parties.get(partyKey(name)) ?? (gstin ? env.rejected.parties.get(normalizeGstin(gstin)) : undefined);
   if (why) return `${name || gstin} was not added from the Contacts sheet: ${why}`;
   return problem ?? 'The contact was not found';
+}
+
+/**
+ * The issued invoices (or bills) of a business that still have something owing, by contact and the number they carry
+ * or the number they had where they came from. A draft cannot be settled by a payment, so it is not here.
+ */
+export async function loadOpenDocuments(companyId: string, kind: 'invoice' | 'purchaseBill'): Promise<Map<string, { id: string; outstandingMinor: number }>> {
+  type Row = { id: string; number?: string; partyId?: string; reference?: string; status?: string; outstanding?: { minor?: number } };
+  const rows = await all<Row>(async (cursor) => (await api().GET('/companies/{companyId}/documents', { params: { path: { companyId }, query: { kind: [kind], limit: 200, cursor } as never } })).data as Page<Row> | undefined);
+  const out = new Map<string, { id: string; outstandingMinor: number }>();
+  for (const r of rows) {
+    if (!r.partyId || r.status === 'draft' || r.status === 'cancelled' || r.status === 'rejected') continue;
+    const outstandingMinor = r.outstanding?.minor ?? 0;
+    if (outstandingMinor <= 0) continue;
+    for (const key of [r.reference, r.number]) if (key) out.set(`${r.partyId}|${norm(key)}`, { id: r.id, outstandingMinor });
+  }
+  return out;
 }
