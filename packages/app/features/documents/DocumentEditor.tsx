@@ -551,7 +551,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   };
   const [discountText, setDiscountText] = useState(String(draft.documentDiscountValue || ''));
   // Which of the totals' editors is open: the discount on the total, or the charges.
-  const [adjusting, setAdjusting] = useState<'discount' | 'charges' | 'roundOff' | null>(null);
+  const [adjusting, setAdjusting] = useState<'discount' | 'charges' | 'roundOff' | 'rate' | null>(null);
   // The menu beside the finalise button on a desktop: finalise, or finalise and send.
   const { setAnchor: setSaveAnchor, rect: saveRect, open: openSaveMenu, close: closeSaveMenu } = useMenuAnchor();
   const [roundOffText, setRoundOffText] = useState(
@@ -1415,17 +1415,25 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }
         />
       ) : null;
+    const rateLine = `1 ${draft.currency} = ${Number(draft.exchangeRate.toFixed(4))} ${baseCurrency}`;
     // Multi-currency is a full-plan module; a document already in another currency still shows it.
     const currencyField =
       hasFx || draft.currency !== baseCurrency ? (
-        <PickerField
-          label={tr('sales:editor.currency')}
-          // The rate has its own field beside it.
-          value={draft.currency}
-          onPress={() => setCurrencyOpen(true)}
-          icon="cash-multiple"
-          disabled={fromSource}
-        />
+        <View style={{ gap: t.spacing.xs }}>
+          <PickerField label={tr('sales:editor.currency')} value={draft.currency} onPress={() => setCurrencyOpen(true)} icon="cash-multiple" disabled={fromSource} />
+          {/* A foreign currency's rate as a line under it, changed in a popup: the row never makes room for a rate field. */}
+          {draft.currency !== baseCurrency ? (
+            fromSource ? (
+              // A return or note keeps its invoice's rate.
+              <Text variant="caption" tone="muted">{rateLine}</Text>
+            ) : (
+              <Pressable onPress={() => setAdjusting('rate')} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}>
+                <Text variant="caption" tone="primary" weight="600">{`${rateLine} · ${tr('common:action.edit')}`}</Text>
+                <Icon name="pencil-outline" size={12} color={t.c.primary} />
+              </Pressable>
+            )
+          ) : null}
+        </View>
       ) : null;
     // Why the goods came back: a stock-only return is approved only with one.
     const returnReasonField = stockOnly ? (
@@ -1450,18 +1458,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         hint={tr('sales:editor.noteReasonHint')}
       />
     ) : null;
-    const fxField =
-      draft.currency !== baseCurrency ? (
-        <TextField
-          label={`${tr('common:totals.exchangeRate')} (1 ${draft.currency} → ${baseCurrency})`}
-          {...rateText}
-          keyboardType="decimal-pad"
-          icon="swap-horizontal"
-          // A return or note keeps its invoice's rate.
-          editable={!fromSource}
-          hint={tr('sales:editor.rateStored')}
-        />
-      ) : null;
     const isdField =
       kind === 'purchaseBill' && !imported && party?.taxId ? (
         <SwitchField label={tr('purchases:isd.label')} description={tr('purchases:isd.hint')} value={!!draft.isdInvoice} onValueChange={(isdInvoice) => patch({ isdInvoice })} />
@@ -1564,11 +1560,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     ) : null;
 
     // Rows of equal columns on a desktop: three to a row, or four when that leaves no row short.
-    // `reserve` keeps empty slots for fields still to come, so the ones shown don't resize when they arrive.
-    const gridRows = (cells: React.ReactNode[], reserve = 0) => {
+    const gridRows = (cells: React.ReactNode[]) => {
       const list = cells.filter(Boolean);
-      const count = list.length + reserve;
-      const perRow = count % 3 === 0 || count % 4 !== 0 ? 3 : 4;
+      const perRow = list.length % 3 === 0 || list.length % 4 !== 0 ? 3 : 4;
       const rows: React.ReactNode[][] = [];
       for (let i = 0; i < list.length; i += perRow) rows.push(list.slice(i, i + perRow));
       return rows.map((row, r) => (
@@ -1612,7 +1606,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
     // Where it is supplied, in what currency, from which branch and to which address: closed to one line,
     // open by itself when it holds what needs a look (a consignee, a bill of entry, a shipping bill, a field to fix).
-    const supplyCells = [branchField, posField, currencyField, fxField];
+    const supplyCells = [branchField, posField, currencyField];
     const posState = INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode);
     const posName = posField
       ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
@@ -1638,8 +1632,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           open={!!shipTo || !!crossBorder || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
           badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
         >
-          {/* The exchange rate's slot is kept from the start, so picking a foreign currency doesn't squeeze the row. */}
-          {desktop ? gridRows(supplyCells, currencyField && !fxField ? 1 : 0) : supplyCells}
+          {desktop ? gridRows(supplyCells) : supplyCells}
           {/* An export's (or SEZ, or import) tax treatment, with where the goods go. */}
           {crossBorderBlock}
           {shipBlock}
@@ -1989,6 +1982,24 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   );
   const renderAdjustPopups = () => (
     <>
+      <Sheet
+        visible={adjusting === 'rate'}
+        onClose={closeAdjust}
+        title={tr('common:totals.exchangeRate')}
+        desktopWidth={420}
+        contentStyle={adjustBody}
+        footer={adjustFooter()}
+      >
+        <TextField
+          label={`1 ${draft.currency} → ${baseCurrency}`}
+          {...rateText}
+          keyboardType="decimal-pad"
+          icon="swap-horizontal"
+          autoFocus
+          hint={tr('sales:editor.rateStored')}
+        />
+      </Sheet>
+
       <Sheet
         visible={adjusting === 'discount'}
         onClose={closeAdjust}
