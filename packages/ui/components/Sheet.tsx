@@ -218,22 +218,22 @@ export function Sheet({
           {title ? (
             <View
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
                 paddingHorizontal: t.spacing.lg,
                 paddingTop: drawer ? t.spacing.lg : t.spacing.md,
                 paddingBottom: t.spacing.sm,
+                gap: 2,
+              }}
+            >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
                 gap: t.spacing.md,
               }}
             >
               <View style={{ flex: 1 }}>
                 <Text variant="title">{title}</Text>
-                {subtitle ? (
-                  <Text variant="small" tone="muted">
-                    {subtitle}
-                  </Text>
-                ) : null}
               </View>
               {titleAside}
               <Pressable
@@ -252,6 +252,13 @@ export function Sheet({
               >
                 <Icon name="close" size={17} color={t.c.muted} />
               </Pressable>
+            </View>
+            {/* The subtitle on a line of its own, the sheet's full width, under the title and the keys beside it. */}
+            {subtitle ? (
+              <Text variant="small" tone="muted">
+                {subtitle}
+              </Text>
+            ) : null}
             </View>
           ) : null}
 
