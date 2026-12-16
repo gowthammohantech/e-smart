@@ -648,6 +648,7 @@ export function SwitchField({
   onValueChange,
   disabled,
   style,
+  boxed,
 }: {
   label: string;
   description?: string;
@@ -655,8 +656,48 @@ export function SwitchField({
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Drawn like a field (label, a bordered box with the state and the switch, the description under it), to sit in a row of fields. */
+  boxed?: { on: string; off: string };
 }) {
   const t = useTheme();
+  const desktop = useIsDesktop();
+  const toggle = (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      // The input border’s grey: a pale line vanishes on a tinted card.
+      trackColor={{ true: t.c.primary, false: t.c.inputBorder }}
+      thumbColor='#FFFFFF'
+      // On the web the 'on' thumb defaults to green; keep it white like the rest.
+      {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
+      accessibilityLabel={label}
+    />
+  );
+  if (boxed) {
+    return (
+      <FieldShell label={label} hint={description} style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.spacing.sm,
+            backgroundColor: desktop ? t.c.paper : t.c.card2,
+            borderRadius: t.radius.md,
+            borderWidth: 1,
+            borderColor: t.c.inputBorder,
+            paddingHorizontal: t.spacing.md,
+            height: t.script === 'tamil' ? (desktop ? 46 : 52) : desktop ? 40 : 48,
+          }}
+        >
+          <Text style={{ flex: 1 }} tone={value ? 'default' : 'muted'} numberOfLines={1}>
+            {value ? boxed.on : boxed.off}
+          </Text>
+          {toggle}
+        </View>
+      </FieldShell>
+    );
+  }
   return (
     <View style={[{ gap: 2, paddingVertical: t.spacing.sm, opacity: disabled ? 0.5 : 1 }, style]}>
       {/* The switch rides on the title's line, so a description that changes with it (on / off) never moves it. */}
@@ -664,17 +705,7 @@ export function SwitchField({
         <Text variant="body" weight="500" style={{ flex: 1 }}>
           {label}
         </Text>
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          disabled={disabled}
-          // The input border's grey: a pale line vanishes on a tinted card.
-          trackColor={{ true: t.c.primary, false: t.c.inputBorder }}
-          thumbColor="#FFFFFF"
-          // On the web the "on" thumb defaults to green; keep it white like the rest.
-          {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
-          accessibilityLabel={label}
-        />
+        {toggle}
       </View>
       {description ? (
         <Text variant="caption" tone="muted">

@@ -2226,21 +2226,20 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         open={!!draft.reverseCharge || tdsOn || tcsOn}
         badge={tdsFromParty ? { label: tr('sales:editor.fold.partyDefault'), tone: 'info' } : undefined}
       >
-      {rcApplies ? (
-        <SwitchField
-          label={tr('sales:editor.reverseCharge')}
-          description={tr(isPurchase ? 'sales:editor.reverseChargeBillHint' : 'sales:editor.reverseChargeSaleHint')}
-          value={!!draft.reverseCharge}
-          onValueChange={(reverseCharge) => patch({ reverseCharge })}
-          // A return or note is under reverse charge exactly when its invoice was.
-          disabled={fromSource}
-        />
-      ) : null}
-      {/* TDS kept on a bill, TDS a customer deducts and its rate, TCS on an invoice: two to a row on a desktop. */}
+      {/* Reverse charge, TDS kept on a bill, TDS a customer deducts and its rate, TCS on an invoice: fields across the row on a desktop. */}
       <FieldGrid
-        columns={3}
-        fillLastRow={false}
         items={[
+          rcApplies ? (
+            <SwitchField
+              boxed={{ on: tr('sales:editor.fold.reverseCharge'), off: tr('sales:editor.fold.noReverseCharge') }}
+              label={tr('sales:editor.reverseCharge')}
+              description={tr(isPurchase ? 'sales:editor.reverseChargeBillHint' : 'sales:editor.reverseChargeSaleHint')}
+              value={!!draft.reverseCharge}
+              onValueChange={(reverseCharge) => patch({ reverseCharge })}
+              // A return or note is under reverse charge exactly when its invoice was.
+              disabled={fromSource}
+            />
+          ) : null,
           billTds ? (
             <View style={{ gap: t.spacing.xs }}>
               <PickerField
