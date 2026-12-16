@@ -1320,7 +1320,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         label={tr('common:documentEditor.dateLabel', { kind: kindName })}
         value={formatDate(draft.date)}
         editable={false}
-        icon="calendar-outline"
+        icon="lock-outline"
         hint={tr('sales:editor.dateKept')}
       />
     ) : (
@@ -1483,6 +1483,24 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
         />
         {shipTo ? (
+          desktop ? (
+            // A desktop has the room for the whole address in one row.
+            <FieldRow>
+              <TextField label={tr('sales:editor.shipTo.name')} value={shipTo.name ?? ''} onChangeText={(name) => patchShip({ name })} maxLength={100} />
+              <TextField
+                label={tr('sales:editor.shipTo.gstin')}
+                value={shipTo.gstin ?? ''}
+                onChangeText={(gstin) => patchShip({ gstin: gstin.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15) })}
+                autoCapitalize="characters"
+                maxLength={15}
+                error={shipLive.gstin}
+              />
+              <TextField label={tr('sales:editor.shipTo.address')} value={shipTo.address.line1} onChangeText={(line1) => patchShip({ line1 })} required />
+              <TextField label={tr('sales:editor.shipTo.city')} value={shipTo.address.city} onChangeText={(city) => patchShip({ city })} required />
+              <PickerField label={tr('sales:editor.shipTo.state')} value={shipTo.address.state} onPress={() => setShipStateOpen(true)} required />
+              <TextField label={tr('sales:editor.shipTo.pin')} value={shipTo.address.postalCode} onChangeText={(postalCode) => patchShip({ postalCode: postalCode.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" error={shipLive.postalCode} required />
+            </FieldRow>
+          ) : (
           <>
             <FieldRow>
               <TextField label={tr('sales:editor.shipTo.name')} value={shipTo.name ?? ''} onChangeText={(name) => patchShip({ name })} icon="account-outline" maxLength={100} />
@@ -1503,6 +1521,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               <TextField label={tr('sales:editor.shipTo.pin')} value={shipTo.address.postalCode} onChangeText={(postalCode) => patchShip({ postalCode: postalCode.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" error={shipLive.postalCode} required />
             </FieldRow>
           </>
+          )
         ) : null}
       </View>
     ) : null;
@@ -1590,10 +1609,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     // Where it is supplied, in what currency, from which branch and to which address: closed to one line,
     // open by itself when it holds what needs a look (a consignee, a bill of entry, a shipping bill, a field to fix).
     const supplyCells = [branchField, posField, currencyField, fxField];
+    const posState = INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode);
     const posName = posField
       ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
         ? tr('sales:editor.otherCountry')
-        : INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode)?.name
+        : posState
+          ? `${posState.name} (${posState.code})`
+          : undefined
       : undefined;
     const supplySummary = [
       posName,
@@ -1605,14 +1627,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       .join(' · ');
     const supplyToFix = Object.values(shipLive).filter(Boolean).length + (portCodeError || (showFieldErrors && portMissing) ? 1 : 0);
     const supplyFold =
-      supplyCells.some(Boolean) || shipBlock || boeBlock || isdField || shippingBillBlock ? (
+      supplyCells.some(Boolean) || crossBorderBlock || shipBlock || boeBlock || isdField || shippingBillBlock ? (
         <FoldRow
           title={tr('sales:editor.fold.supply')}
           summary={supplySummary}
-          open={!!shipTo || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
+          open={!!shipTo || !!crossBorder || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
           badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
         >
           {desktop ? gridRows(supplyCells) : supplyCells}
+          {/* An export's (or SEZ, or import) tax treatment, with where the goods go. */}
+          {crossBorderBlock}
           {shipBlock}
           {boeBlock}
           {shippingBillBlock}
@@ -1695,7 +1719,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
-      {crossBorderBlock}
       {desktop ? null : renderAddButtons()}
       {fromReturn ? (
         <Text variant="caption" tone="muted">
