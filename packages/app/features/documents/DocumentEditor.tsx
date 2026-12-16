@@ -3023,8 +3023,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
         <ConfirmDialog
           visible={confirmFinalize}
-          title={tr('common:documentEditor.finaliseTitle', { kind: kindName })}
-          message={tr('common:documentEditor.finaliseMessage', { kind: kindName })}
+          title={tr(sendAfter ? 'common:documentEditor.sendTitle' : 'common:documentEditor.finaliseTitle', { kind: kindName })}
+          message={tr(sendAfter ? 'common:documentEditor.sendMessage' : 'common:documentEditor.finaliseMessage', { kind: kindName })}
           confirmLabel={sendAfter ? tr('sales:editor.saveAndSend') : finaliseLabel}
           icon={sendAfter ? 'email-fast-outline' : 'check-decagram-outline'}
           onCancel={() => {

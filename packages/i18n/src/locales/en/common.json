@@ -98,6 +98,8 @@
     "numberLabel": "{{kind}} number",
     "finaliseTitle": "Finalise this {{kind, lowercase}}?",
     "finaliseMessage": "A permanent number will be assigned and the {{kind, lowercase}} can no longer be edited freely.",
+    "sendTitle": "Finalise and send this {{kind, lowercase}}?",
+    "sendMessage": "A permanent number will be assigned and the {{kind, lowercase}} can no longer be edited freely. Then you can email it to the customer.",
     "prefillMissingParty": "That customer was deleted. Pick another to continue.",
     "updatedIssued": "{{kind}} updated"
   },
