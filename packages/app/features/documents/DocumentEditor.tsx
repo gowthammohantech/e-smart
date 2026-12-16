@@ -96,6 +96,7 @@ import { expectedSaleTds } from '@esmart/core/domain/tds';
 import { panOfGstin } from '@esmart/core/domain/gstin';
 import { CostCentreField } from '../books/CostCentreField';
 import { BillableExpenses } from './BillableExpenses';
+import { FoldRow } from './FoldRow';
 import { CustomFieldsSection, customFieldErrors, useCustomFields } from '../customFields/CustomFieldsSection';
 import { VehicleField } from '../vehicles/VehicleField';
 import { taxChoice, taxProblem } from '../settings/taxChoice';
@@ -1535,6 +1536,84 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       </View>
     ) : null;
 
+    // Rows of equal columns on a desktop: three to a row, or four when that leaves no row short.
+    const gridRows = (cells: React.ReactNode[]) => {
+      const list = cells.filter(Boolean);
+      const perRow = list.length % 3 === 0 || list.length % 4 !== 0 ? 3 : 4;
+      const rows: React.ReactNode[][] = [];
+      for (let i = 0; i < list.length; i += perRow) rows.push(list.slice(i, i + perRow));
+      return rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg }}>
+          {Array.from({ length: perRow }, (_, i) => (
+            <View key={i} style={{ flex: 1, minWidth: 0 }}>
+              {row[i] ?? null}
+            </View>
+          ))}
+        </View>
+      ));
+    };
+    const boeFields = [
+      <TextField key="number" label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />,
+      <DateField key="date" label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />,
+      <TextField key="port" label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />,
+      <AmountField key="assessable" label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+      <AmountField key="igst" label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+      <AmountField key="cess" label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+    ];
+    const boeBlock = showBillOfEntry ? (
+      <View style={{ gap: t.spacing.sm }}>
+        <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
+        {desktop ? (
+          <>
+            <FieldRow>{boeFields.slice(0, 3)}</FieldRow>
+            <FieldRow>{boeFields.slice(3)}</FieldRow>
+          </>
+        ) : (
+          boeFields
+        )}
+      </View>
+    ) : null;
+    // An export invoice's shipping bill goes with where the goods are supplied.
+    const shippingBillBlock = showShippingBill ? (
+      <View style={{ gap: t.spacing.sm }}>
+        <Text variant="caption" tone="muted">{tr('sales:shippingBill.hint')}</Text>
+        {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
+      </View>
+    ) : null;
+
+    // Where it is supplied, in what currency, from which branch and to which address: closed to one line,
+    // open by itself when it holds what needs a look (a consignee, a bill of entry, a shipping bill, a field to fix).
+    const supplyCells = [branchField, posField, currencyField, fxField];
+    const posName = posField
+      ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
+        ? tr('sales:editor.otherCountry')
+        : INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode)?.name
+      : undefined;
+    const supplySummary = [
+      posName,
+      draft.currency,
+      branchField ? branch?.name : undefined,
+      shipsTo && party ? (shipTo ? tr('sales:editor.fold.shipsTo', { name: shipTo.name || party.name }) : tr('sales:editor.fold.shipsToBilling')) : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const supplyToFix = Object.values(shipLive).filter(Boolean).length + (portCodeError || (showFieldErrors && portMissing) ? 1 : 0);
+    const supplyFold =
+      supplyCells.some(Boolean) || shipBlock || boeBlock || isdField || shippingBillBlock ? (
+        <FoldRow
+          title={tr('sales:editor.fold.supply')}
+          summary={supplySummary}
+          open={!!shipTo || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
+          badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
+        >
+          {desktop ? gridRows(supplyCells) : supplyCells}
+          {shipBlock}
+          {boeBlock}
+          {shippingBillBlock}
+          {isdField}
+        </FoldRow>
+      ) : null;
+
     if (!desktop) {
       return (
         <View style={{ gap: t.spacing.lg }}>
@@ -1543,67 +1622,22 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {dueField}
           {validField}
           {supplierDocField}
-          {showBillOfEntry ? (
-            <View style={{ gap: t.spacing.sm }}>
-              <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
-              <TextField label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />
-              <DateField label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />
-              <TextField label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />
-              <AmountField label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-            </View>
-          ) : null}
-          {isdField}
           {referenceField}
-          {branchField}
-          {posField}
-          {shipBlock}
-          {currencyField}
           {noteReasonField}
           {returnReasonField}
           {directNoteBlock}
-          {fxField}
+          {supplyFold}
         </View>
       );
     }
 
-    // A desktop: who across the top, then the document's dates and numbers and where it is supplied,
-    // in rows of equal columns: three to a row, or four when that leaves no row short.
-    const fields = [dateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField, branchField, posField, currencyField, fxField].filter(Boolean);
-    const perRow = fields.length % 3 === 0 || fields.length % 4 !== 0 ? 3 : 4;
-    const fieldRows: React.ReactNode[][] = [];
-    for (let i = 0; i < fields.length; i += perRow) fieldRows.push(fields.slice(i, i + perRow));
+    // A desktop: who across the top, then the document's dates and numbers, then where it is supplied.
     return (
       <View style={{ gap: t.spacing.lg }}>
         {partyCard}
-        {fieldRows.map((row, r) => (
-          <View key={r} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg }}>
-            {Array.from({ length: perRow }, (_, i) => (
-              <View key={i} style={{ flex: 1, minWidth: 0 }}>
-                {row[i] ?? null}
-              </View>
-            ))}
-          </View>
-        ))}
-        {showBillOfEntry ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
-            <FieldRow>
-              <TextField label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />
-              <DateField label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />
-              <TextField label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />
-            </FieldRow>
-            <FieldRow>
-              <AmountField label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-            </FieldRow>
-          </View>
-        ) : null}
-        {shipBlock}
-        {isdField}
+        {gridRows([dateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField])}
         {directNoteBlock}
+        {supplyFold}
       </View>
     );
   };
@@ -1851,10 +1885,72 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // A vehicle goes with goods on the move; Free keeps no vehicles.
   const transportField = VEHICLE_KINDS.includes(kind) && hasVehicles(plan) ? <VehicleField value={draft.vehicleId} onChange={(vehicleId) => patch({ vehicleId })} /> : null;
 
-  const renderExtras = () => (
+  const renderExtras = () => {
+    // Tax: reverse charge, TDS and TCS, closed to one line; open by itself when any of them is on,
+    // the party's own TDS section included.
+    const rcApplies = taxContext.regime === 'GST' && TAX_KINDS.includes(kind) && !stockOnly;
+    const tdsCode = billTds ? (draft.tdsSection ?? party?.tdsSection) : saleSection;
+    const tdsOn = (billTds || saleTds) && !!tdsCode && tdsCode !== 'none';
+    const tcsApplies = kind === 'invoice' && hasTcs && tcsAskedOn(draft.date);
+    const tcsOn = tcsApplies && !!draft.tcsSection && draft.tcsSection !== 'none';
+    const taxSummary = [
+      rcApplies ? tr(draft.reverseCharge ? 'sales:editor.fold.reverseCharge' : 'sales:editor.fold.noReverseCharge') : undefined,
+      billTds || saleTds ? (tdsOn ? tr('sales:editor.fold.tds', { section: tdsSection(tdsCode!)?.label ?? tdsCode }) : tr('sales:editor.fold.noTds')) : undefined,
+      tcsApplies ? (tcsOn ? tr('sales:editor.fold.tcs', { section: tcsSection(draft.tcsSection!)?.label ?? draft.tcsSection }) : tr('sales:editor.fold.noTcs')) : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const tdsFromParty = tdsOn && draft.tdsSection === undefined;
+
+    // Notes and terms: open by itself once either holds more than the business's default terms.
+    const defaultTerms = tr('sales:editor.defaultTerms');
+    const ownTerms = !!draft.terms.trim() && draft.terms !== defaultTerms;
+    const notesSummary = [
+      tr(draft.notes.trim() ? 'sales:editor.fold.notesAdded' : 'sales:editor.fold.noNotes'),
+      tr(!draft.terms.trim() ? 'sales:editor.fold.noTerms' : ownTerms ? 'sales:editor.fold.ownTerms' : 'sales:editor.fold.defaultTerms'),
+    ].join(' · ');
+
+    // Cost centre, vehicle and the business's own fields: open by itself when one is filled in, or one needs fixing.
+    const showCentre = hasCostCentres || !!draft.costCentreId;
+    const filled = (v: unknown) => v !== undefined && v !== null && v !== '' && v !== false;
+    const filledCount = (draft.costCentreId ? 1 : 0) + (transportField && draft.vehicleId ? 1 : 0) + documentFields.filter((f) => filled(draft.customFields?.[f.id])).length;
+    const moreToFix = showFieldErrors ? Object.keys(fieldErrors).length : 0;
+    const moreSummary = [
+      [showCentre ? tr('sales:editor.fold.costCentre') : undefined, transportField ? tr('sales:editor.fold.vehicle') : undefined, documentFields.length ? tr('sales:editor.fold.customFields') : undefined]
+        .filter(Boolean)
+        .join(', '),
+      filledCount ? tr('sales:editor.fold.filled', { count: filledCount }) : tr('sales:editor.fold.nothingFilled'),
+    ].join(' · ');
+    const moreFold =
+      showCentre || transportField || documentFields.length ? (
+        <FoldRow
+          title={tr('sales:editor.fold.more')}
+          summary={moreSummary}
+          open={filledCount > 0 || moreToFix > 0}
+          badge={moreToFix ? { label: tr('sales:editor.fold.toFix', { count: moreToFix }), tone: 'danger' } : undefined}
+        >
+          {desktop ? (
+            <FieldGrid items={[showCentre ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null, transportField]} />
+          ) : (
+            <>
+              {showCentre ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null}
+              {transportField}
+            </>
+          )}
+          <CustomFieldsSection entity="document" values={draft.customFields ?? {}} onChange={(customFields) => patch({ customFields })} errors={showFieldErrors ? fieldErrors : undefined} />
+        </FoldRow>
+      ) : null;
+
+    return (
     <View style={{ gap: t.spacing.lg }}>
-      {/* Tax and bookkeeping details: kept off the first step so a phone's Who step is just who and when. */}
-      {taxContext.regime === 'GST' && TAX_KINDS.includes(kind) && !stockOnly ? (
+      {rcApplies || billTds || saleTds || tcsApplies ? (
+      <FoldRow
+        title={tr('sales:editor.fold.tax')}
+        summary={taxSummary}
+        open={!!draft.reverseCharge || tdsOn || tcsOn}
+        badge={tdsFromParty ? { label: tr('sales:editor.fold.partyDefault'), tone: 'info' } : undefined}
+      >
+      {rcApplies ? (
         <SwitchField
           label={tr('sales:editor.reverseCharge')}
           description={tr(isPurchase ? 'sales:editor.reverseChargeBillHint' : 'sales:editor.reverseChargeSaleHint')}
@@ -1921,23 +2017,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ) : null,
         ]}
       />
-
-      {desktop ? (
-        // Each only when it shows: the fields hide themselves when the business has none.
-        <FieldGrid
-          items={[
-            hasCostCentres || draft.costCentreId ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null,
-            transportField,
-          ]}
-        />
-      ) : (
-        <>
-          <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} />
-          {/* A vehicle goes with goods on the move, not on a quote or a note. */}
-          {transportField}
-        </>
-      )}
-      <CustomFieldsSection entity="document" values={draft.customFields ?? {}} onChange={(customFields) => patch({ customFields })} errors={showFieldErrors ? fieldErrors : undefined} />
+      </FoldRow>
+      ) : null}
       {/* Where the customer pays: the company's account, as the PDF prints it. Set in settings, not per document. */}
       {kind === 'invoice' || kind === 'quote' || kind === 'proforma' || kind === 'salesOrder' ? (
         <Card variant="flat" style={{ gap: t.spacing.sm }}>
@@ -2070,31 +2151,27 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </View>
       )}
 
-      <FieldRow>
-      <TextField
-        label={tr('sales:editor.notes')}
-        value={draft.notes}
-        onChangeText={(notes) => patch({ notes })}
-        hint={tr('sales:editor.notesHint')}
-        multiline
-      />
+      <FoldRow title={tr('sales:editor.fold.notesTerms')} summary={notesSummary} open={!!draft.notes.trim() || ownTerms}>
+        <FieldRow>
+          <TextField
+            label={tr('sales:editor.notes')}
+            value={draft.notes}
+            onChangeText={(notes) => patch({ notes })}
+            hint={tr('sales:editor.notesHint')}
+            multiline
+          />
 
-      <TextField
-        label={tr('sales:editor.terms')}
-        value={draft.terms}
-        onChangeText={(terms) => patch({ terms })}
-        placeholder={tr('sales:editor.termsPlaceholder')}
-        multiline
-      />
-      </FieldRow>
+          <TextField
+            label={tr('sales:editor.terms')}
+            value={draft.terms}
+            onChangeText={(terms) => patch({ terms })}
+            placeholder={tr('sales:editor.termsPlaceholder')}
+            multiline
+          />
+        </FieldRow>
+      </FoldRow>
 
-      {/* Below the notes: an export invoice's shipping bill, then how the document is taxed abroad. */}
-      {showShippingBill ? (
-        <View style={{ gap: t.spacing.sm }}>
-          <Text variant="caption" tone="muted">{tr('sales:shippingBill.hint')}</Text>
-          {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
-        </View>
-      ) : null}
+      {moreFold}
 
       {/* A desktop keeps the totals in the summary beside the form; shown here too, they'd be there twice. */}
       {desktop || stockOnly ? null : (
@@ -2113,7 +2190,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Card>
       )}
     </View>
-  );
+    );
+  };
 
   const renderReview = () => (
     <View style={{ gap: t.spacing.lg }}>
