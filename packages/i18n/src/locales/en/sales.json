@@ -24,7 +24,7 @@
     "section": {
       "who": "Who",
       "what": "What",
-      "taxTerms": "Tax & terms"
+      "taxTerms": "Tax & Terms"
     },
     "saveOptions": "More ways to save",
     "finaliseHint": "Finalise it with a permanent number",
@@ -39,10 +39,10 @@
       "upiQr": "UPI QR prints"
     },
     "fold": {
-      "supply": "Supply details",
+      "supply": "Supply Details",
       "tax": "Tax",
-      "notesTerms": "Notes & terms",
-      "more": "More details",
+      "notesTerms": "Notes & Terms",
+      "more": "More Details",
       "shipsToBilling": "ships to billing address",
       "shipsTo": "ships to {{name}}",
       "noReverseCharge": "No reverse charge",
