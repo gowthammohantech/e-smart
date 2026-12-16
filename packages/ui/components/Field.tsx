@@ -668,7 +668,8 @@ export function SwitchField({
           value={value}
           onValueChange={onValueChange}
           disabled={disabled}
-          trackColor={{ true: t.c.primary, false: t.c.line }}
+          // The input border's grey: a pale line vanishes on a tinted card.
+          trackColor={{ true: t.c.primary, false: t.c.inputBorder }}
           thumbColor="#FFFFFF"
           // On the web the "on" thumb defaults to green; keep it white like the rest.
           {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
