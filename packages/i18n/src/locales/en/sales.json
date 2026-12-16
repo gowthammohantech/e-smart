@@ -34,6 +34,8 @@
       "remove": "Remove",
       "bankChange": "Change",
       "shipsTo": "Ships to",
+      "done": "Done",
+      "off": "Off",
       "upiQr": "UPI QR prints"
     },
     "fold": {

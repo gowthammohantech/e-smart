@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@esmart/ui/components/Icon';
@@ -97,7 +97,7 @@ import { expectedSaleTds } from '@esmart/core/domain/tds';
 import { panOfGstin } from '@esmart/core/domain/gstin';
 import { CostCentreField } from '../books/CostCentreField';
 import { BillableExpenses } from './BillableExpenses';
-import { FoldRow } from './FoldRow';
+import { Collapse, FoldRow } from './FoldRow';
 import { CustomFieldsSection, customFieldErrors, useCustomFields } from '../customFields/CustomFieldsSection';
 import { VehicleField } from '../vehicles/VehicleField';
 import { taxChoice, taxProblem } from '../settings/taxChoice';
@@ -548,9 +548,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     }
   };
   const [discountText, setDiscountText] = useState(String(draft.documentDiscountValue || ''));
-  // The discount and charges fields in the totals, opened from their links before anything is typed.
-  const [discountOpen, setDiscountOpen] = useState(false);
-  const [chargesOpen, setChargesOpen] = useState(false);
+  // Which of the totals' editors is open: the discount on the total, or the charges.
+  const [adjusting, setAdjusting] = useState<'discount' | 'charges' | null>(null);
   // The menu beside the finalise button on a desktop: finalise, or finalise and send.
   const { setAnchor: setSaveAnchor, rect: saveRect, open: openSaveMenu, close: closeSaveMenu } = useMenuAnchor();
   const [roundOffText, setRoundOffText] = useState(
@@ -1928,103 +1927,135 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     </View>
   );
 
-  // What changes the total, kept beside it in the totals: a discount on the total and the charges, each behind
-  // its own link until it is used, and the round off.
-  const showDiscount = discountOpen || draft.documentDiscountValue > 0;
-  const showCharges = chargesOpen || draft.charges.minor !== 0;
+  // What changes the total, kept beside it in the totals. The discount and the charges each start as a link;
+  // once set, their own row in the totals opens their editor (a pencil beside it). The round off is a row
+  // with its switch.
+  const hasDiscount = draft.documentDiscountValue > 0;
+  const hasCharges = draft.charges.minor !== 0;
+  const discountLabel =
+    draft.documentDiscountMode === 'percent' ? `${tr('sales:editor.panel.addDiscount')} ${formatPercent(draft.documentDiscountValue)}` : tr('sales:editor.panel.addDiscount');
+  const adjustCard = (title: string, onRemove: () => void, body: React.ReactNode) => (
+    <View style={{ gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.c.line, backgroundColor: t.c.paper, marginVertical: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text variant="small" weight="700">
+          {title}
+        </Text>
+        <Pressable onPress={() => setAdjusting(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('common:component.close')}>
+          <Icon name="close" size={16} color={t.c.muted} />
+        </Pressable>
+      </View>
+      {body}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Button title={tr('sales:editor.panel.remove')} variant="ghost" size="sm" onPress={onRemove} style={{ paddingHorizontal: 0 }} />
+        <Button title={tr('sales:editor.panel.done')} size="sm" onPress={() => setAdjusting(null)} />
+      </View>
+    </View>
+  );
   const renderAdjust = () => (
-    <View style={{ gap: t.spacing.sm, marginTop: 4 }}>
-      {showDiscount ? (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text variant="caption" tone="muted" weight="600">{tr('sales:editor.discountOnTotal')}</Text>
-            <Button
-              title={tr('sales:editor.panel.remove')}
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                setDiscountText('');
-                patch({ documentDiscountValue: 0 });
-                setDiscountOpen(false);
+    <View style={{ gap: 6 }}>
+      <Collapse open={adjusting === 'discount'}>
+        {adjustCard(
+          tr('sales:editor.discountOnTotal'),
+          () => {
+            setDiscountText('');
+            patch({ documentDiscountValue: 0 });
+            setAdjusting(null);
+          },
+          <>
+            <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'stretch' }}>
+              <Segmented
+                options={[
+                  { value: 'percent', label: '%' },
+                  { value: 'amount', label: draft.currency },
+                ]}
+                value={draft.documentDiscountMode}
+                onChange={(v) => patch({ documentDiscountMode: v as 'percent' | 'amount' })}
+                style={{ width: 110, justifyContent: 'center' }}
+              />
+              <TextField
+                value={discountText}
+                onChangeText={(v) => {
+                  const clean = v.replace(/[^0-9.]/g, '');
+                  setDiscountText(clean);
+                  patch({ documentDiscountValue: Number(clean) || 0 });
+                }}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                accessibilityLabel={`${tr('sales:editor.discountOnTotal')} (${draft.documentDiscountMode === 'percent' ? '%' : draft.currency})`}
+                containerStyle={{ flex: 1 }}
+              />
+            </View>
+            {hasDiscount ? (
+              <Text variant="caption" tone="muted">
+                {`− ${formatMoney(totals.documentDiscount)}`}
+              </Text>
+            ) : null}
+          </>,
+        )}
+      </Collapse>
+
+      <Collapse open={adjusting === 'charges'}>
+        {adjustCard(
+          tr('sales:editor.chargesFor'),
+          () => {
+            setChargesText('');
+            patch({ charges: zero(draft.currency) });
+            setAdjusting(null);
+          },
+          <>
+            {/* What the charges are for, printed as their name. */}
+            <PickerField value={chargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
+            <AmountField
+              label={chargesLabel}
+              value={chargesText}
+              onChangeValue={(v) => {
+                setChargesText(v);
+                patch({ charges: fromMajor(v || '0', draft.currency) });
               }}
+              currency={draft.currency}
+              // From CHARGES_TAXED_FROM the charges are part of the taxable value (RULES 1.10).
+              hint={tr(draft.date >= CHARGES_TAXED_FROM ? 'sales:editor.otherChargesTaxedHint' : 'sales:editor.otherChargesHint')}
+              allowNegative
             />
-          </View>
-          <View style={{ flexDirection: 'row', gap: t.spacing.sm, alignItems: 'stretch' }}>
-            <Segmented
-              options={[
-                { value: 'percent', label: '%' },
-                { value: 'amount', label: draft.currency },
-              ]}
-              value={draft.documentDiscountMode}
-              onChange={(v) => patch({ documentDiscountMode: v as 'percent' | 'amount' })}
-              style={{ width: 110, justifyContent: 'center' }}
-            />
-            <TextField
-              value={discountText}
-              onChangeText={(v) => {
-                const clean = v.replace(/[^0-9.]/g, '');
-                setDiscountText(clean);
-                patch({ documentDiscountValue: Number(clean) || 0 });
-              }}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              accessibilityLabel={`${tr('sales:editor.discountOnTotal')} (${draft.documentDiscountMode === 'percent' ? '%' : draft.currency})`}
-              containerStyle={{ flex: 1 }}
-            />
-          </View>
+          </>,
+        )}
+      </Collapse>
+
+      {(!hasDiscount && adjusting !== 'discount') || (!hasCharges && adjusting !== 'charges') ? (
+        <View style={{ flexDirection: 'row', gap: t.spacing.md, flexWrap: 'wrap' }}>
+          {!hasDiscount && adjusting !== 'discount' ? (
+            <Pressable onPress={() => setAdjusting('discount')} accessibilityRole="button" hitSlop={6}>
+              <Text variant="small" tone="primary" weight="600">{`+ ${tr('sales:editor.panel.addDiscount')}`}</Text>
+            </Pressable>
+          ) : null}
+          {!hasCharges && adjusting !== 'charges' ? (
+            <Pressable onPress={() => setAdjusting('charges')} accessibilityRole="button" hitSlop={6}>
+              <Text variant="small" tone="primary" weight="600">{`+ ${tr('sales:editor.panel.addCharges')}`}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
-
-      {showCharges ? (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text variant="caption" tone="muted" weight="600">{tr('sales:editor.chargesFor')}</Text>
-            <Button
-              title={tr('sales:editor.panel.remove')}
-              variant="ghost"
-              size="sm"
-              onPress={() => {
-                setChargesText('');
-                patch({ charges: zero(draft.currency) });
-                setChargesOpen(false);
-              }}
-            />
-          </View>
-          {/* What the charges are for, printed as their name. */}
-          <PickerField value={chargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
-          <AmountField
-            label={chargesLabel}
-            value={chargesText}
-            onChangeValue={(v) => {
-              setChargesText(v);
-              patch({ charges: fromMajor(v || '0', draft.currency) });
-            }}
-            currency={draft.currency}
-            // From CHARGES_TAXED_FROM the charges are part of the taxable value (RULES 1.10).
-            hint={tr(draft.date >= CHARGES_TAXED_FROM ? 'sales:editor.otherChargesTaxedHint' : 'sales:editor.otherChargesHint')}
-            allowNegative
-          />
-        </View>
-      ) : null}
-
-      {!showDiscount || !showCharges ? (
-        <View style={{ flexDirection: 'row', gap: t.spacing.sm, flexWrap: 'wrap' }}>
-          {!showDiscount ? <Button title={tr('sales:editor.panel.addDiscount')} icon="plus" variant="ghost" size="sm" onPress={() => setDiscountOpen(true)} /> : null}
-          {!showCharges ? <Button title={tr('sales:editor.panel.addCharges')} icon="plus" variant="ghost" size="sm" onPress={() => setChargesOpen(true)} /> : null}
-        </View>
-      ) : null}
-
-      <SwitchField label={tr('sales:editor.roundOff')} value={draft.applyRoundOff} onValueChange={(applyRoundOff) => patch({ applyRoundOff })} />
-      {draft.applyRoundOff ? (
-        <View style={{ gap: t.spacing.sm }}>
-          <Segmented
-            options={[
-              { value: 'auto', label: tr('sales:editor.roundOffAuto') },
-              { value: 'manual', label: tr('sales:editor.roundOffManual') },
-            ]}
-            value={draft.roundOffManual ? 'manual' : 'auto'}
-            onChange={(v) => {
-              if (v === 'auto') {
+    </View>
+  );
+  // The round off in one row: its name, the switch, automatic or typed, and what it comes to.
+  const roundOffRow = (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
+        <Text variant="small" tone="muted">
+          {tr('common:totals.roundOff')}
+        </Text>
+        <Switch
+          value={draft.applyRoundOff}
+          onValueChange={(applyRoundOff) => patch({ applyRoundOff })}
+          trackColor={{ true: t.c.primary, false: t.c.line }}
+          thumbColor="#FFFFFF"
+          {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
+          accessibilityLabel={tr('sales:editor.roundOff')}
+        />
+        {draft.applyRoundOff ? (
+          <Pressable
+            onPress={() => {
+              if (draft.roundOffManual) {
                 setRoundOffText('');
                 patch({ roundOffManual: undefined });
               } else {
@@ -2034,25 +2065,55 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 patch({ roundOffManual: start });
               }
             }}
-            size="sm"
-          />
-          {draft.roundOffManual ? (
-            <AmountField
-              label={tr('sales:editor.roundOffAmount')}
-              value={roundOffText}
-              onChangeValue={(v) => {
-                setRoundOffText(v);
-                patch({ roundOffManual: fromMajor(v || '0', draft.currency) });
-              }}
-              currency={draft.currency}
-              hint={tr('sales:editor.roundOffAmountHint')}
-              error={roundOffError}
-              allowNegative
-            />
-          ) : null}
-        </View>
-      ) : null}
+            accessibilityRole="button"
+            accessibilityHint={tr(draft.roundOffManual ? 'sales:editor.roundOffAuto' : 'sales:editor.roundOffManual')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+          >
+            <Text variant="small" tone="primary" weight="600">
+              {tr(draft.roundOffManual ? 'sales:editor.roundOffManual' : 'sales:editor.roundOffAuto')}
+            </Text>
+            <Icon name="swap-horizontal" size={14} color={t.c.primary} />
+          </Pressable>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Text variant="small" weight="500" tone={draft.applyRoundOff ? 'default' : 'muted'} style={{ fontVariant: ['tabular-nums'] }}>
+          {draft.applyRoundOff ? formatMoney(totals.roundOff, { signed: true }) : tr('sales:editor.panel.off')}
+        </Text>
+      </View>
+      <Collapse open={draft.applyRoundOff && !!draft.roundOffManual}>
+        <AmountField
+          label={tr('sales:editor.roundOffAmount')}
+          value={roundOffText}
+          onChangeValue={(v) => {
+            setRoundOffText(v);
+            patch({ roundOffManual: fromMajor(v || '0', draft.currency) });
+          }}
+          currency={draft.currency}
+          hint={tr('sales:editor.roundOffAmountHint')}
+          error={roundOffError}
+          allowNegative
+        />
+      </Collapse>
     </View>
+  );
+  // The totals with all of the above: the same on the desktop's summary and a phone's.
+  const editableTotals = (compact?: boolean) => (
+    <TotalsPanel
+      totals={totals}
+      chargesLabel={chargesLabel}
+      currency={draft.currency}
+      baseCurrency={baseCurrency}
+      exchangeRate={draft.exchangeRate}
+      compact={compact}
+      tds={tdsRow}
+      itc={itcBreakup}
+      cess={cessRows}
+      adjust={renderAdjust()}
+      onEditDiscount={() => setAdjusting('discount')}
+      discountLabel={discountLabel}
+      onEditCharges={() => setAdjusting('charges')}
+      roundOff={roundOffRow}
+    />
   );
   // Where the customer pays: the company's account, as the PDF prints it, in one line under the totals.
   // Set in settings, not per document.
@@ -2241,18 +2302,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       {/* A desktop keeps the totals in the summary beside the form; shown here too, they'd be there twice. */}
       {desktop || stockOnly ? null : (
         <Card>
-          <TotalsPanel
-            totals={totals}
-            chargesLabel={chargesLabel}
-            currency={draft.currency}
-            baseCurrency={baseCurrency}
-            exchangeRate={draft.exchangeRate}
-            compact
-            tds={tdsRow}
-            itc={itcBreakup}
-            cess={cessRows}
-            adjust={renderAdjust()}
-          />
+          {editableTotals(true)}
           {bankLine}
         </Card>
       )}
@@ -2301,17 +2351,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
       {stockOnly ? null : (
       <Card>
-        <TotalsPanel
-          totals={totals}
-          chargesLabel={chargesLabel}
-          currency={draft.currency}
-          baseCurrency={baseCurrency}
-          exchangeRate={draft.exchangeRate}
-          tds={tdsRow}
-          itc={itcBreakup}
-          cess={cessRows}
-          adjust={renderAdjust()}
-        />
+        {editableTotals()}
         {bankLine}
       </Card>
       )}
