@@ -1645,23 +1645,55 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     );
   };
 
+  // Whether rates are typed with tax in them, for the whole document; a line can still differ.
+  // A stock-only return has no rates, and a credit note from a return takes the invoice's.
+  // On a desktop it sits in the items' heading; a phone keeps it above the lines.
+  const showRates = draft.lines.length > 0 && taxContext.regime !== 'NONE' && !stockOnly && !fromReturn;
+  const renderRatesSwitch = () => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, flexWrap: 'wrap' }}>
+      <Text variant="small" tone="muted" weight="500">
+        {tr('sales:editor.amountsAre')}
+      </Text>
+      <View style={{ minWidth: 240 }}>
+        <Segmented
+          options={[
+            { value: 'exclusive', label: tr('sales:editor.taxExclusive') },
+            { value: 'inclusive', label: tr('sales:editor.taxInclusive') },
+          ]}
+          // Neither is picked while the lines disagree.
+          value={inclusive === 'mixed' ? '' : inclusive}
+          onChange={(v) => setPricesIncludeTax(v === 'inclusive')}
+        />
+      </View>
+    </View>
+  );
+  const ratesMixed =
+    inclusive === 'mixed' ? (
+      <Text variant="caption" tone="warn">
+        {tr('sales:editor.taxMixed')}
+      </Text>
+    ) : null;
+  /* Add item and Select items are always both here on the grid, lines or none: under it on a desktop, as
+     the next line goes there, above the lines on a phone. Elsewhere, with no lines yet, the empty state's own
+     button is the one way to add; two would repeat. A credit note made from an invoice or a return credits
+     what it carried: nothing is added to it. */
+  const renderAddButtons = () =>
+    (blankLines || draft.lines.length > 0) && !noAddItems ? (
+      blankLines ? (
+        // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
+          <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
+        </View>
+      ) : (
+        <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
+      )
+    ) : null;
+
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
       {crossBorderBlock}
-      {/* Add item and Select items are always both here on the grid, lines or none. Elsewhere, with no lines
-          yet, the empty state's own button is the one way to add; two would repeat.
-          A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
-      {(blankLines || draft.lines.length > 0) && !noAddItems ? (
-        blankLines ? (
-          // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
-          <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-            <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
-            <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
-          </View>
-        ) : (
-          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
-        )
-      ) : null}
+      {desktop ? null : renderAddButtons()}
       {fromReturn ? (
         <Text variant="caption" tone="muted">
           {tr('sales:return.linesFromReturn')}
@@ -1670,32 +1702,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
       {kind === 'invoice' ? <BillableExpenses partyId={draft.partyId ?? undefined} currency={draft.currency} documentId={documentId} lines={draft.lines} onAdd={addLine} /> : null}
 
-      {/* Whether rates are typed with tax in them, for the whole document; a line can still differ.
-          A stock-only return has no rates, and a credit note from a return takes the invoice's. */}
-      {draft.lines.length > 0 && taxContext.regime !== 'NONE' && !stockOnly && !fromReturn ? (
-        <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, flexWrap: 'wrap' }}>
-            <Text variant="small" tone="muted" weight="500">
-              {tr('sales:editor.amountsAre')}
-            </Text>
-            <View style={{ minWidth: 240 }}>
-              <Segmented
-                options={[
-                  { value: 'exclusive', label: tr('sales:editor.taxExclusive') },
-                  { value: 'inclusive', label: tr('sales:editor.taxInclusive') },
-                ]}
-                // Neither is picked while the lines disagree.
-                value={inclusive === 'mixed' ? '' : inclusive}
-                onChange={(v) => setPricesIncludeTax(v === 'inclusive')}
-              />
-            </View>
+      {showRates ? (
+        desktop ? (
+          ratesMixed
+        ) : (
+          <View style={{ gap: 4 }}>
+            {renderRatesSwitch()}
+            {ratesMixed}
           </View>
-          {inclusive === 'mixed' ? (
-            <Text variant="caption" tone="warn">
-              {tr('sales:editor.taxMixed')}
-            </Text>
-          ) : null}
-        </View>
+        )
       ) : null}
 
       {draft.lines.length + shownBlanks.length === 0 ? (
@@ -1864,6 +1879,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {linesIssue}
         </Text>
       ) : null}
+
+      {desktop ? renderAddButtons() : null}
 
       {/* A desktop has the full totals beside the lines, kept in view; a phone shows them here.
           A stock-only return has no money to total: its credit note carries it. */}
@@ -2408,9 +2425,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                       ] as const
                     ).map(([key, body]) => (
                       <View key={key} style={{ gap: t.spacing.md }}>
-                        <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                          {tr(`common:editorStep.${key}` as 'common:editorStep.party')}
-                        </Text>
+                        {/* The items' heading carries the rates switch, saving it a row of its own. */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md, flexWrap: 'wrap' }}>
+                          <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                            {tr(`common:editorStep.${key}` as 'common:editorStep.party')}
+                          </Text>
+                          {key === 'items' && showRates ? renderRatesSwitch() : null}
+                        </View>
                         {body}
                       </View>
                     ))}
