@@ -3024,7 +3024,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         <ConfirmDialog
           visible={confirmFinalize}
           title={tr(sendAfter ? 'common:documentEditor.sendTitle' : 'common:documentEditor.finaliseTitle', { kind: kindName })}
-          message={tr(sendAfter ? 'common:documentEditor.sendMessage' : 'common:documentEditor.finaliseMessage', { kind: kindName })}
+          // With stock: says the tracked items move, as the phone's finalise note does.
+          message={tr(`common:documentEditor.${sendAfter ? 'sendMessage' : 'finaliseMessage'}${movesStock && hasInventory ? 'Stock' : ''}`, { kind: kindName })}
           confirmLabel={sendAfter ? tr('sales:editor.saveAndSend') : finaliseLabel}
           icon={sendAfter ? 'email-fast-outline' : 'check-decagram-outline'}
           // Left as it was: cleared now, the closing popup would change its words to Finalise's as it fades.
