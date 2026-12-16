@@ -1420,7 +1420,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       hasFx || draft.currency !== baseCurrency ? (
         <PickerField
           label={tr('sales:editor.currency')}
-          value={`${draft.currency}${draft.currency !== baseCurrency ? ` · 1 ${draft.currency} = ${draft.exchangeRate.toFixed(4)} ${baseCurrency}` : ''}`}
+          // The rate has its own field beside it.
+          value={draft.currency}
           onPress={() => setCurrencyOpen(true)}
           icon="cash-multiple"
           disabled={fromSource}
