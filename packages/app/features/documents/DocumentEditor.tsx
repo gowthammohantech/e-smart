@@ -1481,24 +1481,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
         />
         {shipTo ? (
-          desktop ? (
-            // A desktop has the room for the whole address in one row.
-            <FieldRow>
-              <TextField label={tr('sales:editor.shipTo.name')} value={shipTo.name ?? ''} onChangeText={(name) => patchShip({ name })} maxLength={100} />
-              <TextField
-                label={tr('sales:editor.shipTo.gstin')}
-                value={shipTo.gstin ?? ''}
-                onChangeText={(gstin) => patchShip({ gstin: gstin.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15) })}
-                autoCapitalize="characters"
-                maxLength={15}
-                error={shipLive.gstin}
-              />
-              <TextField label={tr('sales:editor.shipTo.address')} value={shipTo.address.line1} onChangeText={(line1) => patchShip({ line1 })} required />
-              <TextField label={tr('sales:editor.shipTo.city')} value={shipTo.address.city} onChangeText={(city) => patchShip({ city })} required />
-              <PickerField label={tr('sales:editor.shipTo.state')} value={shipTo.address.state} onPress={() => setShipStateOpen(true)} required />
-              <TextField label={tr('sales:editor.shipTo.pin')} value={shipTo.address.postalCode} onChangeText={(postalCode) => patchShip({ postalCode: postalCode.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" error={shipLive.postalCode} required />
-            </FieldRow>
-          ) : (
+          // Name and GSTIN, the street, then city, state and PIN: on a desktop and a phone alike.
           <>
             <FieldRow>
               <TextField label={tr('sales:editor.shipTo.name')} value={shipTo.name ?? ''} onChangeText={(name) => patchShip({ name })} icon="account-outline" maxLength={100} />
@@ -1519,7 +1502,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               <TextField label={tr('sales:editor.shipTo.pin')} value={shipTo.address.postalCode} onChangeText={(postalCode) => patchShip({ postalCode: postalCode.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" error={shipLive.postalCode} required />
             </FieldRow>
           </>
-          )
         ) : null}
       </View>
     ) : null;
