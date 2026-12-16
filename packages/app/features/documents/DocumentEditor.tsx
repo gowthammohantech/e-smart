@@ -1969,13 +1969,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       accessibilityRole="button"
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, opacity: pressed ? 0.6 : 1 })}
     >
+      {/* Blue, as the Discount and Charges links are: it opens its popup. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
-        <Text variant="small" tone="muted">
+        <Text variant="small" tone="primary" weight="600">
           {draft.applyRoundOff
             ? `${tr('common:totals.roundOff')} · ${tr(draft.roundOffManual ? 'sales:editor.roundOffManual' : 'sales:editor.roundOffAuto')}`
             : tr('common:totals.roundOff')}
         </Text>
-        <Icon name="pencil-outline" size={13} color={t.c.muted} />
+        <Icon name="pencil-outline" size={13} color={t.c.primary} />
       </View>
       <Text variant="small" weight="500" tone={draft.applyRoundOff ? 'default' : 'muted'} style={{ fontVariant: ['tabular-nums'] }}>
         {draft.applyRoundOff ? formatMoney(totals.roundOff, { signed: true }) : tr('sales:editor.panel.off')}
