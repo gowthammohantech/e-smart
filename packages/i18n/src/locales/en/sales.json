@@ -21,6 +21,11 @@
     "noSales": "No sales recorded yet"
   },
   "editor": {
+    "section": {
+      "who": "Who",
+      "what": "What",
+      "taxTerms": "Tax & terms"
+    },
     "saveOptions": "More ways to save",
     "finaliseHint": "Finalise it with a permanent number",
     "panel": {
@@ -28,6 +33,7 @@
       "addCharges": "Charges",
       "remove": "Remove",
       "bankChange": "Change",
+      "shipsTo": "Ships to",
       "upiQr": "UPI QR prints"
     },
     "fold": {

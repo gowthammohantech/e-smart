@@ -2262,6 +2262,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ...(draft.validUntil ? [{ label: tr('sales:editor.validUntil'), value: formatDate(draft.validUntil) }] : []),
           { label: stockOnly ? tr('sales:return.returnTo') : tr('sales:editor.branch'), value: branch?.name ?? '—' },
           { label: tr('sales:editor.lines'), value: String(draft.lines.length) },
+          ...(shipsTo && draft.shipTo ? [{ label: tr('sales:editor.panel.shipsTo'), value: draft.shipTo.address.city || draft.shipTo.name || '—' }] : []),
           ...(stockOnly ? [{ label: tr('sales:return.reason'), value: draft.returnReason ? tr(`sales:return.reasonOption.${draft.returnReason}`) : '—' }] : []),
         ].map((r) => (
           <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -2292,8 +2293,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       </Card>
       )}
 
-      {/* Shown on the draft too, not only when finalising. */}
-      {creditNotice ? (
+      {/* Shown on the draft too, not only when finalising; a desktop shows it above the form. */}
+      {creditNotice && !desktop ? (
         <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md }}>
           <Icon name={creditBlocked ? 'cancel' : 'alert-outline'} size={19} color={creditBlocked ? t.c.bad : t.c.warn} />
           <Text variant="caption" tone={creditBlocked ? 'bad' : 'warn'} style={{ flex: 1, lineHeight: 18 }}>
@@ -2302,6 +2303,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Card>
       ) : null}
 
+      {/* A desktop says this in the finalise button's menu and keeps the summary short. */}
+      {desktop ? null : (
       <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md }}>
         <Icon name="information-outline" size={19} color={t.c.muted} />
         <Text variant="caption" tone="muted" style={{ flex: 1, lineHeight: 18 }}>
@@ -2309,6 +2312,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {tr(movesStock && hasInventory ? 'sales:editor.finaliseNoteStock' : 'sales:editor.finaliseNote')}
         </Text>
       </Card>
+      )}
     </View>
   );
 
@@ -2449,23 +2453,32 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 // The totals and what's left to fill in stay beside a long list of lines.
                 stickySide
                 main={
-                  <View style={{ gap: t.spacing.xxl }}>
+                  <View style={{ gap: t.spacing.xl }}>
+                    {/* Above the form, not in the summary, so the summary keeps its height. */}
+                    {creditNotice ? (
+                      <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md, borderWidth: 1, borderColor: creditBlocked ? t.c.bad : t.c.warn }}>
+                        <Icon name={creditBlocked ? 'cancel' : 'alert-outline'} size={19} color={creditBlocked ? t.c.bad : t.c.warn} />
+                        <Text variant="small" tone={creditBlocked ? 'bad' : 'warn'} style={{ flex: 1 }}>
+                          {creditNotice}
+                        </Text>
+                      </Card>
+                    ) : null}
                     {(
                       [
-                        ['party', renderParty()],
-                        ['items', renderItems()],
-                        ['extras', renderExtras()],
+                        ['who', renderParty()],
+                        ['what', renderItems()],
+                        ['taxTerms', renderExtras()],
                       ] as const
                     ).map(([key, body]) => (
-                      <View key={key} style={{ gap: t.spacing.md }}>
-                        {/* The items' heading carries the rates switch, saving it a row of its own. */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md, flexWrap: 'wrap' }}>
+                      <View key={key} style={{ gap: t.spacing.sm }}>
+                        {/* What's heading carries the rates switch, saving it a row of its own. */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md, flexWrap: 'wrap', minHeight: 36 }}>
                           <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                            {tr(`common:editorStep.${key}` as 'common:editorStep.party')}
+                            {tr(`sales:editor.section.${key}`)}
                           </Text>
-                          {key === 'items' && showRates ? renderRatesSwitch() : null}
+                          {key === 'what' && showRates ? renderRatesSwitch() : null}
                         </View>
-                        {body}
+                        <Card>{body}</Card>
                       </View>
                     ))}
                   </View>
