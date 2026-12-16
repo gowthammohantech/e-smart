@@ -1161,7 +1161,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     // A held draft isn't sent: it goes out once it is approved and issued.
     // A newly issued invoice also asks there what it still needs: its e-invoice and e-way bill.
     else {
-      const query = [issued && sendAfter ? 'send=email' : '', issued && kind === 'invoice' && !editingIssued ? 'next=compliance' : ''].filter(Boolean).join('&');
+      const query = [finalize && issued && sendAfter ? 'send=email' : '', issued && kind === 'invoice' && !editingIssued ? 'next=compliance' : ''].filter(Boolean).join('&');
       router.replace(`${detailRouteFor(kind, id)}${query ? `?${query}` : ''}` as never);
     }
   };
@@ -3027,10 +3027,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           message={tr(sendAfter ? 'common:documentEditor.sendMessage' : 'common:documentEditor.finaliseMessage', { kind: kindName })}
           confirmLabel={sendAfter ? tr('sales:editor.saveAndSend') : finaliseLabel}
           icon={sendAfter ? 'email-fast-outline' : 'check-decagram-outline'}
-          onCancel={() => {
-            setConfirmFinalize(false);
-            setSendAfter(false);
-          }}
+          // Left as it was: cleared now, the closing popup would change its words to Finalise's as it fades.
+          // Each way in sets it afresh, and only a finalise sends.
+          onCancel={() => setConfirmFinalize(false)}
           onConfirm={() => {
             setConfirmFinalize(false);
             void save(true);
