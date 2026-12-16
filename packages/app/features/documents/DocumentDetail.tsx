@@ -1758,7 +1758,13 @@ ${url}`;
       <ConfirmDialog
         visible={confirmFinalize}
         title={tr('common:documentEditor.finaliseTitle', { kind: kindName })}
-        message={tr('common:documentEditor.finaliseMessage', { kind: kindName })}
+        // With stock, as the editor says it: the kinds that move it, on a plan that tracks it, unless its source already did.
+        message={tr(
+          ['invoice', 'delivery', 'goodsReceipt', 'purchaseBill', 'salesReturn', 'purchaseReturn'].includes(doc.kind) && hasInventory && !sourceMoved
+            ? 'common:documentEditor.finaliseMessageStock'
+            : 'common:documentEditor.finaliseMessage',
+          { kind: kindName },
+        )}
         confirmLabel={finaliseLabel}
         icon="check-decagram-outline"
         onCancel={() => setConfirmFinalize(false)}
