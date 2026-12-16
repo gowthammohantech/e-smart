@@ -21,6 +21,13 @@
     "noSales": "No sales recorded yet"
   },
   "editor": {
+    "panel": {
+      "addDiscount": "Discount",
+      "addCharges": "Charges",
+      "remove": "Remove",
+      "bankChange": "Change",
+      "upiQr": "UPI QR prints"
+    },
     "fold": {
       "supply": "Supply details",
       "tax": "Tax",

@@ -55,6 +55,7 @@ export function TotalsPanel({
   itc,
   cess,
   chargesLabel,
+  adjust,
 }: {
   totals: DocumentTotals;
   /** The charges row's name (freight, packing…); other charges when unset. */
@@ -72,6 +73,8 @@ export function TotalsPanel({
   baseCurrency?: string;
   exchangeRate?: number;
   compact?: boolean;
+  /** Controls that change the total (discount, charges, round off), shown just above it. */
+  adjust?: React.ReactNode;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -114,6 +117,8 @@ export function TotalsPanel({
       {!isZero(totals.roundOff) ? (
         <Row label={tr('common:totals.roundOff')} value={formatMoney(totals.roundOff, { signed: true })} />
       ) : null}
+
+      {adjust}
 
       <View style={{ height: 1, backgroundColor: t.c.line, marginVertical: 4 }} />
 
