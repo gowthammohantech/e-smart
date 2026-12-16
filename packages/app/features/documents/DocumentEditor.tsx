@@ -1564,9 +1564,11 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     ) : null;
 
     // Rows of equal columns on a desktop: three to a row, or four when that leaves no row short.
-    const gridRows = (cells: React.ReactNode[]) => {
+    // `reserve` keeps empty slots for fields still to come, so the ones shown don't resize when they arrive.
+    const gridRows = (cells: React.ReactNode[], reserve = 0) => {
       const list = cells.filter(Boolean);
-      const perRow = list.length % 3 === 0 || list.length % 4 !== 0 ? 3 : 4;
+      const count = list.length + reserve;
+      const perRow = count % 3 === 0 || count % 4 !== 0 ? 3 : 4;
       const rows: React.ReactNode[][] = [];
       for (let i = 0; i < list.length; i += perRow) rows.push(list.slice(i, i + perRow));
       return rows.map((row, r) => (
@@ -1636,7 +1638,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           open={!!shipTo || !!crossBorder || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
           badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
         >
-          {desktop ? gridRows(supplyCells) : supplyCells}
+          {/* The exchange rate's slot is kept from the start, so picking a foreign currency doesn't squeeze the row. */}
+          {desktop ? gridRows(supplyCells, currencyField && !fxField ? 1 : 0) : supplyCells}
           {/* An export's (or SEZ, or import) tax treatment, with where the goods go. */}
           {crossBorderBlock}
           {shipBlock}
