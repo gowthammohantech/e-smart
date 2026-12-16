@@ -1710,6 +1710,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
           <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
           <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
+          {/* A line with no catalogue item, typed in the line editor; added only when saved there. */}
+          <Button title={tr('sales:editor.oneOffLine')} icon="pencil-plus-outline" variant="secondary" onPress={() => setEditingLine(newLineInclusive(blankLine(draft.currency, taxCategories), draft))} />
         </View>
       ) : (
         <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
@@ -2220,6 +2222,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       ) : null}
       {/* TDS kept on a bill, TDS a customer deducts and its rate, TCS on an invoice: two to a row on a desktop. */}
       <FieldGrid
+        columns={3}
+        fillLastRow={false}
         items={[
           billTds ? (
             <View style={{ gap: t.spacing.xs }}>
