@@ -482,7 +482,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // The line whose item is being swapped: the item picker opens for one item, to put in its place.
   const [swapLineId, setSwapLineId] = useState<string | null>(null);
   // The grid's empty lines (Add item puts one under the others), and the one whose dropdown opened the picker.
-  const [blankRows, setBlankRows] = useState<string[]>([]);
+  // One to start with, so a new document opens on an item dropdown rather than an empty state.
+  const [blankRows, setBlankRows] = useState<string[]>(() => [uid('blank')]);
   const [blankPickId, setBlankPickId] = useState<string | null>(null);
   const [focusBlank, setFocusBlank] = useState<{ id: string; at: number } | null>(null);
   // The pickers search the server, so a long customer or item list needn't be on the device.
@@ -1699,8 +1700,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         {tr('sales:editor.taxMixed')}
       </Text>
     ) : null;
-  /* Add item and Select items are always both here on the grid, lines or none: under it on a desktop, as
-     the next line goes there, above the lines on a phone. Elsewhere, with no lines yet, the empty state's own
+  /* Add item and Select items are always both here on the grid, lines or none: at the right of the What
+     heading on a desktop, above the lines on a phone. Elsewhere, with no lines yet, the empty state's own
      button is the one way to add; two would repeat. A credit note made from an invoice or a return credits
      what it carried: nothing is added to it. */
   const renderAddButtons = () =>
@@ -1708,10 +1709,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       blankLines ? (
         // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
         <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
-          <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
+          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" size="sm" onPress={addBlankRow} />
+          <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" size="sm" onPress={() => setItemOpen(true)} />
           {/* A line with no catalogue item, typed in the line editor; added only when saved there. */}
-          <Button title={tr('sales:editor.oneOffLine')} icon="pencil-plus-outline" variant="secondary" onPress={() => setEditingLine(newLineInclusive(blankLine(draft.currency, taxCategories), draft))} />
+          <Button title={tr('sales:editor.oneOffLine')} icon="pencil-plus-outline" variant="secondary" size="sm" onPress={() => setEditingLine(newLineInclusive(blankLine(draft.currency, taxCategories), draft))} />
         </View>
       ) : (
         <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
@@ -1907,7 +1908,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Text>
       ) : null}
 
-      {desktop ? renderAddButtons() : null}
 
       {/* A desktop has the full totals beside the lines, kept in view; a phone shows them here.
           A stock-only return has no money to total: its credit note carries it. */}
@@ -2543,7 +2543,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                           <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
                             {tr(`sales:editor.section.${key}`)}
                           </Text>
-                          {key === 'what' && showRates ? renderRatesSwitch() : null}
+                          {/* The rates switch and the buttons that add lines, at the right of the What heading. */}
+                          {key === 'what' ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {showRates ? renderRatesSwitch() : null}
+                              {renderAddButtons()}
+                            </View>
+                          ) : null}
                         </View>
                         <Card>{body}</Card>
                       </View>
