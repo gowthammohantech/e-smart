@@ -21,6 +21,8 @@
     "noSales": "No sales recorded yet"
   },
   "editor": {
+    "saveOptions": "More ways to save",
+    "finaliseHint": "Finalise it with a permanent number",
     "panel": {
       "addDiscount": "Discount",
       "addCharges": "Charges",

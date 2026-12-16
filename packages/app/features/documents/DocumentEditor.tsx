@@ -14,6 +14,7 @@ import { Stepper } from '@esmart/ui/components/Stepper';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { TotalsPanel } from '@esmart/ui/components/TotalsPanel';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
+import { Menu, MenuItem, useMenuAnchor } from '@esmart/ui/components/Menu';
 import { useToast, useToastClearance } from '@esmart/ui/components/Toast';
 import { AmountField, PickerField, QuantityStepper, Segmented, SwitchField, TextField } from '@esmart/ui/components/Field';
 import { useDecimalText } from '../../components/useDecimalText';
@@ -550,6 +551,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // The discount and charges fields in the totals, opened from their links before anything is typed.
   const [discountOpen, setDiscountOpen] = useState(false);
   const [chargesOpen, setChargesOpen] = useState(false);
+  // The menu beside the finalise button on a desktop: finalise, or finalise and send.
+  const { setAnchor: setSaveAnchor, rect: saveRect, open: openSaveMenu, close: closeSaveMenu } = useMenuAnchor();
   const [roundOffText, setRoundOffText] = useState(
     draft.roundOffManual ? String(toMajor(draft.roundOffManual)) : '',
   );
@@ -2337,6 +2340,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
    * for one item; Select items opens it straight away to tick several. Only where items come from the
    * catalogue: a return, a note against its invoice or a stock-only return picks from what it answers to.
    */
+  // Finalising waits on the party, a line and a note's reason; Save & send sits in the finalise button's menu.
+  const finaliseOff = saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing;
+  const sendInMenu = !editingIssued && canSend && !onSaved;
   const blankLines = desktop && !noAddItems && !(sourceDoc || debitSplits || fromReturn || stockOnly);
   const shownBlanks = blankLines ? blankRows : [];
   const addBlankRow = () => {
@@ -2389,17 +2395,44 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                     <Button shortcut="S" title={tr('sales:editor.saveDraft')} variant="ghost" onPress={() => void save(false)} loading={saving} disabled={saveHeld || nothingToSave || !draft.partyId} />
-                    <Button
-                      shortcut="Enter"
-                      title={finaliseLabel}
-                      icon="check-decagram-outline"
-                      onPress={() => {
-                        setSendAfter(false);
-                        requestFinalize();
-                      }}
-                      loading={saving}
-                      disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
-                    />
+                    {/* Finalise, with Save & send in the menu beside it. */}
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                      <Button
+                        shortcut="Enter"
+                        title={finaliseLabel}
+                        icon="check-decagram-outline"
+                        onPress={() => {
+                          setSendAfter(false);
+                          requestFinalize();
+                        }}
+                        loading={saving}
+                        disabled={finaliseOff}
+                        style={sendInMenu ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : undefined}
+                      />
+                      {sendInMenu ? (
+                        <View ref={setSaveAnchor} collapsable={false} style={{ marginLeft: 1 }}>
+                          <Pressable
+                            onPress={openSaveMenu}
+                            disabled={finaliseOff}
+                            accessibilityRole="button"
+                            accessibilityLabel={tr('sales:editor.saveOptions')}
+                            accessibilityState={{ disabled: finaliseOff, expanded: !!saveRect }}
+                            style={({ pressed }) => ({
+                              flex: 1,
+                              paddingHorizontal: 10,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderTopRightRadius: t.radius.md,
+                              borderBottomRightRadius: t.radius.md,
+                              backgroundColor: pressed ? t.c.primaryPressed : t.c.primary,
+                              opacity: finaliseOff ? 0.5 : 1,
+                            })}
+                          >
+                            <Icon name="chevron-down" size={18} color={t.c.onPrimary} />
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
                   )
                 ),
@@ -2440,24 +2473,28 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 side={renderReview()}
               />
             </ScrollView>
-            {/* Save & send floats at the bottom right while the form scrolls under it: the button
-                alone, no bar across the page, so nothing on the left is covered. */}
-            {!editingIssued && canSend && !onSaved ? (
-              <View style={[{ position: 'absolute', right: t.spacing.lg, bottom: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.c.paper }, t.shadow.fab]}>
-                <Button
-                  title={tr('sales:editor.saveAndSend')}
-                  tooltip={tr('sales:editor.saveAndSendHint')}
-                  icon="email-fast-outline"
-                  variant="secondary"
-                  onPress={() => {
-                    setSendAfter(true);
-                    requestFinalize();
-                  }}
-                  loading={saving}
-                  disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
-                />
-              </View>
-            ) : null}
+            <Menu anchor={saveRect} onClose={closeSaveMenu} align="right" width={300}>
+              <MenuItem
+                icon="check-decagram-outline"
+                label={finaliseLabel}
+                description={tr('sales:editor.finaliseHint')}
+                onPress={() => {
+                  closeSaveMenu();
+                  setSendAfter(false);
+                  requestFinalize();
+                }}
+              />
+              <MenuItem
+                icon="email-fast-outline"
+                label={tr('sales:editor.saveAndSend')}
+                description={tr('sales:editor.saveAndSendHint')}
+                onPress={() => {
+                  closeSaveMenu();
+                  setSendAfter(true);
+                  requestFinalize();
+                }}
+              />
+            </Menu>
           </>
         ) : (
           <>
