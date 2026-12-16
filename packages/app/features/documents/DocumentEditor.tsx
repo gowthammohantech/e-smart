@@ -1938,8 +1938,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const discountLabel =
     draft.documentDiscountMode === 'percent' ? `${tr('sales:editor.panel.addDiscount')} ${formatPercent(draft.documentDiscountValue)}` : tr('sales:editor.panel.addDiscount');
   const closeAdjust = () => setAdjusting(null);
+  // The popups' body: the sheet adds no side padding of its own.
+  const adjustBody = { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.sm };
   const adjustFooter = (onRemove?: () => void) => (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: onRemove ? 'space-between' : 'flex-end', gap: t.spacing.md }}>
+    <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: onRemove ? 'space-between' : 'flex-end', gap: t.spacing.md }}>
       {onRemove ? <Button title={tr('sales:editor.panel.remove')} variant="ghost" onPress={onRemove} /> : null}
       <Button title={tr('sales:editor.panel.done')} onPress={closeAdjust} />
     </View>
@@ -1987,6 +1989,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onClose={closeAdjust}
         title={tr('sales:editor.discountOnTotal')}
         desktopWidth={420}
+        contentStyle={adjustBody}
         footer={adjustFooter(
           hasDiscount
             ? () => {
@@ -2035,6 +2038,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onClose={closeAdjust}
         title={tr('sales:editor.chargesFor')}
         desktopWidth={420}
+        contentStyle={adjustBody}
         footer={adjustFooter(
           hasCharges
             ? () => {
@@ -2063,7 +2067,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </View>
       </Sheet>
 
-      <Sheet visible={adjusting === 'roundOff'} onClose={closeAdjust} title={tr('common:totals.roundOff')} desktopWidth={420} footer={adjustFooter()}>
+      <Sheet visible={adjusting === 'roundOff'} onClose={closeAdjust} title={tr('common:totals.roundOff')} desktopWidth={420} contentStyle={adjustBody} footer={adjustFooter()}>
         <View style={{ gap: t.spacing.md }}>
           <SwitchField label={tr('sales:editor.roundOff')} description={tr('sales:editor.roundOffHint')} value={draft.applyRoundOff} onValueChange={(applyRoundOff) => patch({ applyRoundOff })} />
           {draft.applyRoundOff ? (
