@@ -941,6 +941,9 @@
     "adjust": "Adjust Against Invoice",
     "refund": "Refund",
     "refundsTitle": "Refunded out of this note",
+    "emptyTitle": "Paid back out of a credit note",
+    "emptyBody": "This refund settles no invoice: it pays the customer the credit left on the credit note.",
+    "of": "Refund of credit note {{number}}",
     "sheet": {
       "title": "Refund the credit note",
       "subtitle": "Out of {{number}}: {{amount}} of credit left",
