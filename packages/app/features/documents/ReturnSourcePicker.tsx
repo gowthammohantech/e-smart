@@ -10,6 +10,11 @@ import { SearchBar } from '@esmart/ui/components/SearchBar';
 import { Button } from '@esmart/ui/components/Button';
 import { Checkbox } from '@esmart/ui/components/Checkbox';
 import { DocumentRow } from '@esmart/ui/components/DocumentRow';
+import { Cell, DataTable } from '@esmart/ui/components/DataTable';
+import { Avatar } from '@esmart/ui/components/Avatar';
+import { StatusBadge } from '@esmart/ui/components/Badge';
+import { formatDate } from '@esmart/core/lib/date';
+import { pagedTableProps } from '../../components/pagedTable';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { Sheet } from '@esmart/ui/components/Sheet';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
@@ -198,6 +203,55 @@ function SourceList({ kind }: { kind: AgainstSource }) {
           </View>
         ) : null}
       </View>
+      {desktop ? (
+        // A desktop lists them as a table: number, party, date and the supplier's own number each in a column.
+        <View style={{ flex: 1, paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.lg }}>
+          <DataTable
+            columns={[
+              { key: 'number', header: tr('common:table.number'), width: 170, render: (r) => <Cell weight="600">{r.doc.number}</Cell> },
+              {
+                key: 'party',
+                header: tr(purchase ? 'common:table.supplier' : 'common:table.customer'),
+                flex: 2,
+                render: (r) => (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, maxWidth: '100%' }}>
+                    <Avatar name={r.partyName} size={26} />
+                    <Cell>{r.partyName}</Cell>
+                  </View>
+                ),
+              },
+              { key: 'date', header: tr('common:table.date'), width: 130, render: (r) => <Cell tone="muted">{formatDate(r.doc.date, 'dd MMM yyyy')}</Cell> },
+              ...(purchase
+                ? [{ key: 'theirNo', header: tr('sales:returnPicker.theirNo'), flex: 1, render: (r: (typeof rows)[number]) => <Cell tone="muted">{r.doc.supplierDocNumber || '—'}</Cell> }]
+                : []),
+              {
+                key: 'status',
+                header: tr('common:table.status'),
+                width: 140,
+                render: (r) =>
+                  pickedId === r.doc.id ? <ActivityIndicator color={t.c.muted} size="small" /> : <StatusBadge status={r.doc.status as DocStatus} size="sm" />,
+              },
+              {
+                key: 'amount',
+                header: tr('common:table.amount'),
+                width: 160,
+                align: 'right',
+                render: (r) => (
+                  <Cell weight="700" mono>
+                    {formatMoney(r.doc.grandTotal as Money)}
+                  </Cell>
+                ),
+              },
+            ]}
+            rows={rows}
+            rowKey={(r) => r.doc.id}
+            onRowPress={(r) => (busy ? undefined : void pick(r.doc.id))}
+            rowLabel={(r) => `${r.doc.number}, ${r.partyName}, ${formatMoney(r.doc.grandTotal as Money)}`}
+            {...pagedTableProps(pages, tr('common:table.loadFailed'), `note-source-${kind}`)}
+            empty={<EmptyState icon="file-search-outline" title={tr('sales:returnPicker.empty')} compact />}
+          />
+        </View>
+      ) : (
       <FlatList
         data={rows}
         keyExtractor={(r) => r.doc.id}
@@ -256,6 +310,7 @@ function SourceList({ kind }: { kind: AgainstSource }) {
           </View>
         )}
       />
+      )}
 
       <SelectSheet
         visible={partyOpen}

@@ -768,6 +768,7 @@
     "customer": "Customer",
     "supplier": "Supplier",
     "clearParty": "Clear Filter",
+    "theirNo": "Supplier Doc No.",
     "linesTitle": "Which lines?",
     "linesSubtitle": "{{number}} · {{party}}",
     "linesHint": "Untick the lines this doesn't cover. You can still change quantities and amounts in the draft.",
