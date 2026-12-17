@@ -427,6 +427,29 @@ export function groupAmountText(value: string, currency: string): string {
   return `${sign}${formatNumber(Number(int), 0, currencyMeta(currency).grouping)}${dec}`;
 }
 
+/**
+ * A number box's text one up or down, for the Up / Down arrow keys: never below 0 nor past `max`,
+ * with as many decimals as were typed. Undefined when it stays as it is.
+ */
+export function stepNumberText(text: string, delta: 1 | -1, max?: number): string | undefined {
+  const q = Number(text) || 0;
+  const dec = text.includes('.') ? Math.min(text.length - text.indexOf('.') - 1, 6) : 0;
+  const next = Math.max(0, Number((q + delta).toFixed(dec)));
+  const bounded = max !== undefined ? Math.min(next, max) : next;
+  return bounded === q ? undefined : String(bounded);
+}
+
+/** An onKeyPress that steps a number box by one on Up / Down, rather than moving the caret. */
+export function arrowStep(text: string, onChange: (next: string) => void, max?: number) {
+  return (e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+    const key = e.nativeEvent.key;
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+    e.preventDefault?.();
+    const next = stepNumberText(text, key === 'ArrowUp' ? 1 : -1, max);
+    if (next !== undefined) onChange(next);
+  };
+}
+
 export function AmountField({
   label,
   value,
@@ -442,11 +465,14 @@ export function AmountField({
   allowNegative,
   align = 'left',
   locked,
+  arrowKeys,
 }: {
   label?: string;
   value: string;
   onChangeValue: (v: string) => void;
   currency: string;
+  /** Up / Down arrow keys step it by one (a rate), up to `max` when given. */
+  arrowKeys?: { max?: number };
   /** `right` lines the figure up under a right-aligned column heading, as in a ledger grid. */
   align?: 'left' | 'right';
   /** Accept a leading "-" (signed adjustments). */
@@ -518,6 +544,14 @@ export function AmountField({
           // Locked: not clicked or tabbed into, so no focus ring or cursor in a box that can't be typed in.
           focusable={!locked}
           pointerEvents={locked ? 'none' : 'auto'}
+          onKeyPress={
+            arrowKeys && !locked
+              ? arrowStep(value, (next) => {
+                  setHideZero(false);
+                  onChangeValue(next);
+                }, arrowKeys.max)
+              : undefined
+          }
           onFocus={() => {
             setHideZero(zero);
             setFocused(true);

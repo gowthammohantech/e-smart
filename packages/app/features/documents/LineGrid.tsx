@@ -6,7 +6,7 @@ import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Text } from '@esmart/ui/components/Text';
 import { Icon } from '@esmart/ui/components/Icon';
 import { Menu, MenuItem, useMenuAnchor } from '@esmart/ui/components/Menu';
-import { WEB_INPUT_RESET } from '@esmart/ui/components/Field';
+import { WEB_INPUT_RESET, stepNumberText } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import type { DocumentLine, GstFlags, ItcEligibility, StockCondition, TaxCategory } from '@esmart/core/types';
@@ -423,6 +423,8 @@ export function LineGrid({
                     if (price.minor !== line.unitPrice.minor) onUpdate(line.id, { unitPrice: price });
                   }}
                   onEnter={() => onEnter(row, 'rate')}
+                  // Up / Down by one, never below 0 nor past what the invoice charged.
+                  step={(text, delta) => stepNumberText(text, delta, maxRate !== undefined ? toMajor({ ...line.unitPrice, minor: maxRate }) : undefined)}
                 />
               );
               if (!billedRate) return <View role="cell" style={{ width: W.rate, paddingHorizontal: 4 }}>{input}</View>;
@@ -456,6 +458,8 @@ export function LineGrid({
                     if (d !== line.discountValue) onUpdate(line.id, { discountValue: d });
                   }}
                   onEnter={() => onEnter(row, 'discount')}
+                  // Up / Down by one, never below 0 nor past 100%.
+                  step={(text, delta) => stepNumberText(text, delta, line.discountMode === 'percent' ? 100 : undefined)}
                 />
               </View>
               <DiscountModeMenu
