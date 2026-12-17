@@ -271,7 +271,15 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     const credits = notes.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind));
     const applied = record?.creditApplications ?? [];
     const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
-    const credited = Math.min(settled, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
+    // Payments count first, at what they settle here: a note raised after the invoice was paid in full
+    // settled none of it (it is held for the customer, shown on the note), so it takes only what is left.
+    const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => d.kind === 'debitNote' && live(d.status) && d.id).map((d) => d.id!)]);
+    const allocated = (record?.payments ?? relatedPayments)
+      .flatMap((p) => p.allocations)
+      .filter((a) => heads.has(a.documentId))
+      .reduce((s, a) => s + (a.amount as Money).minor + ((a.tdsDeducted as Money | undefined)?.minor ?? 0) + ((a.discount as Money | undefined)?.minor ?? 0) + ((a.writeOff as Money | undefined)?.minor ?? 0), 0);
+    const paidPart = Math.min(settled, allocated);
+    const credited = Math.min(settled - paidPart, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
     return {
       payments: money(settled - credited, doc.currency),
       paymentCount: (record?.payments ?? relatedPayments).length,
