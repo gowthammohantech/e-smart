@@ -26,6 +26,12 @@ export function focusForKeyboard(node: { focus?: () => void } | null | undefined
   node.focus();
 }
 
+/**
+ * No outline at all, the browser's own focus ring included: Chrome draws that (outline-style auto)
+ * whatever the width, after a reload most of all. For a pressable that shows focus its own way.
+ */
+export const NO_OUTLINE = { outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle;
+
 /** Focused from the keyboard (or by focusForKeyboard), not by a click: for a pressable lit as on hover instead of outlined. */
 export function keyboardFocused(focused?: boolean): boolean {
   return !!focused && keyboardModality;

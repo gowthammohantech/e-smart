@@ -81,7 +81,7 @@ import { LineEditorSheet } from './LineEditorSheet';
 import { LineGrid } from './LineGrid';
 import { ReturnLineRow } from './ReturnLineRow';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
-import { focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
+import { NO_OUTLINE, focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { useQueryParams } from '../../navigation/queryParams';
 import { useCanWrite } from '../../remote/connectivity';
 import { useSaveOnline } from '../../remote/save';
@@ -1301,7 +1301,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     ) : (
       <Pressable
         ref={focusPartyOnce}
-        style={{ borderRadius: t.radius.lg, outlineWidth: 0 }}
+        style={[{ borderRadius: t.radius.lg }, NO_OUTLINE]}
         onPress={() => setPartyOpen(true)}
         disabled={fromSource}
         accessibilityRole="button"

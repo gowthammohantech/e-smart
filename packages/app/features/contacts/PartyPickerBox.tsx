@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
-import { focusForKeyboard, focusRing, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
+import { NO_OUTLINE, focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { FieldShell } from '@esmart/ui/components/Field';
 import { Icon, type IconName } from '@esmart/ui/components/Icon';
@@ -91,7 +91,7 @@ export function PartyPickerBox({
               paddingHorizontal: t.spacing.lg,
               paddingVertical: party ? t.spacing.lg : t.spacing.md,
             } as const,
-            focusRing(t, false),
+            NO_OUTLINE,
           ];
         }}
         onPress={onPress}
