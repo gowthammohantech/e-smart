@@ -32,9 +32,6 @@ import { AddPartyButton, useAddParty } from '../contacts/AddPartyButton';
 /** Raised against one invoice or bill: returns, and credit and debit notes. */
 type AgainstSource = 'salesReturn' | 'purchaseReturn' | 'creditNote' | 'debitNote' | 'supplierCreditNote' | 'supplierDebitNote';
 
-/** Desktop cap: the rows' amounts stay near their numbers and names, not a screen away. */
-const PICKER_MAX_WIDTH = 880;
-
 /** An invoice or bill that can take a return or note: finalised, not cancelled (see `conversionBlock`). */
 const OPEN_TO_NOTES: DocStatus[] = ['issued', 'partiallyPaid', 'paid', 'overdue'];
 
@@ -146,7 +143,8 @@ function SourceList({ kind }: { kind: AgainstSource }) {
   if (openingSource) return <LoadingView variant="list" keepTitle />;
 
   return (
-    <View style={[{ flex: 1 }, desktop ? { width: '100%', maxWidth: PICKER_MAX_WIDTH } : null]}>
+    // The page's whole width, as the other lists: no band of empty space on the right of a wide screen.
+    <View style={{ flex: 1, width: '100%' }}>
       <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
         {isReturn ? null : (
           <Card style={{ gap: t.spacing.sm }}>
@@ -188,7 +186,8 @@ function SourceList({ kind }: { kind: AgainstSource }) {
               onPress={() => setPartyOpen(true)}
             />
           )}
-          {partyId ? <Button title={tr('sales:returnPicker.clearParty')} icon="close" variant="ghost" size="sm" onPress={() => setPartyId(undefined)} /> : null}
+          {/* Back to every party's documents: a plain link-like button, no icon. */}
+          {partyId ? <Button title={tr('sales:returnPicker.clearParty')} variant="ghost" size="sm" onPress={() => setPartyId(undefined)} /> : null}
         </View>
         {creating.busy ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }} accessibilityLiveRegion="polite">

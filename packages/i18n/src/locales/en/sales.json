@@ -767,7 +767,7 @@
     "allParties": "All Parties",
     "customer": "Customer",
     "supplier": "Supplier",
-    "clearParty": "Show Every Party",
+    "clearParty": "Clear Filter",
     "linesTitle": "Which lines?",
     "linesSubtitle": "{{number}} · {{party}}",
     "linesHint": "Untick the lines this doesn't cover. You can still change quantities and amounts in the draft.",

@@ -80,7 +80,8 @@ export function DocumentRow({
             {formatMoney(document.totals.grandTotal)}
           </Text>
         )}
-        {badge ?? <StatusBadge status={document.status} size="sm" />}
+        {/* Wrapped: a badge sets itself to the left of its column, and here it ends level with the amount. */}
+        <View>{badge ?? <StatusBadge status={document.status} size="sm" />}</View>
       </View>
     </Pressable>
   );
