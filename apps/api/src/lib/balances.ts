@@ -166,6 +166,44 @@ async function spreadExcess(db: DbOrTx, rows: LinkedRow[]) {
   return out;
 }
 
+/**
+ * Invoices (or bills) among `documentIds` whose credit notes have had more of their excess used (applied
+ * to other documents or refunded) than the excess now is: what settled the invoice has gone down under
+ * them. Read after a payment or a credit application on the invoice changes, inside its transaction, so
+ * the change can be refused before it leaves credit spent that no longer exists.
+ */
+export async function overusedLinkedCredit(db: DbOrTx, documentIds: string[]): Promise<{ number: string; short: number }[]> {
+  if (!documentIds.length) return [];
+  const D = schema.documents;
+  const S = alias(D, 'source');
+  const rows = await db
+    .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, sourceId: D.sourceDocumentId, sourceTotal: S.grandTotalMinor, sourceNumber: S.number, used: sql<number>`${NOTE_USED}::bigint` })
+    .from(D)
+    .innerJoin(S, eq(S.id, D.sourceDocumentId))
+    .where(and(inArray(D.sourceDocumentId, documentIds), inArray(D.kind, ['creditNote', 'supplierCreditNote']), notInArray(D.status, [...CLOSED, 'requested']), notInArray(S.status, [...CLOSED, 'requested'])));
+  const usedRows = rows.filter((r) => Number(r.used) > 0);
+  if (!usedRows.length) return [];
+  const A = schema.paymentAllocations;
+  const CA = schema.creditApplications;
+  const sourceIds = [...new Set(usedRows.map((r) => r.sourceId!))];
+  const settled = await db
+    .select({ documentId: A.documentId, total: sql<number>`coalesce(sum(${A.amountMinor} + ${A.tdsMinor} + ${A.discountMinor} + ${A.writeOffMinor}), 0)::bigint` })
+    .from(A)
+    .where(inArray(A.documentId, sourceIds))
+    .groupBy(A.documentId);
+  const appliedTo = await db.select({ documentId: CA.documentId, total: sql<number>`coalesce(sum(${CA.amountMinor}), 0)::bigint` }).from(CA).where(inArray(CA.documentId, sourceIds)).groupBy(CA.documentId);
+  const out: { number: string; short: number }[] = [];
+  for (const sid of sourceIds) {
+    const mine = rows.filter((r) => r.sourceId === sid);
+    const credited = mine.reduce((a, r) => a + r.total - (r.tds ?? 0), 0);
+    const paid = Number(settled.find((x) => x.documentId === sid)?.total ?? 0) + Number(appliedTo.find((x) => x.documentId === sid)?.total ?? 0);
+    const excess = Math.max(paid + credited - mine[0].sourceTotal, 0);
+    const used = mine.reduce((a, r) => a + Number(r.used), 0);
+    if (used > excess) out.push({ number: mine[0].sourceNumber, short: used - excess });
+  }
+  return out;
+}
+
 export type NoteCredit = { total: number; adjusted: number; refunded: number; balance: number; state: 'open' | 'partlyUsed' | 'closed' };
 
 /**

@@ -12,7 +12,7 @@ import { newId } from '../../lib/ids';
 import { money } from '../../lib/wire';
 import { assertPeriodOpen, syncPaymentState } from '../documents/lifecycle';
 import { excessOfLinkedNotes, NOTE_USED } from '../../lib/balances';
-import { writePayment } from './engine';
+import { assertLinkedCreditCovered, writePayment } from './engine';
 import { requestInput } from './requests';
 import { paymentsToWire } from './wire';
 
@@ -283,6 +283,8 @@ export const adjustHandlers = defineHandlers({
         before: { documentId: app.documentId, documentNumber: doc?.number, amountMinor: app.amountMinor, date: app.date },
       });
       await syncPaymentState(tx, ctx.user, ctx.company.id, [app.documentId], ctx.now);
+      // Taking a note off an invoice it helped pay can leave that invoice's own credit notes short.
+      await assertLinkedCreditCovered(tx, [app.documentId]);
     });
     return undefined;
   },

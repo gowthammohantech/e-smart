@@ -18,7 +18,18 @@ import { rateToBase } from '../documents/engine';
 import { assertPeriodOpen, assertPeriodOpenNow, syncPaymentState } from '../documents/lifecycle';
 import { assertNotReconciled } from '../banking/engine';
 import { addDaysISO, businessDate } from '@esmart/core/lib/date';
-import { noteCredits } from '../../lib/balances';
+import { noteCredits, overusedLinkedCredit } from '../../lib/balances';
+
+/**
+ * Refuses a change to what settled an invoice (a receipt cut, moved or deleted, an adjustment undone) that would
+ * leave its credit notes with more of their excess used (adjusted elsewhere or refunded) than is there now.
+ */
+export async function assertLinkedCreditCovered(tx: DbOrTx, documentIds: string[]) {
+  const [over] = await overusedLinkedCredit(tx, documentIds);
+  if (over) {
+    throw conflict('CREDIT_IN_USE', `The credit left on ${over.number} by its credit note is already adjusted against another invoice or refunded; undo ${(over.short / 100).toFixed(2)} of that first`);
+  }
+}
 import type { PaymentRow } from './wire';
 
 const PAY = schema.payments;
@@ -572,6 +583,8 @@ export async function writePayment(
     );
   }
   await syncPaymentState(tx, actor, company.id, docIds, opts.now);
+  // Credit a note left on an invoice, already adjusted elsewhere or refunded, can't be taken back from under it.
+  await assertLinkedCreditCovered(tx, docIds);
   if (receipt) await moveRefund(tx, actor, receipt, input.amountMinor - (existing?.amountMinor ?? 0), opts.now);
   if (note && input.amountMinor !== (existing?.amountMinor ?? 0)) {
     await recordChange(tx, actor, {
@@ -646,6 +659,8 @@ export async function deletePayment(tx: DbOrTx, company: CompanyRow, actor: Auth
   if (!deleted.length) throw preconditionFailed();
   if (receipt) await moveRefund(tx, actor, receipt, -row.amountMinor, now);
   await syncPaymentState(tx, actor, company.id, docIds, now);
+  // Credit a note left on an invoice, already adjusted elsewhere or refunded, can't be taken back from under it.
+  await assertLinkedCreditCovered(tx, docIds);
   await recordChange(tx, actor, { companyId: company.id, action: 'deleted', entityType: 'payment', entityId: row.id, entityLabel: row.number, version: row.version + 1, deleted: true });
 }
 
