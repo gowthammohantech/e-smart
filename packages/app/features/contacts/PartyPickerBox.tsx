@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
-import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
+import { focusForKeyboard, focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { FieldShell } from '@esmart/ui/components/Field';
 import { Icon, type IconName } from '@esmart/ui/components/Icon';
@@ -52,7 +52,7 @@ export function PartyPickerBox({
   const { t: tr } = useTranslation(['sales', 'contacts']);
   const box = useRef<View>(null);
   useEffect(() => {
-    if (autoFocus && !locked && Platform.OS === 'web') box.current?.focus?.();
+    if (autoFocus && !locked && Platform.OS === 'web') focusForKeyboard(box.current);
     // Once, as the form opens: later the focus stays where the user put it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

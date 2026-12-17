@@ -17,6 +17,16 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 
 /**
+ * Puts the keyboard's focus on a field a form opens on, with its outline showing although the form
+ * was opened with a click: the next key acts on it (Enter opens a picker). Web only.
+ */
+export function focusForKeyboard(node: { focus?: () => void } | null | undefined): void {
+  if (!node?.focus) return;
+  keyboardModality = true;
+  node.focus();
+}
+
+/**
  * The keyboard focus outline for a pressable. Native never reports `focused`
  * for these, and a mouse click doesn't count, so this only draws in a browser
  * for someone using the keyboard.

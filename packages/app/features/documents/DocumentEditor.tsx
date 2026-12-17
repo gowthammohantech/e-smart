@@ -81,6 +81,7 @@ import { LineEditorSheet } from './LineEditorSheet';
 import { LineGrid } from './LineGrid';
 import { ReturnLineRow } from './ReturnLineRow';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
+import { focusForKeyboard, focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { useQueryParams } from '../../navigation/queryParams';
 import { useCanWrite } from '../../remote/connectivity';
 import { useSaveOnline } from '../../remote/save';
@@ -487,7 +488,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     (node: View | null) => {
       if (!node || partyFocused.current || fromSource || Platform.OS !== 'web') return;
       partyFocused.current = true;
-      node.focus?.();
+      focusForKeyboard(node);
     },
     [fromSource],
   );
@@ -1298,7 +1299,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         }
       />
     ) : (
-      <Pressable ref={focusPartyOnce} onPress={() => setPartyOpen(true)} disabled={fromSource} accessibilityRole="button" accessibilityState={{ disabled: fromSource }} accessibilityLabel={partyA11y}>
+      <Pressable
+        ref={focusPartyOnce}
+        style={(state) => [{ borderRadius: t.radius.lg }, focusRing(t, (state as WebPressState).focused)]}
+        onPress={() => setPartyOpen(true)}
+        disabled={fromSource}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: fromSource }}
+        accessibilityLabel={partyA11y}
+      >
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           {party ? (
             partyDetails
