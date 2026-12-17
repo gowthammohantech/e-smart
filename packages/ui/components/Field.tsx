@@ -478,6 +478,7 @@ export function AmountField({
     <FieldShell label={label} error={error} hint={hint} required={required} style={containerStyle} messageId={a11y.messageId}>
       <FieldBox
         inputRef={inputRef}
+        disabled={locked}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -514,6 +515,9 @@ export function AmountField({
           placeholderTextColor={t.c.muted}
           autoFocus={autoFocus}
           editable={!locked}
+          // Locked: not clicked or tabbed into, so no focus ring or cursor in a box that can't be typed in.
+          focusable={!locked}
+          pointerEvents={locked ? 'none' : 'auto'}
           onFocus={() => {
             setHideZero(zero);
             setFocused(true);
