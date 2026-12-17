@@ -304,15 +304,15 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   // The contact may still be on its way: a bar, not "Unknown".
   const partyPending = !!doc.partyId && !party && partyQuery.isLoading;
   // On an invoice or debit note, Adjust advance only where Receipt adjustment could do it: this one is still
-  // owed, and the customer holds credit that may go on it (a credit note or a plain advance on any invoice, a
-  // service advance only on one that is all services, GST included). Read from the same list that screen
-  // uses. A bill offers it for any supplier advance.
+  // owed, and the customer holds an advance that may go on it (a plain advance on any invoice, a service advance
+  // only on one that is all services, GST included). Read from the same list that screen uses; a credit note is
+  // adjusted from the note. A bill offers it for any supplier advance.
   const customerSide = doc.kind === 'invoice' || doc.kind === 'debitNote';
   const owedHere = outstanding.minor > 0 && isFinalized(doc.status);
   const adjustable = useAdjustable(customerSide && owedHere && (partyAdvance?.minor ?? 0) > 0 ? doc.partyId : undefined, 'customer');
   const openHere = adjustable.data?.open?.find((o) => o.documentId === doc.id);
   const customerCredit = (adjustable.data?.credits ?? [])
-    .filter((c) => openHere?.servicesOnly || !(c.sourceType === 'payment' && c.advanceTax))
+    .filter((c) => c.sourceType === 'payment' && (openHere?.servicesOnly || !c.advanceTax))
     .reduce((a, c) => a + (c.left as Money).minor, 0);
   const canAdjust = customerSide
     ? owedHere && !!openHere && customerCredit > 0

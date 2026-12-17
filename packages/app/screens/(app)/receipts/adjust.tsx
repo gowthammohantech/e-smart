@@ -18,6 +18,7 @@ import { formatDate } from '@esmart/core/lib/date';
 import { formatMoney, toAmountInput } from '@esmart/core/lib/format';
 import { fromMajor, money, type Money } from '@esmart/core/lib/money';
 import { documentKindLabel } from '@esmart/core/labels';
+import { fifoAllocate } from '@esmart/core/domain/receivables';
 import type { DocumentKind } from '@esmart/core/types';
 import { adjustOnServer, useAdjustable, usePartyRecord, usePartySearch, type AdjustmentAllocation } from '../../../remote/queries';
 import { describeError } from '../../../remote/errors';
@@ -49,15 +50,16 @@ export default function AdjustAdvances() {
   const [sideChoice, setSide] = useState<Side>(params.side === 'supplier' ? 'supplier' : 'customer');
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
-  // Only parties that may hold an advance or a credit note, found by the server: not the first page of everyone.
-  const search = usePartySearch(undefined, useDebounced(query), picking, 'active', 'credit');
+  // Only parties holding an advance, found by the server: not the first page of everyone.
+  const search = usePartySearch(undefined, useDebounced(query), picking, 'active', 'advance');
   const partyQuery = usePartyRecord(partyId);
   const party = useParties().find((p) => p.id === partyId);
   // The side follows the party's kind: until it's in, a supplier would be read as a customer.
   const partyPending = !!partyId && !party && partyQuery.isLoading;
   const side: Side = party?.kind === 'supplier' ? 'supplier' : party?.kind === 'both' ? sideChoice : 'customer';
   const data = useAdjustable(partyPending ? undefined : partyId, side);
-  const credits = data.data?.credits ?? [];
+  // Advances only: a credit note is adjusted from the note itself, which opens this screen with just that note.
+  const credits = (data.data?.credits ?? []).filter((c) => (params.noteId ? c.sourceType === 'note' && c.id === params.noteId : c.sourceType === 'payment'));
 
   // Manual: one or more credits chosen, amounts typed per document. Left alone, everything goes oldest first.
   // Opened from a credit note: that note ticked.
@@ -121,7 +123,8 @@ export default function AdjustAdvances() {
     if (!partyId) return;
     setBusy(true);
     try {
-      const res = await adjustOnServer(partyId, side, allocations);
+      // Left alone, the advances shown go oldest first: never a credit note the screen didn't show.
+      const res = await adjustOnServer(partyId, side, allocations ?? allOldestFirst());
       const applied = res.applied.reduce((a, x) => a + x.amount.minor, 0);
       toast.show(applied ? tr('books:adjust.done', { amount: formatMoney(money(applied, baseCurrency)) }) : tr('books:adjust.nothing'), applied ? 'success' : 'info', { icon: 'swap-horizontal' });
       setCreditKeys([]);
@@ -133,6 +136,11 @@ export default function AdjustAdvances() {
       setBusy(false);
     }
   };
+  const allOldestFirst = (): AdjustmentAllocation[] =>
+    fifoAllocate(
+      [...credits].sort((a, b) => a.date.localeCompare(b.date)).map((c) => ({ id: `${c.sourceType}:${c.id}`, date: c.date, left: (c.left as Money).minor, serviceAdvance: serviceAdvance(c) })),
+      open.map((o) => ({ id: o.documentId, date: o.date, outstanding: (o.outstanding as Money).minor, servicesOnly: o.servicesOnly })),
+    ).map((m) => ({ sourceType: m.creditId.startsWith('note:') ? 'note' : 'payment', sourceId: m.creditId.split(':').slice(1).join(':'), documentId: m.documentId, amount: money(m.amount, baseCurrency) }));
   // Each document's amount is drawn from the ticked credits oldest first, the next taking over as one runs out.
   const applyChosen = () => {
     if (!chosen || over) return;
@@ -253,7 +261,7 @@ export default function AdjustAdvances() {
             <>
               <Columns
                 left={
-                  <FormSection title={tr('books:adjust.credits')}>
+                  <FormSection title={tr(params.noteId ? 'books:adjust.note' : 'books:adjust.credits')}>
                     <Card padded={false}>
                       {credits.map((c) => {
                         const key = `${c.sourceType}:${c.id}`;

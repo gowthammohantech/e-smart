@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { partyBalances } from '../../lib/balances';
 import { track } from '../../analytics/track';
 import { moduleName } from '../../lib/names';
@@ -251,8 +251,14 @@ export const reportsHandlers = defineHandlers({
             if (b.advance > 0) credits[id] = b.advance;
           }
         }
+        // Who of them holds an advance (money not yet put on a document): Adjust Advance takes only those; a credit
+        // note is adjusted from the note.
+        const Y = schema.payments;
+        const advances = Object.keys(credits).length
+          ? [...new Set((await ctx.db.selectDistinct({ partyId: Y.partyId }).from(Y).where(and(eq(Y.companyId, ctx.company.id), inArray(Y.partyId, Object.keys(credits)), eq(Y.direction, sales ? 'received' : 'paid'), gt(Y.unallocatedMinor, 0), isNull(Y.refundOfPaymentId)))).map((r) => r.partyId!))]
+          : [];
         const partyNames = Object.fromEntries((await partiesOf(outstanding.map((o) => o.document), Object.keys(credits).map((partyId) => ({ partyId })))).map((p) => [p.id, p.name]));
-        return { outstanding, summary: summarizeAging(outstanding, base), partyNames, credits } as never;
+        return { outstanding, summary: summarizeAging(outstanding, base), partyNames, credits, advances } as never;
       }
       case 'tds-register': {
         const { docs } = await loadDocuments(all, [...BUY_SIDE]);

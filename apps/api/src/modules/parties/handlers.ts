@@ -170,7 +170,7 @@ async function hasOpeningDocuments(db: DbOrTx, companyId: string, partyId: strin
  * getPartyStatement.
  */
 /** The WHERE of a party list, shared by the list and its summary. */
-function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status?: 'active' | 'inactive'; q?: string; holding?: 'credit' }): SQL[] {
+function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status?: 'active' | 'inactive'; q?: string; holding?: 'credit' | 'advance' }): SQL[] {
   const filters: SQL[] = [eq(P.companyId, companyId)];
   // A party that is both is among the customers and among the suppliers.
   if (q.kind === 'customer' || q.kind === 'supplier') filters.push(inArray(P.kind, [q.kind, 'both']));
@@ -180,6 +180,10 @@ function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status
   // document, a direct credit note not yet applied in full, or a credit note that took its invoice past what
   // it was for. Whatever their opening balance: the advance is there to adjust. In SQL, so a party far down
   // the name order is found, not only the first page.
+  // Advance alone (Adjust Advance's picker): only money received or paid not yet put on a document.
+  if (q.holding === 'advance') {
+    filters.push(sql`exists (select 1 from payments pay where pay.party_id = "parties"."id" and pay.unallocated_minor > 0 and pay.refund_of_payment_id is null)`);
+  }
   if (q.holding === 'credit') {
     filters.push(
       sql`(exists (select 1 from payments pay where pay.party_id = "parties"."id" and pay.unallocated_minor > 0 and pay.refund_of_payment_id is null)

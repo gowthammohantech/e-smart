@@ -44,6 +44,8 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
   const remote = useReportData<Aging>(kind === 'receivable' ? 'receivables' : 'payables', { from: '2000-01-01', to: today() });
   const data = remote.data ?? { outstanding: [], summary: summarizeAging([], baseCurrency), partyNames: {}, credits: {} };
   const credits = data.credits ?? {};
+  // Those holding an advance: Adjust opens Adjust Advance, which takes only advances.
+  const advances = new Set(data.advances ?? []);
 
   const [mode, setMode] = useState<Mode>('all');
   const [bucket, setBucket] = useState<AgingBucketKey | null>(null);
@@ -214,7 +216,7 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                 total={money(group.total, baseCurrency)}
                 rows={rows.filter((o) => o.document.partyId === group.id)}
                 caption={groupCaption(group)}
-                onAdjust={group.credit > 0 ? () => adjustFor(group.id) : undefined}
+                onAdjust={group.credit > 0 && advances.has(group.id) ? () => adjustFor(group.id) : undefined}
                 isReceivable={isReceivable}
                 onOpen={openDocument}
                 onRemind={() => setReminderFor(group.id)}
@@ -357,7 +359,7 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: t.spacing.md, padding: t.spacing.lg, paddingTop: t.spacing.sm }}>
-                  {group.credit > 0 ? (
+                  {group.credit > 0 && advances.has(group.id) ? (
                     <Button title={tr('sales:aging.adjust')} variant="ghost" icon="swap-horizontal" size="sm" onPress={() => adjustFor(group.id)} style={{ flex: 1 }} />
                   ) : null}
                   {isReceivable && group.count > 0 ? (
@@ -385,8 +387,8 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
 }
 
 type Outstanding = OutstandingDoc;
-/** `credits`: unused credit each party holds, in base currency, on a report that runs to today. */
-type Aging = { outstanding: OutstandingDoc[]; summary: ReturnType<typeof summarizeAging>; partyNames: Record<string, string>; credits?: Record<string, number> };
+/** `credits`: unused credit each party holds, in base currency, on a report that runs to today; `advances`: who of them holds an advance. */
+type Aging = { outstanding: OutstandingDoc[]; summary: ReturnType<typeof summarizeAging>; partyNames: Record<string, string>; credits?: Record<string, number>; advances?: string[] };
 
 /**
  * One contact's open documents on a desktop: who, how much and the actions in

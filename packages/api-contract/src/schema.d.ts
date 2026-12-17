@@ -10282,7 +10282,7 @@ export interface operations {
                 kind?: components["schemas"]["PartyKind"];
                 status?: "active" | "inactive";
                 /** @description Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note. `advance` on each row says how much is left */
-                holding?: "credit";
+                holding?: "credit" | "advance";
                 /** @description Free-text search */
                 q?: components["parameters"]["Q"];
                 limit?: components["parameters"]["Limit"];

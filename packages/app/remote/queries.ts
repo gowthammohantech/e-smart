@@ -130,7 +130,7 @@ export function keep(entityType: keyof typeof COLLECTIONS, companyId: string, ro
 }
 
 /** Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), 50 at most; `status` keeps only active (or inactive) ones. */
-export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit') {
+export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit' | 'advance') {
   const companyId = useAppStore((s) => s.activeCompanyId);
   return useQuery({
     queryKey: ['parties', companyId, 'search', kind ?? '', q.trim(), status ?? '', holding ?? ''],
