@@ -18,6 +18,7 @@ import { rateToBase } from '../documents/engine';
 import { assertPeriodOpen, assertPeriodOpenNow, syncPaymentState } from '../documents/lifecycle';
 import { assertNotReconciled } from '../banking/engine';
 import { addDaysISO, businessDate } from '@esmart/core/lib/date';
+import { noteCredits } from '../../lib/balances';
 import type { PaymentRow } from './wire';
 
 const PAY = schema.payments;
@@ -167,6 +168,8 @@ export type PaymentInput = {
   advanceTdsMinor?: number;
   /** Money paid back to a customer out of this advance receipt (a refund voucher, Rule 51). */
   refundOf?: string | null;
+  /** Money paid back to a customer out of the credit left on this credit note. */
+  refundOfNote?: string | null;
   /** On money paid: the section of the TDS its allocations kept back. */
   tdsSection?: string | null;
   /** `amountMinor` is cash; the other three settle the document without money moving. */
@@ -218,6 +221,7 @@ async function moveRefund(tx: DbOrTx, actor: AuthUser, receipt: PaymentRow, delt
  * - the allocations add up to no more than the payment;
  * - `unallocated_minor` = amount − allocations − refunds (the party's advance);
  * - a refund (`refundOf`) pays back no more than is left of that receipt's advance, and moves it;
+ * - a credit note's refund (`refundOfNote`) pays back no more than its balance;
  * - every document touched (before or after) gets `amount_paid_minor`
  *   re-summed from its allocations and its status re-derived.
  *
@@ -447,6 +451,29 @@ export async function writePayment(
       if (input.amountMinor > left) blocking('amount.minor', `${receipt.number} has ${input.currency} ${(Math.max(left, 0) / 100).toFixed(2)} of its advance left`);
     }
   }
+  // A credit note's refund pays a customer back the credit left on it: a note on an invoice already paid,
+  // or a direct note. It settles nothing and carries no GST (the note did); no more than the note's balance.
+  const refundOfNote = input.refundOfNote ?? null;
+  let note: typeof D.$inferSelect | undefined;
+  if (existing && (existing.refundOfNoteId ?? null) !== refundOfNote) blocking('refundOfNote', 'A refund stays with the credit note it refunds');
+  if (refundOfNote) {
+    if (refundOf) blocking('refundOfNote', 'A refund is out of an advance or a credit note, not both');
+    if (input.direction !== 'paid') blocking('refundOfNote', 'Only money paid out refunds a credit note');
+    if (input.allocations.length) blocking('allocations', 'A refund settles no documents');
+    if ((input.advanceTdsMinor ?? 0) > 0 || input.advanceTax) blocking('refundOfNote', 'A refund carries no TDS or GST of its own');
+    [note] = await tx.select().from(D).where(and(eq(D.companyId, company.id), eq(D.id, refundOfNote))).for('update');
+    if (!note || note.kind !== 'creditNote') blocking('refundOfNote', 'No such credit note in this company');
+    else {
+      if (!isFinalized(note.status) || ['cancelled', 'rejected'].includes(note.status)) blocking('refundOfNote', `${note.number} is ${note.status}`);
+      if (note.partyId !== input.partyId) blocking('refundOfNote', `${note.number} was raised for another party`);
+      if (note.currency.trim() !== input.currency) blocking('refundOfNote', `${note.number} is in ${note.currency.trim()}`);
+      if (input.date < note.date) blocking('date', `Not before the credit note (${note.date})`);
+      if (actor.branchIds.length && !actor.branchIds.includes(note.branchId)) blocking('refundOfNote', `${note.number} is in a branch you don't work in`);
+      const credit = (await noteCredits(tx, [note.id])).get(note.id);
+      const left = (credit?.balance ?? 0) + (existing ? existing.amountMinor : 0);
+      if (input.amountMinor > left) blocking('amount.minor', `${note.number} has ${input.currency} ${(Math.max(left, 0) / 100).toFixed(2)} of credit left`);
+    }
+  }
   // A receipt keeps room for what was already paid back out of it.
   const refunded = existing && existing.direction === 'received' ? await refundedFrom(tx, existing.id) : 0;
   if (refunded && input.direction !== 'received') blocking('direction', `${existing!.number} has refunds against it; it stays money received`);
@@ -462,7 +489,7 @@ export async function writePayment(
     const [r] = await tx
       .select({ total: sql<string>`coalesce(sum(round(${PAY.amountMinor} * ${PAY.exchangeRate})), 0)` })
       .from(PAY)
-      .where(and(eq(PAY.companyId, company.id), eq(PAY.partyId, input.partyId), eq(PAY.direction, input.direction), eq(PAY.method, 'cash'), eq(PAY.date, input.date), isNull(PAY.refundOfPaymentId), existing ? ne(PAY.id, existing.id) : undefined));
+      .where(and(eq(PAY.companyId, company.id), eq(PAY.partyId, input.partyId), eq(PAY.direction, input.direction), eq(PAY.method, 'cash'), eq(PAY.date, input.date), isNull(PAY.refundOfPaymentId), isNull(PAY.refundOfNoteId), existing ? ne(PAY.id, existing.id) : undefined));
     cashToday = Number(r?.total ?? 0) + Math.round(input.amountMinor * exchangeRate);
     if (input.direction === 'received' && !refundOf && cashToday >= CASH_RECEIPT_LIMIT) {
       blocking('method', `${party.name} would have paid ${baseCurrency} ${(cashToday / 100).toFixed(2)} in cash on ${input.date}; ₹2,00,000 or more in cash from one person in a day is not allowed (s.269ST). Take it by bank`);
@@ -495,8 +522,8 @@ export async function writePayment(
     method: input.method,
     reference: input.reference ?? null,
     accountId: input.accountId,
-    // A refund is all applied: to the advance it pays back.
-    unallocatedMinor: refundOf ? 0 : credit - allocated - refunded,
+    // A refund is all applied: to the advance or the credit note it pays back.
+    unallocatedMinor: refundOf || refundOfNote ? 0 : credit - allocated - refunded,
     fxGainLossMinor,
     advanceTaxCategoryId: advance?.taxCategoryId ?? null,
     advanceTaxRate,
@@ -507,6 +534,7 @@ export async function writePayment(
     advanceItemId: input.direction === 'received' ? advanceItemId : null,
     tdsMinor: input.direction === 'received' ? Math.max(advanceTds, 0) : 0,
     refundOfPaymentId: refundOf,
+    refundOfNoteId: refundOfNote,
     // Paid: what was kept back (26Q). Received: what the customer deducted, so it reaches that section's receivable (26AS).
     tdsSection: input.allocations.some((a) => (a.tdsMinor ?? 0) > 0) || advanceTds > 0 ? (input.tdsSection ?? null) : null,
     notes: input.notes ?? null,
@@ -545,6 +573,17 @@ export async function writePayment(
   }
   await syncPaymentState(tx, actor, company.id, docIds, opts.now);
   if (receipt) await moveRefund(tx, actor, receipt, input.amountMinor - (existing?.amountMinor ?? 0), opts.now);
+  if (note && input.amountMinor !== (existing?.amountMinor ?? 0)) {
+    await recordChange(tx, actor, {
+      companyId: company.id,
+      action: 'credit refunded',
+      entityType: 'document',
+      entityId: note.id,
+      entityLabel: note.number,
+      version: note.version,
+      after: { paymentId: row.id, paymentNumber: row.number, amountMinor: row.amountMinor },
+    });
+  }
 
   await recordChange(tx, actor, {
     companyId: company.id,
@@ -558,7 +597,7 @@ export async function writePayment(
   });
   // s.40A(3): cash paid to one person over ₹10,000 in a day is not allowed as an expense. Allowed to
   // record, but the owners are told, so it is a choice made knowingly.
-  if (input.direction === 'paid' && !refundOf && cashToday > CASH_PAYMENT_LIMIT && cashToday - Math.round(input.amountMinor * (exchangeRate ?? 1)) <= CASH_PAYMENT_LIMIT) {
+  if (input.direction === 'paid' && !refundOf && !refundOfNote && cashToday > CASH_PAYMENT_LIMIT && cashToday - Math.round(input.amountMinor * (exchangeRate ?? 1)) <= CASH_PAYMENT_LIMIT) {
     await notify(tx, deps, {
       companyId: company.id,
       kind: 'system',

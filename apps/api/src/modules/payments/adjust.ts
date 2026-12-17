@@ -11,7 +11,7 @@ import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { money } from '../../lib/wire';
 import { assertPeriodOpen, syncPaymentState } from '../documents/lifecycle';
-import { excessOfLinkedNotes } from '../../lib/balances';
+import { excessOfLinkedNotes, NOTE_USED } from '../../lib/balances';
 import { writePayment } from './engine';
 import { requestInput } from './requests';
 import { paymentsToWire } from './wire';
@@ -52,7 +52,7 @@ async function partySide(ctx: AnyCtx, db: DbOrTx, partyId: string, asked?: Side)
 
 /**
  * What the party holds and owes on one side, oldest first. Credit: the unallocated part of its
- * receipts (or payments made), refunds aside, and direct notes less what is applied of them. Owed:
+ * receipts (or payments made), refunds aside, and direct notes less what is applied or refunded of them. Owed:
  * invoices and debit notes (or bills and supplier debit notes) not settled. Base currency only.
  */
 export async function adjustable(ctx: AnyCtx, db: DbOrTx, partyId: string, side: Side) {
@@ -74,8 +74,8 @@ export async function adjustable(ctx: AnyCtx, db: DbOrTx, partyId: string, side:
       ),
     )
     .orderBy(PAY.date, PAY.id);
-  // Spelled out: inside a subquery drizzle leaves columns unqualified, and "id" would be the application's.
-  const applied = sql<number>`coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = "documents"."id"), 0)::bigint`;
+  // Applied to other documents or refunded to the party: what is no longer left on the note.
+  const applied = sql<number>`${NOTE_USED}::bigint`;
   const notes = await db
     .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, applied })
     .from(D)

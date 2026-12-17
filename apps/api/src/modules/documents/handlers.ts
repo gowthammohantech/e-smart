@@ -66,7 +66,8 @@ import { renderDocumentEmailHtml } from '../../lib/emailLayout';
 import { formatMoney } from '@esmart/core/lib/format';
 import { addDaysISO, formatDate } from '@esmart/core/lib/date';
 import { nextRecurrence } from '../expenses/engine';
-import { documentsToWire, summariesToWire, type DocumentWire, type SummaryRow } from './wire';
+import { documentsToWire, noteCreditToWire, summariesToWire, type DocumentWire, type SummaryRow } from './wire';
+import { noteCredits } from '../../lib/balances';
 import { openingDocumentHandlers } from './openings';
 
 /** How the email's HTML refers to the business logo it carries. */
@@ -181,6 +182,20 @@ async function mergedInto(ctx: AnyCtx, src: DocRow, target: DocumentKind, alsoFr
     if (block === 'converted') throw conflict('ALREADY_CONVERTED', `${r.number} has already been carried forward; cancel that first to convert it again`);
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
+}
+
+/** On a credit note's detail: its credit (total, adjusted, refunded, balance) and the refunds paid out of it. */
+async function noteCreditDetail(db: DbOrTx, noteId: string, currency: string): Promise<{ credit?: Schema<'NoteCredit'>; refunds: Schema<'NoteRefund'>[] }> {
+  const PAY = schema.payments;
+  const refunds = await db
+    .select({ id: PAY.id, number: PAY.number, date: PAY.date, amountMinor: PAY.amountMinor })
+    .from(PAY)
+    .where(eq(PAY.refundOfNoteId, noteId))
+    .orderBy(PAY.date, PAY.id);
+  return {
+    credit: noteCreditToWire((await noteCredits(db, [noteId])).get(noteId), currency),
+    refunds: refunds.map((p) => ({ paymentId: p.id, number: p.number, date: p.date, amount: money(p.amountMinor, currency) })),
+  };
 }
 
 async function toWire(ctx: AnyCtx, row: DocRow): Promise<DocumentWire> {
@@ -887,6 +902,7 @@ export const documentsHandlers = defineHandlers({
       allowedConversions: conversions,
       creditApplications: await creditApplicationsOf(ctx.db, ctx.company.id, row.id, currency),
       mergeableWith: await summariesToWire(ctx.db, mergeable, ctx.now),
+      ...(row.kind === 'creditNote' ? await noteCreditDetail(ctx.db, row.id, currency) : {}),
     };
   },
 

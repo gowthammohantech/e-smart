@@ -760,6 +760,10 @@ export async function assertNoLiveReturns(tx: DbOrTx, row: DocRow) {
   const CA = schema.creditApplications;
   const [applied] = await tx.select({ id: CA.id }).from(CA).where(or(eq(CA.noteId, row.id), eq(CA.documentId, row.id))).limit(1);
   if (applied) throw conflict('DOCUMENT_HAS_RETURNS', `${row.number} is in a credit note adjustment; remove that adjustment first`);
+  // Money paid back out of a credit note holds it up too: the refund would be for credit that no longer exists.
+  const PAY = schema.payments;
+  const [refund] = await tx.select({ number: PAY.number }).from(PAY).where(eq(PAY.refundOfNoteId, row.id)).limit(1);
+  if (refund) throw conflict('DOCUMENT_HAS_RETURNS', `${row.number} has been refunded (${refund.number}); delete that refund first`);
 }
 
 /**

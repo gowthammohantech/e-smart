@@ -6,6 +6,7 @@ import { taxedCharges } from '@esmart/core/domain/lineCalc';
 import type { BusinessDocument } from '@esmart/core/types';
 import { schema } from '@esmart/db';
 import type { DbOrTx } from '../../lib/audit';
+import { noteCredits, type NoteCredit } from '../../lib/balances';
 import { compact, gstFlagsFrom, iso, money, versioned } from '../../lib/wire';
 import type { DocRow } from './engine';
 import { effectiveStatus } from './lifecycle';
@@ -231,8 +232,15 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
 export type SummaryRow = DocRow & { partyName: string };
 
 /** The light row lists return. */
+/** A credit note's credit on the wire, in its own currency. */
+export function noteCreditToWire(c: NoteCredit | undefined, currency: string): Schema<'NoteCredit'> | undefined {
+  return c ? { total: money(c.total, currency), adjusted: money(c.adjusted, currency), refunded: money(c.refunded, currency), balance: money(c.balance, currency), state: c.state } : undefined;
+}
+
 export async function summariesToWire(db: DbOrTx, rows: SummaryRow[], now: Date): Promise<Schema<'DocumentSummary'>[]> {
   const compliance = await complianceRows(db, rows);
+  // A customer's credit note: what is left of it to adjust or refund, and so whether it is open or closed.
+  const credits = await noteCredits(db, rows.filter((r) => r.kind === 'creditNote').map((r) => r.id));
   const asOf = businessDate(now);
   return rows.map((row) => {
     const currency = row.currency.trim();
@@ -259,6 +267,7 @@ export async function summariesToWire(db: DbOrTx, rows: SummaryRow[], now: Date)
       eInvoiceStatus: compliance.einv.get(row.id)?.status,
       irn: compliance.einv.get(row.id)?.irn?.trim(),
       ewayBillStatus: ewayStatus(row.currentEwayBillId ? compliance.eway.get(row.currentEwayBillId) : undefined, now),
+      credit: noteCreditToWire(credits.get(row.id), currency),
     });
   });
 }

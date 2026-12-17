@@ -21,7 +21,7 @@ async function findPayment(ctx: AnyCtx, db: DbOrTx, id: string, opts: { lock?: b
   const q = db.select().from(PAY).where(and(eq(PAY.companyId, ctx.company.id), eq(PAY.id, id)));
   const [row] = opts.lock ? await q.for('update') : await q;
   if (!row || (ctx.user.branchIds.length && !ctx.user.branchIds.includes(row.branchId))) throw notFound('Payment');
-  assertDirectionAllowed(ctx.company, row.direction, !!row.refundOfPaymentId);
+  assertDirectionAllowed(ctx.company, row.direction, !!row.refundOfPaymentId || !!row.refundOfNoteId);
   return row;
 }
 
@@ -106,7 +106,7 @@ export const paymentsHandlers = defineHandlers({
   },
 
   async createPayment(ctx) {
-    assertDirectionAllowed(ctx.company, ctx.body.direction, !!ctx.body.refundOf);
+    assertDirectionAllowed(ctx.company, ctx.body.direction, !!ctx.body.refundOf || !!ctx.body.refundOfNote);
     assertReceiptApplied(inputOf(ctx.body));
     // Over the company's payment rule, from someone who isn't an approver: kept for an owner or admin (RULES 6.14).
     await holdIfOverLimit(ctx.db, ctx.deps, ctx.company, ctx.user, ctx.body, ctx.now);
@@ -127,7 +127,7 @@ export const paymentsHandlers = defineHandlers({
   },
 
   async savePayment(ctx) {
-    assertDirectionAllowed(ctx.company, ctx.body.direction, !!ctx.body.refundOf);
+    assertDirectionAllowed(ctx.company, ctx.body.direction, !!ctx.body.refundOf || !!ctx.body.refundOfNote);
     const row = await ctx.db.transaction(async (tx) => {
       const current = await findPayment(ctx, tx, ctx.params.id, { lock: true });
       checkIfMatch(ctx.req, current.version);

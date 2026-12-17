@@ -1319,6 +1319,8 @@ export const payments = pgTable("payments", {
 	tdsMinor: bigint("tds_minor", { mode: "number" }).default(0).notNull(),
 	// Money paid back to a customer out of an advance they paid: the receipt it refunds (Rule 51).
 	refundOfPaymentId: varchar("refund_of_payment_id", { length: 40 }),
+	// Money paid back to a customer out of the credit left on a credit note: the note it refunds.
+	refundOfNoteId: varchar("refund_of_note_id", { length: 40 }),
 	// On money paid: the TDS section of what its allocations kept back, so it goes to that section's payable and 26Q.
 	tdsSection: varchar("tds_section", { length: 8 }),
 	notes: text(),
@@ -1329,6 +1331,7 @@ export const payments = pgTable("payments", {
 }, (table): PgTableExtraConfigValue[] => [
 	index("payments_account_id_idx").using("btree", table.accountId.asc().nullsLast()),
 	index("payments_refund_of_payment_id_idx").using("btree", table.refundOfPaymentId.asc().nullsLast()),
+	index("payments_refund_of_note_id_idx").using("btree", table.refundOfNoteId.asc().nullsLast()),
 	index("payments_company_id_direction_date_idx").using("btree", table.companyId.asc().nullsLast(), table.direction.asc().nullsLast(), table.date.asc().nullsLast()),
 	uniqueIndex("payments_company_id_number_idx").using("btree", table.companyId.asc().nullsLast(), table.number.asc().nullsLast()),
 	index("payments_company_id_party_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.partyId.asc().nullsLast(), table.date.asc().nullsLast()),

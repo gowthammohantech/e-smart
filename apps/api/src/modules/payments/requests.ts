@@ -277,6 +277,7 @@ export function requestInput(body: PaymentBody): PaymentInput {
     advanceTax: body.advanceTax ?? null,
     advanceItemId: body.advanceItemId ?? null,
     refundOf: body.refundOf ?? null,
+    refundOfNote: body.refundOfNote ?? null,
     tdsSection: body.tdsSection ?? null,
     advanceTdsMinor: body.advanceTds?.minor ?? 0,
     allocations: (body.allocations ?? []).map((a) => ({
