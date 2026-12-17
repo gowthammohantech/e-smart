@@ -481,6 +481,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   const [step, setStep] = useState(seed?.step ?? 0);
   const [partyOpen, setPartyOpen] = useState(false);
+  // The phone card takes the keyboard's focus once, as the form opens (web), so Enter opens the picker.
+  const partyFocused = useRef(false);
+  const focusPartyOnce = useCallback(
+    (node: View | null) => {
+      if (!node || partyFocused.current || fromSource || Platform.OS !== 'web') return;
+      partyFocused.current = true;
+      node.focus?.();
+    },
+    [fromSource],
+  );
   const [itemOpen, setItemOpen] = useState(false);
   // The line whose item is being swapped: the item picker opens for one item, to put in its place.
   const [swapLineId, setSwapLineId] = useState<string | null>(null);
@@ -1277,6 +1287,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         accessibilityLabel={partyA11y}
         onPress={() => setPartyOpen(true)}
         locked={fromSource}
+        autoFocus
         badges={
           party ? (
             <>
@@ -1287,7 +1298,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         }
       />
     ) : (
-      <Pressable onPress={() => setPartyOpen(true)} disabled={fromSource} accessibilityRole="button" accessibilityState={{ disabled: fromSource }} accessibilityLabel={partyA11y}>
+      <Pressable ref={focusPartyOnce} onPress={() => setPartyOpen(true)} disabled={fromSource} accessibilityRole="button" accessibilityState={{ disabled: fromSource }} accessibilityLabel={partyA11y}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
           {party ? (
             partyDetails

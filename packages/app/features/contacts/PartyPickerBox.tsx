@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
 import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Avatar } from '@esmart/ui/components/Avatar';
@@ -31,6 +31,7 @@ export function PartyPickerBox({
   onPress,
   required = true,
   locked = false,
+  autoFocus = false,
 }: {
   label: string;
   party?: Party;
@@ -44,9 +45,17 @@ export function PartyPickerBox({
   required?: boolean;
   /** Fixed by what the document was made from (a return or note's invoice): shown with a lock, not picked. */
   locked?: boolean;
+  /** Takes the keyboard's focus as the form opens (web), so Enter opens the picker. */
+  autoFocus?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'contacts']);
+  const box = useRef<View>(null);
+  useEffect(() => {
+    if (autoFocus && !locked && Platform.OS === 'web') box.current?.focus?.();
+    // Once, as the form opens: later the focus stays where the user put it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const billTo = addressLines(party?.billingAddress);
   const shipTo = addressLines(party?.shippingAddress);
@@ -64,6 +73,7 @@ export function PartyPickerBox({
   return (
     <FieldShell label={label} required={required}>
       <Pressable
+        ref={box}
         style={(state) => {
           const { hovered, pressed, focused } = state as WebPressState;
           return [
