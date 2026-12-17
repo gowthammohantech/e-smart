@@ -840,12 +840,14 @@ export function QuantityStepper({
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const atMax = max !== undefined && value >= max;
+  // One step up or down, as − / + and the Up / Down arrow keys do.
+  const nudge = (delta: number) => {
+    const next = Math.max(min, Number((value + delta).toFixed(decimals)));
+    if (!positive || next > 0) onChange(max !== undefined ? Math.min(next, max) : next);
+  };
   const btn = (icon: 'minus' | 'plus', delta: number, label: string) => (
     <Pressable
-      onPress={() => {
-        const next = Math.max(min, Number((value + delta).toFixed(decimals)));
-        if (!positive || next > 0) onChange(max !== undefined ? Math.min(next, max) : next);
-      }}
+      onPress={() => nudge(delta)}
       disabled={delta > 0 && atMax}
       accessibilityRole="button"
       accessibilityState={{ disabled: delta > 0 && atMax }}
@@ -912,6 +914,14 @@ export function QuantityStepper({
             onChange(1);
             setText('1');
           } else setText(shown(value));
+        }}
+        // Up / Down arrow keys step it as − / + do, rather than moving the caret.
+        onKeyPress={(e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+          const key = e.nativeEvent.key;
+          if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+          e.preventDefault?.();
+          if (key === 'ArrowUp' && atMax) return;
+          nudge(key === 'ArrowUp' ? step : -step);
         }}
         keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={tr('common:component.quantity')}

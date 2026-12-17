@@ -322,6 +322,13 @@ export function LineGrid({
                   if (next !== line.quantity) onUpdate(line.id, { quantity: next });
                 }}
                 onEnter={() => onEnter(row, 'qty')}
+                // Up / Down by one, as the arrows beside it: never below 1 by the keyboard, nor past what's allowed.
+                step={(text, delta) => {
+                  const q = Number(text) || 0;
+                  const next = Number((q + delta).toFixed(unitDecimals(line.unit)));
+                  if (next <= 0 || (max !== undefined && delta > 0 && q >= max) || (min !== undefined && delta < 0 && q <= min)) return undefined;
+                  return String(bounded(next));
+                }}
               />
               </View>
               {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. Mouse
@@ -733,11 +740,14 @@ function GridInput({
   invalid,
   placeholder,
   id,
+  step,
 }: {
   value: string;
   label: string;
   onCommit: (text: string) => void;
   onEnter: () => void;
+  /** Up / Down arrow keys: the text one step up or down from what's in the box, or undefined to stay put. */
+  step?: (text: string, delta: 1 | -1) => string | undefined;
   numeric?: boolean;
   /** Cleans what's typed: digits, one point and so many decimals, say. */
   sanitize?: (text: string) => string;
@@ -763,6 +773,20 @@ function GridInput({
         // the text stays as typed until the cell is left.
         if (numeric) onCommit(clean);
       }}
+      onKeyPress={
+        step
+          ? (e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+              const key = e.nativeEvent.key;
+              if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+              // Not the caret to the start or end of the text.
+              e.preventDefault?.();
+              const next = step(shown, key === 'ArrowUp' ? 1 : -1);
+              if (next === undefined || next === shown) return;
+              setDraft(next);
+              onCommit(next);
+            }
+          : undefined
+      }
       onFocus={() => setDraft(value)}
       onBlur={commit}
       onSubmitEditing={() => {
