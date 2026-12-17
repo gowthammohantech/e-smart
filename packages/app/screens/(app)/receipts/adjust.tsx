@@ -32,7 +32,8 @@ type Side = 'customer' | 'supplier';
 /**
  * The adjustment entry: a party's unadjusted advances (receipts, or payments made) and direct credit
  * notes, applied to its open invoices and debit notes (or bills). On the server (RULES 8.13): a service
- * advance's GST comes back on the invoice's date, a note moves no GST. `?partyId=&documentId=` opens on one.
+ * advance's GST comes back on the invoice's date, a note moves no GST. `?partyId=&documentId=` opens on one;
+ * `&noteId=` with a credit note already ticked.
  */
 export default function AdjustAdvances() {
   const t = useTheme();
@@ -43,7 +44,7 @@ export default function AdjustAdvances() {
   // Suppliers come with purchases: without them (Free, Basic) the words are about customers only.
   const hasSuppliers = useHasModule('purchases');
   const baseCurrency = useBaseCurrency();
-  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; side?: string }>();
+  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; noteId?: string; side?: string }>();
   const [partyId, setPartyId] = useState<string | undefined>(params.partyId);
   const [sideChoice, setSide] = useState<Side>(params.side === 'supplier' ? 'supplier' : 'customer');
   const [picking, setPicking] = useState(false);
@@ -57,15 +58,19 @@ export default function AdjustAdvances() {
   const side: Side = party?.kind === 'supplier' ? 'supplier' : party?.kind === 'both' ? sideChoice : 'customer';
   const data = useAdjustable(partyPending ? undefined : partyId, side);
   const credits = data.data?.credits ?? [];
-  // Only invoices whose every line is a service: what an advance receipt is adjusted against.
-  const open = useMemo(() => {
-    const rows = (data.data?.open ?? []).filter((o) => o.servicesOnly);
-    // Opened from an invoice: that one first.
-    return params.documentId ? [...rows.filter((o) => o.documentId === params.documentId), ...rows.filter((o) => o.documentId !== params.documentId)] : rows;
-  }, [data.data, params.documentId]);
 
   // Manual: one or more credits chosen, amounts typed per document. Left alone, everything goes oldest first.
-  const [creditKeys, setCreditKeys] = useState<string[]>([]);
+  // Opened from a credit note: that note ticked.
+  const [creditKeys, setCreditKeys] = useState<string[]>(params.noteId ? [`note:${params.noteId}`] : []);
+  const serviceAdvance = (c?: (typeof credits)[number]) => !!c && c.sourceType === 'payment' && !!c.advanceTax;
+  // A service advance's GST was paid on receipt, so it goes only on an invoice whose every line is a service.
+  // A credit note or a plain advance goes on any open invoice.
+  const servicesOnly = credits.some((c) => creditKeys.includes(`${c.sourceType}:${c.id}`) && serviceAdvance(c));
+  const open = useMemo(() => {
+    const rows = (data.data?.open ?? []).filter((o) => !servicesOnly || o.servicesOnly);
+    // Opened from an invoice: that one first.
+    return params.documentId ? [...rows.filter((o) => o.documentId === params.documentId), ...rows.filter((o) => o.documentId !== params.documentId)] : rows;
+  }, [data.data, params.documentId, servicesOnly]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   /** The credits ticked, oldest first: the amounts typed are drawn from them in that order. */
@@ -78,7 +83,6 @@ export default function AdjustAdvances() {
   const typedTotal = typed.reduce((a, x) => a + x.minor, 0);
   // Never more than the ticked advances have left between them.
   const over = chosen && typedTotal > chosenLeft;
-  const serviceAdvance = (c?: (typeof credits)[number]) => !!c && c.sourceType === 'payment' && !!c.advanceTax;
   const shownOpen = open;
 
   const pick = (key: string) => {
@@ -284,7 +288,7 @@ export default function AdjustAdvances() {
                       {/* The party's advances still show on the left; here, that there is nothing yet to put them on. */}
                       {!shownOpen.length ? (
                         <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
-                          {tr('books:adjust.noServiceInvoices')}
+                          {tr(servicesOnly ? 'books:adjust.noServiceInvoices' : 'books:adjust.noOpen')}
                         </Text>
                       ) : null}
                       {shownOpen.map((o) =>
