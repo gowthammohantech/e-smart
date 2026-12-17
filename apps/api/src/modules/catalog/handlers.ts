@@ -231,10 +231,20 @@ export const catalogHandlers = defineHandlers({
     const checked = itemFields.map((f) => (columns.has(f.id) ? f : { ...f, required: false }));
     const warnings = itemFields.filter((f) => f.required && f.kind !== 'checkbox' && !columns.has(f.id)).map((f) => `${f.label} is required but the sheet has no column for it: these items are created without it`);
     // What is already there, to tell duplicates by SKU, barcode or name in any case.
-    const existing = await ctx.db.select({ sku: I.sku, barcode: I.barcode, name: I.name }).from(I).where(eq(I.companyId, ctx.company.id));
+    const existing = await ctx.db.select({ sku: I.sku, barcode: I.barcode, name: I.name, status: I.status }).from(I).where(eq(I.companyId, ctx.company.id));
     const skus = new Set(existing.map((e) => e.sku.toLowerCase()));
     const barcodes = new Set(existing.map((e) => e.barcode).filter(Boolean) as string[]);
     const names = new Set(existing.map((e) => e.name.trim().toLowerCase()));
+    // Which item a duplicate matches, and on what, so the row says it: an inactive one isn't in the
+    // items list, and "already there" alone reads as wrong for an item the user can't see.
+    const saysWhich = (field: 'sku' | 'barcode' | 'name', value: string): Issue => {
+      const hit = existing.find((e) => (field === 'sku' ? e.sku.toLowerCase() === value : field === 'barcode' ? e.barcode === value : e.name.trim().toLowerCase() === value));
+      const what = field === 'sku' ? 'SKU' : field === 'barcode' ? 'barcode' : 'name';
+      const message = hit
+        ? `Same ${what} as ${hit.name}${hit.sku ? ` (${hit.sku})` : ''}${hit.status === 'inactive' ? ', an inactive item' : ''}`
+        : `Same ${what} as an earlier row of this sheet`;
+      return { field, message, severity: 'blocking' };
+    };
     type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; issues?: Issue[] };
     const results: Result[] = [];
     const good: { index: number; body: Schema<'Item'>; customFields: CustomValues }[] = [];
@@ -256,8 +266,9 @@ export const catalogHandlers = defineHandlers({
       const sku = body.sku.trim().toLowerCase();
       const barcode = body.barcode?.trim();
       const name = body.name.trim().toLowerCase();
-      if ((sku && skus.has(sku)) || (barcode && barcodes.has(barcode)) || names.has(name)) {
-        results.push({ index, status: 'duplicate' });
+      const dupe = sku && skus.has(sku) ? saysWhich('sku', sku) : barcode && barcodes.has(barcode) ? saysWhich('barcode', barcode) : names.has(name) ? saysWhich('name', name) : undefined;
+      if (dupe) {
+        results.push({ index, status: 'duplicate', issues: [dupe] });
         continue;
       }
       if (sku) skus.add(sku);

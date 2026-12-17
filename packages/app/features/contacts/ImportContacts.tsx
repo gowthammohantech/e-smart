@@ -17,6 +17,7 @@ import { guessColumns, parseCsv, partiesFromCsv, type ImportedParty, type Import
 import { api } from '../../remote/api';
 import { describeError } from '../../remote/errors';
 import { refreshSoon } from '../../remote/refresh';
+import { partiesChanged } from '../../remote/queries';
 import { useBaseCurrency, useHasModule, usePlan } from '../../store/selectors';
 import { buysFrom } from '@esmart/core/domain/partyKinds';
 import { useAppStore } from '../../store/appStore';
@@ -160,6 +161,7 @@ function ImportContactsFlow() {
       onConfirm={async (records) => {
         const res = await send(records, false);
         refreshSoon();
+        partiesChanged();
         toast.show(tr('contacts:import.done', { count: res.created ?? 0 }), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: records.length - (res.created ?? 0) }) });
         router.replace('/(app)/(tabs)/parties');
       }}
@@ -209,6 +211,7 @@ function ImportContactsPaste() {
       setOutcomes((data.results ?? []) as Outcome[]);
       if (!dryRun) {
         refreshSoon();
+        partiesChanged();
         toast.show(tr('contacts:import.done', { count: data.created ?? 0 }), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: parsed.rows.length - (data.created ?? 0) }) });
         router.replace('/(app)/(tabs)/parties');
       }
