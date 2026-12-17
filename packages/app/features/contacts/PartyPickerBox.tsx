@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
-import { focusForKeyboard, focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
+import { focusForKeyboard, focusRing, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { FieldShell } from '@esmart/ui/components/Field';
 import { Icon, type IconName } from '@esmart/ui/components/Icon';
@@ -76,6 +76,8 @@ export function PartyPickerBox({
         ref={box}
         style={(state) => {
           const { hovered, pressed, focused } = state as WebPressState;
+          // Keyboard focus looks as hover does, not a thick outline.
+          const lit = hovered || pressed || keyboardFocused(focused);
           return [
             {
               flexDirection: 'row',
@@ -84,12 +86,12 @@ export function PartyPickerBox({
               borderRadius: t.radius.md,
               borderWidth: filled ? 1 : 1.5,
               borderStyle: filled ? 'solid' : 'dashed',
-              borderColor: hovered || pressed ? t.c.primary : t.c.inputBorder,
-              backgroundColor: !filled && (hovered || pressed) ? t.c.chip : t.c.paper,
+              borderColor: lit ? t.c.primary : t.c.inputBorder,
+              backgroundColor: !filled && lit ? t.c.chip : t.c.paper,
               paddingHorizontal: t.spacing.lg,
               paddingVertical: party ? t.spacing.lg : t.spacing.md,
             } as const,
-            focusRing(t, focused),
+            focusRing(t, false),
           ];
         }}
         onPress={onPress}

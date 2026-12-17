@@ -26,6 +26,11 @@ export function focusForKeyboard(node: { focus?: () => void } | null | undefined
   node.focus();
 }
 
+/** Focused from the keyboard (or by focusForKeyboard), not by a click: for a pressable lit as on hover instead of outlined. */
+export function keyboardFocused(focused?: boolean): boolean {
+  return !!focused && keyboardModality;
+}
+
 /**
  * The keyboard focus outline for a pressable. Native never reports `focused`
  * for these, and a mouse click doesn't count, so this only draws in a browser

@@ -81,7 +81,7 @@ import { LineEditorSheet } from './LineEditorSheet';
 import { LineGrid } from './LineGrid';
 import { ReturnLineRow } from './ReturnLineRow';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
-import { focusForKeyboard, focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
+import { focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { useQueryParams } from '../../navigation/queryParams';
 import { useCanWrite } from '../../remote/connectivity';
 import { useSaveOnline } from '../../remote/save';
@@ -1301,40 +1301,48 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     ) : (
       <Pressable
         ref={focusPartyOnce}
-        style={(state) => [{ borderRadius: t.radius.lg }, focusRing(t, (state as WebPressState).focused)]}
+        style={{ borderRadius: t.radius.lg, outlineWidth: 0 }}
         onPress={() => setPartyOpen(true)}
         disabled={fromSource}
         accessibilityRole="button"
         accessibilityState={{ disabled: fromSource }}
         accessibilityLabel={partyA11y}
       >
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-          {party ? (
-            partyDetails
-          ) : (
-            <>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: t.c.chip,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="account-plus-outline" size={22} color={t.c.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="body" weight="600">
-                  {tr(isPurchase ? 'sales:editor.selectSupplier' : 'sales:editor.selectCustomer')}
-                </Text>
-                <Text variant="caption" tone="muted">{tr('sales:editor.partySearch')}</Text>
-              </View>
-            </>
-          )}
-          <Icon name="chevron-right" size={20} color={t.c.muted} />
-        </Card>
+        {(state) => (
+          <Card
+            style={[
+              { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+              // Keyboard focus looks as hover does, not a thick outline.
+              (state as WebPressState).hovered || keyboardFocused((state as WebPressState).focused) ? { borderColor: t.c.primary } : null,
+            ]}
+          >
+            {party ? (
+              partyDetails
+            ) : (
+              <>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: t.c.chip,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="account-plus-outline" size={22} color={t.c.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="body" weight="600">
+                    {tr(isPurchase ? 'sales:editor.selectSupplier' : 'sales:editor.selectCustomer')}
+                  </Text>
+                  <Text variant="caption" tone="muted">{tr('sales:editor.partySearch')}</Text>
+                </View>
+              </>
+            )}
+            <Icon name="chevron-right" size={20} color={t.c.muted} />
+          </Card>
+        )}
       </Pressable>
     );
     // An issued invoice keeps its date when edited (the server holds it too): shown, not changed.
