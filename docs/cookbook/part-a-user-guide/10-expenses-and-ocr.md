@@ -69,7 +69,7 @@ In bank reconciliation, an unmatched bank line can be turned into an expense wit
 
 ### 10.3 Find, filter and review expenses
 
-1. Open **Expenses**. It shows the **Last 30 days** by default; pick another range with the date filter.
+1. Open **Expenses**. It shows the **Last 30 Days** by default; pick another range with the date filter.
 2. The tiles show **Total spent** (*N entries*) and **Input tax** (*Claimable*), with a chart split by category.
 3. Search with **Search expenses**, filter by category (**All categories** clears it), or by branch. The branch filter follows the top-bar branch.
 4. A repeating expense shows its interval, e.g. **Every month**.

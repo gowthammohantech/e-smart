@@ -20,7 +20,7 @@ Run in Chrome, Safari and Firefox. "Desktop" means a window 768 px or wider. Bre
 | WEB-030 | One section open at a time | | | Open Sell, then click Money | Sell closes, Money opens with its headings (Accounts, Cash Flow, Dues, Spending) | happy |
 | WEB-031 | Arriving opens the section | | | Open an invoice from search | Sell drops down with Invoices highlighted (tinted, not filled) | happy |
 | WEB-032 | "+" beside a page | | | Hover Invoices in the drop-down → click **+** | A new invoice opens | happy |
-| WEB-033 | Section actions | Owner / Pro | | Open Buy and Money | **Scan a Bill** at the end of Buy; **Advance receipt** at the end of Money's actions | happy |
+| WEB-033 | Section actions | Owner / Pro | | Open Buy and Money | **Scan a Bill** at the end of Buy; **Advance Receipt** at the end of Money's actions | happy |
 | WEB-034 | Badges roll up | Owner / Pro | A rejected e-invoice exists | Close GST | The GST row shows the count; open it and the count moves to **GST compliance** | edge |
 | WEB-035 | Folded panel | | Sidebar folded at 1280 | Click the Money icon | A panel opens beside the sidebar with Money overview and the pages in columns by heading, each with **+**; focus moves into it | happy |
 | WEB-036 | Panel closes | | WEB-035 | Press **Esc**; reopen and click outside; reopen and pick a page | Each closes it; Esc returns focus to the Money icon | edge |

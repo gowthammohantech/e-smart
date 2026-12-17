@@ -179,7 +179,7 @@ While the app opens it may show one of these instead:
    - Your devices (1.10)
    - **Delete account** (1.13)
 
-**Rules & gotchas:** Old links to **Devices & sessions** or **Sign-in security** now open **Your Profile**.
+**Rules & gotchas:** Old links to **Devices & Sessions** or **Sign-in security** now open **Your Profile**.
 
 ---
 

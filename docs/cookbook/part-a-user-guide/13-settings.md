@@ -68,10 +68,10 @@ The page also holds:
 - **Your businesses:** every business you can open, with its type and base currency. The one you're in shows **Active**. To switch, use the business picker in the header ([03](03-navigation.md)); this list doesn't switch, so nothing you typed is lost.
 - **Sign-in security:** turn on an **Authenticator app**. See [Turn on an authenticator app](#turn-on-an-authenticator-app).
 - **Privacy and usage data:** the **Share usage data** switch. See [Privacy and usage data](#privacy-and-usage-data).
-- **Devices & sessions:** where you're signed in. See [Devices & sessions](#devices--sessions).
+- **Devices & Sessions:** where you're signed in. See [Devices & Sessions](#devices--sessions).
 - **Delete account** at the foot of the page. See [28](28-company-archive-and-data.md#delete-your-account).
 
-Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now open this page.
+Old links to **Sign-in security**, **Devices & Sessions** and **Privacy** now open this page.
 
 ---
 
@@ -109,9 +109,9 @@ Old links to **Sign-in security**, **Devices & sessions** and **Privacy** now op
 
 ---
 
-### Devices & sessions
+### Devices & Sessions
 
-**Your Profile › Devices & sessions**
+**Your Profile › Devices & Sessions**
 
 - Lists every signed-in device: **This device**, **Active now**, or **Last active 〈when〉**.
 - **Sign Out** a lost or old device, and confirm **Sign out 〈device〉?**. You see **Device signed out**. Its session ends immediately; it can't keep using a cached sign-in.

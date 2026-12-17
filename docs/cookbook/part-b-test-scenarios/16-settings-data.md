@@ -15,7 +15,7 @@ The app is online-only: every save needs a connection.
 | SET-056 | Turn on an authenticator | Any | | **Sign-in security › Turn on** → scan → code → **Turn on** | Recovery codes shown once; **Copy Codes** → "Recovery codes copied"; **I have saved them**; card **On**, "10 recovery codes left" (or the count issued) | happy |
 | SET-057 | Authenticator asked on a new device | Any | SET-056 | Sign in on another browser | **Enter your code**; a recovery code also works and the count drops by one | happy |
 | SET-058 | Turn off the authenticator | Any | SET-056 | **Turn Off** → code | "Authenticator turned off" | happy |
-| SET-059 | Sign out a device | Any | Signed in on two devices | **Devices & sessions** → **Sign Out** → confirm | "Device signed out"; the other device must sign in again | happy |
+| SET-059 | Sign out a device | Any | Signed in on two devices | **Devices & Sessions** → **Sign Out** → confirm | "Device signed out"; the other device must sign in again | happy |
 | SET-060 | Delete account blocked by others | Owner | Others use the business | **Delete account** | "Other people use … Make one of them an owner under Users first…" with **Open Users** | negative |
 
 ### Business profile & bank details

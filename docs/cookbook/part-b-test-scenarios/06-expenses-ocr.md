@@ -22,7 +22,7 @@ Default: owner or accountant, **Vertex Traders** (Pro). The app is online-only: 
 | EXP-012 | Receipt with no connection | | Network off | Attach a receipt → **Record Expense** | Upload fails with a connection message; no expense is saved | edge |
 | EXP-013 | Receipt upload fails | | Upload refused | Save | "The receipt couldn't be uploaded: … Remove it to save without it, or try again when you're online."; the expense is not saved | edge |
 | EXP-014 | File limits | | | Upload an 11 MB file (API) | Refused: "Attachments are up to 10 MB"; the form only offers photos | validation |
-| EXP-015 | List | | Demo expenses | Open the list | "Last 30 days"; "Total spent" (N entries), "Input tax" (Claimable), category chart, "All categories", search | happy |
+| EXP-015 | List | | Demo expenses | Open the list | "Last 30 Days"; "Total spent" (N entries), "Input tax" (Claimable), category chart, "All categories", search | happy |
 | EXP-016 | Filter by category | | | Pick Rent | Only rent, e.g. "Godown rent — Bhosari" ₹55,000 | happy |
 | EXP-017 | Edit | | | **Edit** → change the amount → **Save Changes** | "Expense updated" | happy |
 | EXP-018 | Delete | Owner | | **Delete** → confirm | "It will be removed from your reports and tax summary…" → "Expense deleted" | happy |
