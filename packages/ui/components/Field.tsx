@@ -441,6 +441,7 @@ export function AmountField({
   size = 'md',
   allowNegative,
   align = 'left',
+  locked,
 }: {
   label?: string;
   value: string;
@@ -457,6 +458,8 @@ export function AmountField({
   containerStyle?: StyleProp<ViewStyle>;
   autoFocus?: boolean;
   size?: 'md' | 'lg';
+  /** Set by something else on the form: shown, not typed in, with a lock. */
+  locked?: boolean;
 }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
@@ -480,7 +483,7 @@ export function AmountField({
           alignItems: 'center',
           gap: t.spacing.sm,
           // A desktop uses the web's white, outlined input, the same height as the fields beside it.
-          backgroundColor: desktop ? t.c.paper : t.c.card2,
+          backgroundColor: desktop && !locked ? t.c.paper : t.c.card2,
           borderRadius: t.radius.md,
           borderWidth: 1,
           borderColor: error ? t.c.bad : focused ? t.c.primary : t.c.inputBorder,
@@ -510,6 +513,7 @@ export function AmountField({
           placeholder={placeholder}
           placeholderTextColor={t.c.muted}
           autoFocus={autoFocus}
+          editable={!locked}
           onFocus={() => {
             setHideZero(zero);
             setFocused(true);
@@ -531,6 +535,7 @@ export function AmountField({
         <Text variant="caption" tone="muted">
           {currency}
         </Text>
+        {locked ? <Icon name="lock-outline" size={16} color={t.c.muted} /> : null}
       </FieldBox>
     </FieldShell>
   );

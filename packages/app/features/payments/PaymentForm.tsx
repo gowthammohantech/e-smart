@@ -56,7 +56,8 @@ import {
   useTaxCategories,
 } from '../../store/selectors';
 import { adjustRouteFor } from './paymentActions';
-import { loadForAdvances, queryClient, useItemSearch, useOpenDocuments, usePartyRecord, usePartySearch, useServerAccountBalances } from '../../remote/queries';
+import { adjustOnServer, loadForAdvances, queryClient, useAdjustable, useItemSearch, useOpenDocuments, usePartyRecord, usePartySearch, useServerAccountBalances, type AdjustmentAllocation } from '../../remote/queries';
+import { describeError } from '../../remote/errors';
 import { useDebounced } from '../../components/useDebounced';
 import { SHOW_SCROLLBAR, useBreakpoint } from '@esmart/ui/theme/breakpoints';
 import { useGoBack } from '../../navigation/useGoBack';
@@ -107,7 +108,7 @@ export function PaymentForm({
   const desktop = breakpoint !== 'phone';
 
   // `with`: debit notes raised on the invoice it was opened from, paid along with it.
-  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; advance?: string; with?: string }>();
+  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; advance?: string; with?: string; noteId?: string }>();
   const withIds = (params.with ?? '').split(',').filter(Boolean);
   // Without the books (Free, Basic) a receipt is only ever a customer's: there is nothing else to pick.
   const books = useHasModule('books');
@@ -205,6 +206,7 @@ export function PaymentForm({
   const addSupplierSource = useAddParty('supplier', (p) => void pickAccount({ key: `party:${p.id}`, label: p.name }));
   const pickParty = (id: string) => {
     setPartyId(id);
+    setNoteIds([]);
     setAllocations({});
     setRateOverride(null);
     setCurrencyChoice(null);
@@ -227,11 +229,28 @@ export function PaymentForm({
   const fromInvoice = direction === 'received' && !advanceReceipt && !!params.documentId && !withIds.length;
   const invoiceAndNotes = params.documentId && withIds.length ? [params.documentId, ...withIds] : undefined;
   const open = useOpenDocuments(partyId, direction === 'received' ? ['invoice', 'debitNote', 'openingInvoice'] : ['purchaseBill', 'supplierDebitNote', 'openingBill'], { servicesOnly: advanceReceipt });
+
+  // The customer's credit notes with credit left: ticked, they settle the invoices instead of money, and the amount
+  // is what they have between them. None ticked unless opened from a note (`?noteId=`). Credit is in the base currency.
+  const notesOffered = direction === 'received' && !advanceReceipt && !fromInvoice && currency === baseCurrency;
+  const adjustable = useAdjustable(notesOffered && partyId ? partyId : undefined, 'customer');
+  const creditNotes = (adjustable.data?.credits ?? [])
+    .filter((c) => c.sourceType === 'note' && (c.left as Money).minor > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const [noteIds, setNoteIds] = useState<string[]>(params.noteId ? [params.noteId] : []);
+  const chosenNotes = notesOffered ? creditNotes.filter((c) => noteIds.includes(c.id)) : [];
+  const usingNotes = chosenNotes.length > 0;
+  const noteTotal = chosenNotes.reduce((a, c) => a + (c.left as Money).minor, 0);
+  // What a note can go on (the adjustment's own list): with notes ticked, only those are offered.
+  const noteDocIds = new Set((adjustable.data?.open ?? []).map((o) => o.documentId));
+  const [applyingNotes, setApplyingNotes] = useState(false);
+
   // Plain values: the React compiler memoizes them (a hand-written useMemo here it can't keep, lint fails).
   const asOf = today();
   const outstanding = (open.data ?? [])
     .filter((d) => d.grandTotal.currency === currency && (d.outstanding?.minor ?? 0) > 0)
     .filter((d) => !invoiceAndNotes || invoiceAndNotes.includes(d.id))
+    .filter((d) => !usingNotes || noteDocIds.has(d.id))
     .map((d) => ({
       document: { id: d.id, kind: d.kind, number: d.number, supplierDocNumber: d.supplierDocNumber, date: d.date, dueDate: d.dueDate, exchangeRate: d.exchangeRate ?? 1, tdsExpected: d.tdsExpected },
       outstanding: d.outstanding as Money,
@@ -270,6 +289,50 @@ export function PaymentForm({
     setAllocations(next);
     if (Object.keys(tdsOf).length) setAdjustments(tdsOf);
     setAmountText(toAmountInput(money(total, currency)));
+  }
+
+  /** The credit ticked, put on what a note can settle oldest first, each in full until it runs out. */
+  const fillFromNotes = (total: number) => {
+    let left = total;
+    const next: Record<string, string> = {};
+    for (const o of outstanding) {
+      if (!noteDocIds.has(o.document.id)) continue;
+      const take = Math.min(left, o.outstanding.minor);
+      if (take <= 0) break;
+      next[o.document.id] = toAmountInput(money(take, currency));
+      left -= take;
+    }
+    return next;
+  };
+  /** Ticking a note locks the amount to the credit ticked and fills the invoices again; none ticked, money as before. */
+  const pickNotes = (ids: string[]) => {
+    setNoteIds(ids);
+    setAdjustments({});
+    setAdjusting(null);
+    const total = creditNotes.filter((c) => ids.includes(c.id)).reduce((a, c) => a + (c.left as Money).minor, 0);
+    if (!total) {
+      setAmountFollows(true);
+      setAmountText('');
+      setAllocations({});
+      return;
+    }
+    setAmountFollows(false);
+    setAmountText(toAmountInput(money(total, currency)));
+    setAllocations(fillFromNotes(total));
+  };
+  const toggleNote = (id: string) => {
+    setTouched(true);
+    pickNotes(noteIds.includes(id) ? noteIds.filter((x) => x !== id) : [...noteIds, id]);
+  };
+  // Opened from a credit note: that note ticked, its credit on the invoices, once both lists are in.
+  const [notesSeeded, setNotesSeeded] = useState(false);
+  if (params.noteId && !notesSeeded && adjustable.isSuccess && open.isSuccess) {
+    setNotesSeeded(true);
+    if (usingNotes) {
+      setAmountFollows(false);
+      setAmountText(toAmountInput(money(noteTotal, currency)));
+      setAllocations(fillFromNotes(noteTotal));
+    }
   }
 
   // Advances held against this party: what its earlier payments left unallocated, the only advance
@@ -316,7 +379,8 @@ export function PaymentForm({
       : null;
   const overAllocated = unallocated.minor < 0;
   /** A receipt with money left over: more than the ticked invoices owe, or not all of it applied. */
-  const notApplied = noAdvance && unallocated.minor > 0;
+  // Credit ticked that the invoices don't take stays on the notes.
+  const notApplied = noAdvance && !usingNotes && unallocated.minor > 0;
   /** The advance as the summary states it: with tax, its value without the GST inside it (850 of 1,000), the GST below it. */
   const advanceShown =
     advanceTax && unallocated.minor > 0
@@ -360,6 +424,8 @@ export function PaymentForm({
     Object.values(a).reduce((acc, v) => acc + fromMajor(v || '0', currency).minor, 0);
 
   const onAmountChange = (v: string) => {
+    // Credit notes ticked: the amount is theirs, not typed.
+    if (usingNotes) return;
     setAmountText(v);
     setAmountFollows(false);
     // An advance receipt goes on no invoice: all of the amount is the advance.
@@ -386,7 +452,8 @@ export function PaymentForm({
     const next = { ...allocations };
     const ticking = !(docId in next);
     // The invoice's expected TDS settles that much without cash; the rest is what the cash applies.
-    const tds = ticking && !adjustedOf(docId) ? expectedTdsOf(docId) : 0;
+    // Credit notes settle no TDS: only money does.
+    const tds = ticking && !usingNotes && !adjustedOf(docId) ? expectedTdsOf(docId) : 0;
     const nextAdjustments = tds ? { ...adjustments, [docId]: { ...adjustments[docId], tdsDeducted: toAmountInput(money(tds, currency)) } } : adjustments;
     const full = money(owed.minor - tds, currency);
     if (!amountFollows) {
@@ -481,25 +548,60 @@ export function PaymentForm({
   const invoiceRoom = invoiceRow ? invoiceRow.outstanding.minor - adjustedOf(invoiceRow.document.id) : 0;
   const overInvoice = !!invoiceRow && amount.minor > invoiceRoom;
 
-  // A receipt may move no money when it only records TDS deducted, a discount or a write-off.
-  const canSave =
-    !!partyId &&
-    // Not before the open documents are in: a failed list would otherwise save it all as an advance.
-    open.isSuccess &&
-    (amount.minor > 0 || (amount.minor === 0 && adjustedTotal > 0)) &&
-    !overAllocated &&
-    !notApplied &&
-    !overInvoice &&
-    !!accountId &&
-    !balanceBlocks &&
-    (!keepsTds || direction === 'received' || !!tdsSectionPicked) &&
-    // TDS on an advance goes to a section's receivable (26AS); an advance for goods takes no GST.
-    (advanceTds.minor === 0 || !!tdsSectionPicked) &&
-    !(serviceAdvance && canAdvance && goodsSac) &&
-    // An advance receipt names the service it is for.
-    (!advanceReceipt || !!advanceItem);
+  // A receipt may move no money when it only records TDS deducted, a discount or a write-off. With credit notes
+  // ticked it moves none: it settles the invoices with their credit.
+  const canSave = usingNotes
+    ? !!partyId && open.isSuccess && allocatedTotal.minor > 0 && !overAllocated && !applyingNotes
+    : !!partyId &&
+      // Not before the open documents are in: a failed list would otherwise save it all as an advance.
+      open.isSuccess &&
+      (amount.minor > 0 || (amount.minor === 0 && adjustedTotal > 0)) &&
+      !overAllocated &&
+      !notApplied &&
+      !overInvoice &&
+      !!accountId &&
+      !balanceBlocks &&
+      (!keepsTds || direction === 'received' || !!tdsSectionPicked) &&
+      // TDS on an advance goes to a section's receivable (26AS); an advance for goods takes no GST.
+      (advanceTds.minor === 0 || !!tdsSectionPicked) &&
+      !(serviceAdvance && canAdvance && goodsSac) &&
+      // An advance receipt names the service it is for.
+      (!advanceReceipt || !!advanceItem);
+
+  /** The ticked notes' credit on the invoices, each invoice drawn from the oldest note first: an adjustment, no money. */
+  const applyNotes = async () => {
+    if (!canSave || !partyId) return;
+    const left = chosenNotes.map((c) => ({ c, left: (c.left as Money).minor }));
+    const rows: AdjustmentAllocation[] = [];
+    for (const o of outstanding) {
+      let need = fromMajor(allocations[o.document.id] || '0', currency).minor;
+      for (const l of left) {
+        if (need <= 0) break;
+        const take = Math.min(need, l.left);
+        if (take <= 0) continue;
+        rows.push({ sourceType: 'note', sourceId: l.c.id, documentId: o.document.id, amount: money(take, baseCurrency) });
+        l.left -= take;
+        need -= take;
+      }
+    }
+    if (!rows.length) return;
+    setApplyingNotes(true);
+    try {
+      const res = await adjustOnServer(partyId, 'customer', rows);
+      const applied = res.applied.reduce((a, x) => a + x.amount.minor, 0);
+      toast.show(tr('sales:payment.notesApplied', { amount: formatMoney(money(applied, baseCurrency)) }), 'success', { icon: 'swap-horizontal', detail: party?.name });
+      await leaveGuard.release();
+      // One note: back to it, with its balance down. Several: the list of adjustments.
+      router.replace((chosenNotes.length === 1 ? `/(app)/sales/credit-notes/${chosenNotes[0].id}` : '/(app)/receipts/adjustments') as never);
+    } catch (err) {
+      toast.show(describeError(err, tr), 'error');
+    } finally {
+      setApplyingNotes(false);
+    }
+  };
 
   const save = async () => {
+    if (usingNotes) return applyNotes();
     if (!canSave || !partyId) return;
 
     const adj = (docId: string, key: Adjustment) => {
@@ -656,6 +758,8 @@ export function PaymentForm({
       currency={currency}
       size={size}
       required
+      locked={usingNotes}
+      hint={usingNotes ? tr('sales:payment.amountFromNotes') : undefined}
       error={overInvoice ? tr('sales:payment.overInvoice', { amount: formatMoney(money(invoiceRoom, currency)) }) : undefined}
     />
   );
@@ -779,9 +883,9 @@ export function PaymentForm({
       <Pressable onPress={autoAllocate} accessibilityRole="button" accessibilityLabel={tr('sales:payment.autoAllocate')} style={linkStyle}>
         <Text variant="caption" tone="primary" weight="600">{tr('sales:payment.autoAllocateShort')}</Text>
       </Pressable>
-      <Pressable onPress={payFull} accessibilityRole="button" accessibilityLabel={direction === 'received' ? tr('sales:payment.settleAll') : tr('sales:payment.payEverything')} style={linkStyle}>
+      {usingNotes ? null : <Pressable onPress={payFull} accessibilityRole="button" accessibilityLabel={direction === 'received' ? tr('sales:payment.settleAll') : tr('sales:payment.payEverything')} style={linkStyle}>
         <Text variant="caption" tone="primary" weight="600">{direction === 'received' ? tr('sales:payment.settleAll') : tr('sales:payment.payAll')}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 
@@ -943,7 +1047,7 @@ export function PaymentForm({
               </Pressable>
             ) : null}
 
-            {selected && adjusting !== o.document.id && adjustedOf(o.document.id) === 0 ? (
+            {selected && !usingNotes && adjusting !== o.document.id && adjustedOf(o.document.id) === 0 ? (
               <Pressable
                 onPress={() => setAdjusting(o.document.id)}
                 accessibilityRole="button"
@@ -964,10 +1068,67 @@ export function PaymentForm({
     </>
   );
 
+  // The customer's credit notes with credit left, none ticked at first: ticking one settles the invoices with its
+  // credit, and leaving all unticked records money as before.
+  const noteRows = creditNotes.map((c, i) => {
+    const ticked = noteIds.includes(c.id);
+    return (
+      <Pressable
+        key={c.id}
+        onPress={() => toggleNote(c.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: ticked }}
+        accessibilityLabel={tr('sales:payment.useNote', { number: c.number })}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: t.spacing.md,
+          minHeight: 52,
+          paddingHorizontal: t.spacing.lg,
+          paddingVertical: t.spacing.sm,
+          backgroundColor: ticked ? t.c.card2 : 'transparent',
+          borderBottomWidth: i < creditNotes.length - 1 ? 0.5 : 0,
+          borderBottomColor: t.c.line,
+        }}
+      >
+        <Icon name={ticked ? 'checkbox-marked' : 'checkbox-blank-outline'} size={21} color={ticked ? t.c.primary : t.c.muted} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="body" weight="600">{c.number}</Text>
+          <Text variant="caption" tone="muted">{tr('sales:payment.noteMeta', { date: formatDate(c.date, 'dd MMM') })}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+          <Text variant="small" weight="700" tone="good" style={{ fontVariant: ['tabular-nums'] }}>{formatMoney(c.left as Money)}</Text>
+          <Text variant="micro" tone="muted">{tr('sales:payment.noteLeft')}</Text>
+        </View>
+      </Pressable>
+    );
+  });
+  const hasNotes = notesOffered && !!partyId && creditNotes.length > 0;
+  const notesHint = (
+    <Text variant="caption" tone="muted">
+      {tr(usingNotes ? 'sales:payment.notesOnHint' : 'sales:payment.notesHint')}
+    </Text>
+  );
+  const notesBlock = hasNotes ? (
+    <View style={{ gap: t.spacing.sm }}>
+      <Text variant="caption" tone="muted" weight="600" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr('sales:payment.notesTitle')}</Text>
+      {notesHint}
+      <Card padded={false}>{noteRows}</Card>
+    </View>
+  ) : null;
+  const notesSection = hasNotes ? (
+    <FormSection title={tr('sales:payment.notesTitle')}>
+      <View style={{ gap: t.spacing.sm }}>
+        {notesHint}
+        <View style={{ borderWidth: 1, borderColor: t.c.line, borderRadius: t.radius.md, overflow: 'hidden' }}>{noteRows}</View>
+      </View>
+    </FormSection>
+  ) : null;
+
   const summaryRows = (
     <>
       {[
-        { label: tr('sales:payment.paymentAmount'), value: formatMoney(amount) },
+        { label: tr(usingNotes ? 'sales:payment.notesUsed' : 'sales:payment.paymentAmount'), value: formatMoney(amount) },
         // An advance receipt goes on no invoice: nothing is allocated, so no line for it.
         ...(advanceReceipt ? [] : [{ label: tr('sales:payment.allocated'), value: formatMoney(allocatedTotal) }]),
         ...(adjustedTotal > 0 ? [{ label: tr('sales:payment.settledWithoutCash'), value: formatMoney(money(adjustedTotal, currency)) }] : []),
@@ -984,9 +1145,9 @@ export function PaymentForm({
       <View style={{ height: 1, backgroundColor: t.c.line, marginVertical: 2 }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text variant="body" weight="700" tone={overAllocated || notApplied ? 'bad' : 'default'}>
-          {overAllocated ? tr('sales:payment.overAllocatedBy') : noAdvance ? tr('sales:payment.notApplied') : advanceReceipt ? tr('sales:payment.advanceLine') : tr('sales:payment.unallocatedAdvance')}
+          {overAllocated ? tr('sales:payment.overAllocatedBy') : usingNotes ? tr('sales:payment.leftOnNotes') : noAdvance ? tr('sales:payment.notApplied') : advanceReceipt ? tr('sales:payment.advanceLine') : tr('sales:payment.unallocatedAdvance')}
         </Text>
-        <Text variant="body" weight="700" tone={overAllocated || notApplied ? 'bad' : unallocated.minor > 0 ? 'warn' : 'good'}>
+        <Text variant="body" weight="700" tone={overAllocated || notApplied ? 'bad' : unallocated.minor > 0 ? (usingNotes ? 'default' : 'warn') : 'good'}>
           {formatMoney(overAllocated ? money(-unallocated.minor, currency) : advanceShown)}
         </Text>
       </View>
@@ -1128,7 +1289,7 @@ export function PaymentForm({
     </>
   );
 
-  const submitTitle = direction === 'received' ? tr('common:action.recordPayment') : tr('sales:payment.recordPaymentMade');
+  const submitTitle = usingNotes ? tr('sales:payment.applyNotes') : direction === 'received' ? tr('common:action.recordPayment') : tr('sales:payment.recordPaymentMade');
 
   const phoneForm = (
     <ScrollView
@@ -1139,14 +1300,20 @@ export function PaymentForm({
       {partyCard}
       {amountField('lg')}
       {serviceField}
-      {dateField}
-      {currencyField}
-      {methodField}
-      {accountField}
-      {addAccountLink}
-      {referenceField}
-      {rateField}
+      {/* Credit notes ticked: no money moves, so nothing about where it went. */}
+      {usingNotes ? null : (
+        <>
+          {dateField}
+          {currencyField}
+          {methodField}
+          {accountField}
+          {addAccountLink}
+          {referenceField}
+          {rateField}
+        </>
+      )}
       {advanceCard}
+      {notesBlock}
 
       {/* Allocation: none on an advance receipt, which is the customer and the amount alone. */}
       {advanceReceipt || fromInvoice ? null : (
@@ -1171,8 +1338,8 @@ export function PaymentForm({
     <FormSection title={tr('sales:payment.details')}>
       {/* Who across the top, as on the invoice; the amount, date and the rest two to a row below. */}
       {partyCard}
-      <FieldGrid items={[amountField(), serviceField, dateField, methodField, accountField, currencyField, referenceField, rateField]} />
-      {addAccountLink}
+      <FieldGrid items={usingNotes ? [amountField(), null] : [amountField(), serviceField, dateField, methodField, accountField, currencyField, referenceField, rateField]} />
+      {usingNotes ? null : addAccountLink}
     </FormSection>
   );
   // An advance receipt is the customer and the amount alone: no invoices to apply it to.
@@ -1205,6 +1372,7 @@ export function PaymentForm({
         <View style={{ gap: t.spacing.lg }}>
           {details}
           {advanceCard}
+          {notesSection}
           {allocation}
           {taxSection}
           {summary}
@@ -1217,6 +1385,7 @@ export function PaymentForm({
             <View style={{ gap: t.spacing.lg }}>
               {details}
               {advanceCard}
+              {notesSection}
               {allocation}
               {taxSection}
             </View>
@@ -1247,7 +1416,7 @@ export function PaymentForm({
         {desktop ? (
           <FormActions>
             <Button title={tr('common:action.cancel')} variant="ghost" onPress={() => goBack(direction === 'received' ? '/(app)/receipts' : '/(app)/payments/made')} />
-            <Button shortcut="S" title={submitTitle} onPress={() => void save()} loading={saving} disabled={blocked || !canSave} />
+            <Button shortcut="S" title={submitTitle} onPress={() => void save()} loading={saving || applyingNotes} disabled={blocked || !canSave} />
           </FormActions>
         ) : (
           <View
@@ -1261,7 +1430,7 @@ export function PaymentForm({
           >
             <Button
               title={submitTitle}
-              onPress={() => void save()} loading={saving}
+              onPress={() => void save()} loading={saving || applyingNotes}
               disabled={blocked || !canSave}
               fullWidth
             />
@@ -1303,6 +1472,7 @@ export function PaymentForm({
           value={currency}
           onSelect={(code) => {
             setCurrencyChoice(code === (party?.currency ?? baseCurrency) ? null : code);
+            setNoteIds([]);
             setAllocations({});
             setRateOverride(null);
             if (amountFollows) setAmountText('');
