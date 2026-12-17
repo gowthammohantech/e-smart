@@ -958,7 +958,7 @@ ${url}`;
             title={tr('sales:noteCredit.adjust')}
             icon="swap-horizontal"
             variant="secondary"
-            onPress={() => router.push(`/(app)/receipts/adjust?partyId=${doc.partyId}&noteId=${doc.id}` as never)}
+            onPress={() => router.push(`/(app)/receipts/new?partyId=${doc.partyId}&noteId=${doc.id}` as never)}
             fullWidth
           />
           <Button title={tr('sales:noteCredit.refund')} icon="cash-refund" variant="secondary" onPress={() => setNoteRefundOpen(true)} fullWidth />

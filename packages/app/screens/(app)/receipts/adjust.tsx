@@ -33,8 +33,8 @@ type Side = 'customer' | 'supplier';
 /**
  * The adjustment entry: a party's unadjusted advances (receipts, or payments made) and direct credit
  * notes, applied to its open invoices and debit notes (or bills). On the server (RULES 8.13): a service
- * advance's GST comes back on the invoice's date, a note moves no GST. `?partyId=&documentId=` opens on one;
- * `&noteId=` with a credit note already ticked.
+ * advance's GST comes back on the invoice's date, a note moves no GST. `?partyId=&documentId=` opens on one.
+ * Only advances are offered here: a credit note's credit goes on invoices from a new receipt.
  */
 export default function AdjustAdvances() {
   const t = useTheme();
@@ -45,7 +45,7 @@ export default function AdjustAdvances() {
   // Suppliers come with purchases: without them (Free, Basic) the words are about customers only.
   const hasSuppliers = useHasModule('purchases');
   const baseCurrency = useBaseCurrency();
-  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; noteId?: string; side?: string }>();
+  const params = useLocalSearchParams<{ partyId?: string; documentId?: string; side?: string }>();
   const [partyId, setPartyId] = useState<string | undefined>(params.partyId);
   const [sideChoice, setSide] = useState<Side>(params.side === 'supplier' ? 'supplier' : 'customer');
   const [picking, setPicking] = useState(false);
@@ -58,12 +58,11 @@ export default function AdjustAdvances() {
   const partyPending = !!partyId && !party && partyQuery.isLoading;
   const side: Side = party?.kind === 'supplier' ? 'supplier' : party?.kind === 'both' ? sideChoice : 'customer';
   const data = useAdjustable(partyPending ? undefined : partyId, side);
-  // Advances only: a credit note is adjusted from the note itself, which opens this screen with just that note.
-  const credits = (data.data?.credits ?? []).filter((c) => (params.noteId ? c.sourceType === 'note' && c.id === params.noteId : c.sourceType === 'payment'));
+  // Advances only: a credit note's credit is applied on a new receipt, from the note or by picking it there.
+  const credits = (data.data?.credits ?? []).filter((c) => c.sourceType === 'payment');
 
   // Manual: one or more credits chosen, amounts typed per document. Left alone, everything goes oldest first.
-  // Opened from a credit note: that note ticked.
-  const [creditKeys, setCreditKeys] = useState<string[]>(params.noteId ? [`note:${params.noteId}`] : []);
+  const [creditKeys, setCreditKeys] = useState<string[]>([]);
   const serviceAdvance = (c?: (typeof credits)[number]) => !!c && c.sourceType === 'payment' && !!c.advanceTax;
   // A service advance's GST was paid on receipt, so it goes only on an invoice whose every line is a service.
   // A credit note or a plain advance goes on any open invoice.
@@ -261,7 +260,7 @@ export default function AdjustAdvances() {
             <>
               <Columns
                 left={
-                  <FormSection title={tr(params.noteId ? 'books:adjust.note' : 'books:adjust.credits')}>
+                  <FormSection title={tr('books:adjust.credits')}>
                     <Card padded={false}>
                       {credits.map((c) => {
                         const key = `${c.sourceType}:${c.id}`;
