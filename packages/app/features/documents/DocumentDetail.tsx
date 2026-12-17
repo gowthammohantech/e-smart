@@ -293,16 +293,19 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const partyAdvance = (partyQuery.data as { advance?: Money } | undefined)?.advance;
   // The contact may still be on its way: a bar, not "Unknown".
   const partyPending = !!doc.partyId && !party && partyQuery.isLoading;
-  // On an invoice or debit note, Adjust advance only where Receipt adjustment could do it: this one is all
-  // services and still owed, and the customer has an advance with something left to adjust (all of it,
-  // GST included). Read from the same list that screen uses. A bill offers it for any supplier advance.
+  // On an invoice or debit note, Adjust advance only where Receipt adjustment could do it: this one is still
+  // owed, and the customer holds credit that may go on it (a credit note or a plain advance on any invoice, a
+  // service advance only on one that is all services, GST included). Read from the same list that screen
+  // uses. A bill offers it for any supplier advance.
   const customerSide = doc.kind === 'invoice' || doc.kind === 'debitNote';
   const owedHere = outstanding.minor > 0 && isFinalized(doc.status);
   const adjustable = useAdjustable(customerSide && owedHere && (partyAdvance?.minor ?? 0) > 0 ? doc.partyId : undefined, 'customer');
-  const serviceOpen = adjustable.data?.open?.some((o) => o.documentId === doc.id && o.servicesOnly) ?? false;
-  const customerCredit = (adjustable.data?.credits ?? []).reduce((a, c) => a + (c.left as Money).minor, 0);
+  const openHere = adjustable.data?.open?.find((o) => o.documentId === doc.id);
+  const customerCredit = (adjustable.data?.credits ?? [])
+    .filter((c) => openHere?.servicesOnly || !(c.sourceType === 'payment' && c.advanceTax))
+    .reduce((a, c) => a + (c.left as Money).minor, 0);
   const canAdjust = customerSide
-    ? owedHere && serviceOpen && customerCredit > 0
+    ? owedHere && !!openHere && customerCredit > 0
     : owedHere && (partyAdvance?.minor ?? 0) > 0 && ['purchaseBill', 'supplierDebitNote'].includes(doc.kind);
   const adjustAmount = customerSide ? money(customerCredit, doc.currency) : partyAdvance;
   const adjustRoute = `/(app)/receipts/adjust?partyId=${doc.partyId}&documentId=${doc.id}${['purchaseBill', 'supplierDebitNote'].includes(doc.kind) ? '&side=supplier' : ''}`;
