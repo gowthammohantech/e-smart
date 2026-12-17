@@ -13,7 +13,7 @@ import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { Stagger } from '@esmart/ui/components/Stagger';
 import { Sheet } from '@esmart/ui/components/Sheet';
 import { Button } from '@esmart/ui/components/Button';
-import { StatusBadge } from '@esmart/ui/components/Badge';
+import { Badge, StatusBadge } from '@esmart/ui/components/Badge';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { Cell, DataTable, type Column, type Sort } from '@esmart/ui/components/DataTable';
 import { FilterMenu } from '@esmart/ui/components/FilterMenu';
@@ -62,7 +62,7 @@ const DEFAULT_FILTERS: DocumentListFilters = {
 };
 
 /** One row of a list: the server's summary of a document. */
-type Row = { id: string; number: string; date: string; dueDate?: string; status: DocStatus; partyId?: string; branchId?: string; partyName: string; grandTotal: Money; outstanding?: Money; supplierDocNumber?: string };
+type Row = { id: string; number: string; date: string; dueDate?: string; status: DocStatus; partyId?: string; branchId?: string; partyName: string; grandTotal: Money; outstanding?: Money; supplierDocNumber?: string; creditState?: 'open' | 'partlyUsed' | 'closed' };
 const asRowData = (r: Row) => ({ number: r.number, date: r.date, status: r.status, totals: { grandTotal: r.grandTotal } });
 
 /** Kinds whose rows the table carries forward itself: sales orders into a delivery note, one or several merged. */
@@ -139,7 +139,7 @@ export function DocumentListView({
 
   const rows = useMemo<Row[]>(
     () =>
-      pages.rows.map((d) => ({ id: d.id!, number: d.number ?? '', date: d.date!, dueDate: d.dueDate, status: d.status as DocStatus, partyId: d.partyId, branchId: d.branchId, partyName: d.partyName ?? '—', grandTotal: d.grandTotal as Money, outstanding: d.outstanding as Money | undefined, supplierDocNumber: d.supplierDocNumber || undefined })),
+      pages.rows.map((d) => ({ id: d.id!, number: d.number ?? '', date: d.date!, dueDate: d.dueDate, status: d.status as DocStatus, partyId: d.partyId, branchId: d.branchId, partyName: d.partyName ?? '—', grandTotal: d.grandTotal as Money, outstanding: d.outstanding as Money | undefined, supplierDocNumber: d.supplierDocNumber || undefined, creditState: d.credit?.state })),
     [pages.rows],
   );
 
@@ -350,6 +350,11 @@ export function DocumentListView({
       ? tr('common:documentList.owingBy', { amount: formatMoney(d.outstanding), date: formatDate(d.dueDate, 'dd MMM') })
       : tr('common:documentList.owing', { amount: formatMoney(d.outstanding) });
   };
+  // An issued credit note says what is left of its credit: Open, Partly used or Closed, not just Issued.
+  const statusBadge = (d: Row) =>
+    d.creditState && d.status !== 'cancelled' ? (
+      <Badge label={tr(`sales:noteCredit.state.${d.creditState}`)} tone={d.creditState === 'closed' ? 'neutral' : d.creditState === 'open' ? 'info' : 'warning'} size="sm" />
+    ) : undefined;
   const payable = (d: Row) => (kind === 'invoice' || kind === 'purchaseBill') && isFinalized(d.status) && !!d.partyId && (d.outstanding?.minor ?? 0) > 0;
 
   const toggleStatus = (s: DocStatus) =>
@@ -398,7 +403,7 @@ export function DocumentListView({
         secondary: true,
         render: (d) => <Cell tone="muted">{d.dueDate ? formatDate(d.dueDate, 'dd MMM yyyy') : '—'}</Cell>,
       },
-      { key: 'status', header: tr('common:table.status'), width: 130, render: (d) => <StatusBadge status={d.status} size="sm" /> },
+      { key: 'status', header: tr('common:table.status'), width: 130, render: (d) => statusBadge(d) ?? <StatusBadge status={d.status} size="sm" /> },
       ...(noAmounts
         ? []
         : [
@@ -758,6 +763,7 @@ export function DocumentListView({
                   outstandingLabel={owingLabel(d)}
                   divider={i < filtered.length - 1}
                   hideAmount={noAmounts}
+                  badge={statusBadge(d)}
                   onPress={() => router.push(routeFor(d) as never)}
                 />
               </Stagger>

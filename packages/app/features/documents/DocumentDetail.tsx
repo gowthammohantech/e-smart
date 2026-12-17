@@ -55,6 +55,7 @@ import { fetchDocumentRecord, queryClient, useAdjustable, useDocumentRecord, use
 import { detailRouteFor, finaliseActionLabel, listRouteFor } from './DocumentEditor';
 import { useCustomFields } from '../customFields/CustomFieldsSection';
 import { ComplianceCard } from '../compliance/ComplianceCard';
+import { RefundNoteSheet } from '../payments/RefundNoteSheet';
 import { usePrintEwayBill } from '../compliance/EwayBillDetail';
 import { useEwayLoginGate } from '../compliance/useEwayLoginGate';
 import { hasIrn } from '@esmart/core/render/docView';
@@ -179,6 +180,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
+  const [noteRefundOpen, setNoteRefundOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -906,6 +908,78 @@ ${url}`;
       ) : null}
     </>
   );
+  // A customer's credit note: what it was for, what was adjusted or refunded, and what is left, with the
+  // two ways to use what is left. On a note whose invoice was already paid, all of it is held for the customer.
+  const noteCredit = doc.kind === 'creditNote' ? record?.credit : undefined;
+  const noteBalance = noteCredit?.balance as Money | undefined;
+  const noteRefunds = record?.refunds ?? [];
+  const noteOpen = !!noteBalance && noteBalance.minor > 0 && isFinalized(doc.status) && doc.status !== 'cancelled';
+  const creditRow = (label: string, value: Money | undefined, strong?: boolean) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.spacing.md }}>
+      <Text variant={strong ? 'body' : 'small'} tone={strong ? 'default' : 'muted'} weight={strong ? '600' : '400'}>
+        {label}
+      </Text>
+      <Text variant={strong ? 'body' : 'small'} weight={strong ? '700' : '500'} style={{ fontVariant: ['tabular-nums'] }}>
+        {value ? formatMoney(value) : '—'}
+      </Text>
+    </View>
+  );
+  const noteCreditCard = noteCredit ? (
+    <Card style={{ marginTop: desktop ? 0 : t.spacing.md, gap: t.spacing.md }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.spacing.md }}>
+        <Text variant="caption" tone="muted" weight="600" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+          {tr('sales:noteCredit.title')}
+        </Text>
+        <Badge label={tr(`sales:noteCredit.state.${noteCredit.state}`)} tone={noteCredit.state === 'closed' ? 'neutral' : noteCredit.state === 'open' ? 'info' : 'warning'} size="sm" />
+      </View>
+      <View style={{ gap: t.spacing.sm }}>
+        {creditRow(tr('sales:noteCredit.total'), noteCredit.total as Money)}
+        {creditRow(tr('sales:noteCredit.adjusted'), noteCredit.adjusted as Money)}
+        {creditRow(tr('sales:noteCredit.refunded'), noteCredit.refunded as Money)}
+        <View style={{ height: 1, backgroundColor: t.c.line }} />
+        {creditRow(tr('sales:noteCredit.balance'), noteBalance, true)}
+      </View>
+      {noteOpen ? (
+        <>
+          <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+            {tr('sales:noteCredit.held')}
+          </Text>
+          {/* Full width in the narrow side column, one above the other, as on a phone. */}
+          <Button
+            title={tr('sales:noteCredit.adjust')}
+            icon="swap-horizontal"
+            variant="secondary"
+            onPress={() => router.push(`/(app)/receipts/adjust?partyId=${doc.partyId}&noteId=${doc.id}` as never)}
+            fullWidth
+          />
+          <Button title={tr('sales:noteCredit.refund')} icon="cash-refund" variant="secondary" onPress={() => setNoteRefundOpen(true)} fullWidth />
+        </>
+      ) : null}
+      {noteRefunds.length ? (
+        <View style={{ gap: t.spacing.xs }}>
+          <Text variant="caption" tone="muted" weight="600">
+            {tr('sales:noteCredit.refundsTitle')}
+          </Text>
+          {noteRefunds.map((p) => (
+            <Pressable
+              key={p.paymentId}
+              onPress={() => router.push(`/(app)/payments/${p.paymentId}` as never)}
+              accessibilityRole="link"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Icon name="cash-refund" size={16} color={t.c.primary} />
+              <Text variant="small" tone="primary" weight="600" style={{ flex: 1 }}>
+                {[p.number, formatDate(p.date)].filter(Boolean).join(' · ')}
+              </Text>
+              <Text variant="small" weight="600" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatMoney(p.amount as Money)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  ) : null;
   const linesSection = (
     <>
       {/* Lines */}
@@ -1588,6 +1662,7 @@ ${url}`;
                 side={
                   <>
                     {paymentCard}
+                    {noteCreditCard}
                     {/* The totals beside the lines, as the editor shows them, rather than a wide card half empty. */}
                     {goodsOnly ? null : totalsCard}
                     {/* An invoice's or bill's payments and notes are tabs beside its lines; a note keeps where it was applied here. */}
@@ -1607,6 +1682,7 @@ ${url}`;
         >
           {headerCard}
           {paymentCard}
+          {noteCreditCard}
           {linesSection}
           {goodsOnly ? null : totalsCard}
           {paymentsSection}
@@ -1638,6 +1714,19 @@ ${url}`;
       )}
 
       <RecurrenceSheet doc={doc} visible={recurrenceOpen} onClose={() => setRecurrenceOpen(false)} />
+      {/* Mounted while open, so each time it offers what the note has left then. */}
+      {noteRefundOpen && noteBalance ? (
+        <RefundNoteSheet
+          note={doc}
+          balance={noteBalance}
+          visible
+          onClose={() => setNoteRefundOpen(false)}
+          onSaved={() => {
+            void recordQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['document'] });
+          }}
+        />
+      ) : null}
       {/* Mounted while open, so each time starts with only this one ticked. */}
       {mergeTarget ? (
         <MergeSourcesSheet

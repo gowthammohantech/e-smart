@@ -925,5 +925,32 @@
     "createCreditNote": "Create credit note",
     "returnsTab": "Returns",
     "noReturns": "No goods have come back against this."
+  },
+  "noteCredit": {
+    "title": "Credit on this note",
+    "total": "Total",
+    "adjusted": "Adjusted",
+    "refunded": "Refunded",
+    "balance": "Balance",
+    "state": {
+      "open": "Open",
+      "partlyUsed": "Partly used",
+      "closed": "Closed"
+    },
+    "held": "Held for the customer until you adjust it against another invoice or refund it.",
+    "adjust": "Adjust Against Invoice",
+    "refund": "Refund",
+    "refundsTitle": "Refunded out of this note",
+    "sheet": {
+      "title": "Refund the credit note",
+      "subtitle": "Out of {{number}}: {{amount}} of credit left",
+      "amount": "Amount to refund",
+      "tooMuch": "Only {{amount}} of credit is left on the credit note",
+      "beforeNote": "A refund can't be dated before the credit note",
+      "hint": "The money goes back to the customer from this account. No GST on the refund: the credit note already carried it.",
+      "save": "Refund",
+      "saved": "Credit note refunded",
+      "note": "Refund of credit note {{number}}"
+    }
   }
 }
