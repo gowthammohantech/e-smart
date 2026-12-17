@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -67,11 +67,10 @@ export default function AdjustAdvances() {
   // A service advance's GST was paid on receipt, so it goes only on an invoice whose every line is a service.
   // A credit note or a plain advance goes on any open invoice.
   const servicesOnly = credits.some((c) => creditKeys.includes(`${c.sourceType}:${c.id}`) && serviceAdvance(c));
-  const open = useMemo(() => {
-    const rows = (data.data?.open ?? []).filter((o) => !servicesOnly || o.servicesOnly);
-    // Opened from an invoice: that one first.
-    return params.documentId ? [...rows.filter((o) => o.documentId === params.documentId), ...rows.filter((o) => o.documentId !== params.documentId)] : rows;
-  }, [data.data, params.documentId, servicesOnly]);
+  // Plain, not useMemo: the React Compiler keeps it, and a hand-made memo over `servicesOnly` stopped it doing so.
+  const openRows = (data.data?.open ?? []).filter((o) => !servicesOnly || o.servicesOnly);
+  // Opened from an invoice: that one first.
+  const open = params.documentId ? [...openRows.filter((o) => o.documentId === params.documentId), ...openRows.filter((o) => o.documentId !== params.documentId)] : openRows;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   /** The credits ticked, oldest first: the amounts typed are drawn from them in that order. */

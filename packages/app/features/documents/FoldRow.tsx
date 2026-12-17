@@ -25,26 +25,45 @@ export function Collapse({
   style?: StyleProp<ViewStyle>;
   progress?: Animated.Value;
 }) {
-  const own = useRef(new Animated.Value(open ? 1 : 0)).current;
+  // Kept in state, not a ref: read while rendering (the height and fade below).
+  const [own] = useState(() => new Animated.Value(open ? 1 : 0));
   const progress = shared ?? own;
   const [phase, setPhase] = useState<Phase>(open ? 'open' : 'closed');
   const [height, setHeight] = useState(0);
   // The opening waits for the children's height; started once per opening.
   const started = useRef(false);
+  const startOpening = () => {
+    if (started.current) return;
+    started.current = true;
+    Animated.timing(progress, { toValue: 1, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
+      if (finished) setPhase('open');
+    });
+  };
+
+  // Only the wish to open or shut starts a move; the phases it passes through don't. Followed as it
+  // changes, while rendering, rather than set from an effect.
+  const [lastOpen, setLastOpen] = useState(open);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open && (phase === 'closed' || phase === 'closing')) setPhase('opening');
+    else if (!open && (phase === 'open' || phase === 'opening')) setPhase('closing');
+  }
 
   useEffect(() => {
-    if (open && (phase === 'closed' || phase === 'closing')) {
+    if (phase === 'closing') {
       started.current = false;
-      setPhase('opening');
-    } else if (!open && (phase === 'open' || phase === 'opening')) {
-      setPhase('closing');
-      Animated.timing(progress, { toValue: 0, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
+      const shut = Animated.timing(progress, { toValue: 0, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+      shut.start(({ finished }) => {
         if (finished) setPhase('closed');
       });
+      // Opened again before it shut: the closing stops where it is.
+      return () => shut.stop();
     }
-    // Only the wish to open or shut starts a move; the phases it passes through don't.
+    // Reopened mid-close, the children are already laid out and their height known: no layout comes to start it.
+    if (phase === 'opening' && height > 0) startOpening();
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [phase]);
 
   if (phase === 'closed') return null;
   const moving = phase === 'opening' || phase === 'closing';
@@ -60,12 +79,7 @@ export function Collapse({
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           setHeight(h);
-          if (phase === 'opening' && !started.current) {
-            started.current = true;
-            Animated.timing(progress, { toValue: 1, duration: DURATION, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => {
-              if (finished) setPhase('open');
-            });
-          }
+          if (phase === 'opening') startOpening();
         }}
         // While it moves the children keep their own height, laid over the box that grows or shrinks.
         style={[style, moving ? { position: 'absolute', left: 0, right: 0, top: 0 } : null]}
@@ -96,10 +110,14 @@ export function FoldRow({
 }) {
   const t = useTheme();
   const [open, setOpen] = useState(!!wantOpen);
-  const progress = useRef(new Animated.Value(wantOpen ? 1 : 0)).current;
-  useEffect(() => {
+  // In state, not a ref: the chevron reads it while rendering.
+  const [progress] = useState(() => new Animated.Value(wantOpen ? 1 : 0));
+  // Opens by itself when asked to, followed while rendering rather than from an effect.
+  const [lastWant, setLastWant] = useState(!!wantOpen);
+  if (!!wantOpen !== lastWant) {
+    setLastWant(!!wantOpen);
     if (wantOpen) setOpen(true);
-  }, [wantOpen]);
+  }
   const danger = badge?.tone === 'danger';
   return (
     <View style={{ borderWidth: 1, borderColor: danger ? t.c.bad : t.c.line, borderRadius: t.radius.md, backgroundColor: t.c.card2 }}>

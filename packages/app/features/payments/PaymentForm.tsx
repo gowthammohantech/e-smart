@@ -204,6 +204,8 @@ export function PaymentForm({
   const services = (serviceSearch.data ?? []).filter((i): i is typeof i & { id: string } => i.type === 'service' && !!i.id);
   // Under Suppliers on a receipt: money from a supplier's ledger, as picking one there does.
   const addSupplierSource = useAddParty('supplier', (p) => void pickAccount({ key: `party:${p.id}`, label: p.name }));
+  // The credit notes ticked (below): a new party starts with none.
+  const [noteIds, setNoteIds] = useState<string[]>(params.noteId ? [params.noteId] : []);
   const pickParty = (id: string) => {
     setPartyId(id);
     setNoteIds([]);
@@ -237,7 +239,6 @@ export function PaymentForm({
   const creditNotes = (adjustable.data?.credits ?? [])
     .filter((c) => c.sourceType === 'note' && (c.left as Money).minor > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const [noteIds, setNoteIds] = useState<string[]>(params.noteId ? [params.noteId] : []);
   const chosenNotes = notesOffered ? creditNotes.filter((c) => noteIds.includes(c.id)) : [];
   const usingNotes = chosenNotes.length > 0;
   const noteTotal = chosenNotes.reduce((a, c) => a + (c.left as Money).minor, 0);

@@ -275,7 +275,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     // settled none of it (it is held for the customer, shown on the note), so it takes only what is left.
     const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => d.kind === 'debitNote' && live(d.status) && d.id).map((d) => d.id!)]);
     const allocated = (record?.payments ?? relatedPayments)
-      .flatMap((p) => p.allocations)
+      .flatMap((p) => p.allocations ?? [])
       .filter((a) => heads.has(a.documentId))
       .reduce((s, a) => s + (a.amount as Money).minor + ((a.tdsDeducted as Money | undefined)?.minor ?? 0) + ((a.discount as Money | undefined)?.minor ?? 0) + ((a.writeOff as Money | undefined)?.minor ?? 0), 0);
     const paidPart = Math.min(settled, allocated);
