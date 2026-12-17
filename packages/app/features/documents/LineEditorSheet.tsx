@@ -9,7 +9,7 @@ import { Sheet } from '@esmart/ui/components/Sheet';
 import { useSaveShortcut } from '../../components/useSaveShortcut';
 import { Text } from '@esmart/ui/components/Text';
 import { Button } from '@esmart/ui/components/Button';
-import { AmountField, PickerField, Segmented, SwitchField, TextField , QuantityStepper } from '@esmart/ui/components/Field';
+import { AmountField, PickerField, Segmented, SwitchField, TextField, QuantityStepper, arrowStep } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { DocumentLine, GstFlags, TaxCategory } from '@esmart/core/types';
 import { formatMoney, formatPercent, toAmountInput } from '@esmart/core/lib/format';
@@ -99,6 +99,8 @@ function LineEditorForm({
   const [price, setPrice] = useState(line && line.unitPrice.minor !== 0 ? String(toMajor(line.unitPrice)) : '');
   const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>(line?.discountMode ?? 'amount');
   const [discountValue, setDiscountValue] = useState(line?.discountValue ? String(line.discountValue) : '');
+  // The rate steps by one on Up / Down, never past what the invoice charged.
+  const rateKeys = { max: maxRateMinor !== undefined ? toMajor({ minor: maxRateMinor, currency }) : undefined };
   const [taxCategoryId, setTaxCategoryId] = useState(line?.taxCategoryId ?? '');
   const [taxInclusive, setTaxInclusive] = useState(line?.taxInclusive ?? false);
   // A pure-agent reimbursement (Rule 33): recovered at cost, with no tax and outside the taxable value.
@@ -282,17 +284,17 @@ function LineEditorForm({
         {rates ? (
           rates.full ? (
             <>
-              <AmountField label={tr('sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+              <AmountField label={tr('sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required arrowKeys={rateKeys} />
               <TextField label={tr('sales:line.rateDiff')} value="—" onChangeText={() => undefined} editable={false} />
             </>
           ) : (
             <>
               <TextField label={tr('sales:line.rate')} value={rates.billed ? toAmountInput(rates.billed) : '—'} onChangeText={() => undefined} editable={false} />
-              <AmountField label={tr('sales:line.rateDiff')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+              <AmountField label={tr('sales:line.rateDiff')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required arrowKeys={rateKeys} />
             </>
           )
         ) : (
-          <AmountField label={tr(note ? 'sales:line.rateDiff' : 'sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required />
+          <AmountField label={tr(note ? 'sales:line.rateDiff' : 'sales:line.rate')} value={price} onChangeValue={setPrice} currency={currency} placeholder="0" error={errors.rate} required arrowKeys={rateKeys} />
         )}
         </FieldRow>
 
@@ -312,6 +314,8 @@ function LineEditorForm({
             <TextField
               value={discountValue}
               onChangeText={(v) => setDiscountValue(v.replace(/[^0-9.]/g, ''))}
+              // Up / Down step it by one, never past 100%.
+              onKeyPress={arrowStep(discountValue, setDiscountValue, discountMode === 'percent' ? 100 : undefined)}
               keyboardType="decimal-pad"
               placeholder="0"
               accessibilityLabel={tr('sales:line.discountValue', { unit: discountMode === 'percent' ? '%' : currency })}

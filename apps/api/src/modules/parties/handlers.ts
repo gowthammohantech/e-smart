@@ -197,7 +197,7 @@ async function hasOpeningDocuments(db: DbOrTx, companyId: string, partyId: strin
  * getPartyStatement.
  */
 /** The WHERE of a party list, shared by the list and its summary. */
-function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status?: 'active' | 'inactive'; q?: string; holding?: 'credit' }): SQL[] {
+function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status?: 'active' | 'inactive'; q?: string; holding?: 'credit' | 'advance' }): SQL[] {
   const filters: SQL[] = [eq(P.companyId, companyId)];
   // A party that is both is among the customers and among the suppliers.
   if (q.kind === 'customer' || q.kind === 'supplier') filters.push(inArray(P.kind, [q.kind, 'both']));
@@ -207,14 +207,28 @@ function partyFilters(companyId: string, q: { kind?: Schema<'PartyKind'>; status
   // document, a direct credit note not yet applied in full, or a credit note that took its invoice past what
   // it was for. Whatever their opening balance: the advance is there to adjust. In SQL, so a party far down
   // the name order is found, not only the first page.
+  // Advance alone (Adjust Advance's picker): only money received or paid not yet put on a document.
+  if (q.holding === 'advance') {
+    filters.push(sql`exists (select 1 from payments pay where pay.party_id = "parties"."id" and pay.unallocated_minor > 0 and pay.refund_of_payment_id is null)`);
+  }
   if (q.holding === 'credit') {
     filters.push(
       sql`(exists (select 1 from payments pay where pay.party_id = "parties"."id" and pay.unallocated_minor > 0 and pay.refund_of_payment_id is null)
         or exists (select 1 from documents nd where nd.party_id = "parties"."id" and nd.kind in ('creditNote', 'supplierCreditNote') and nd.source_document_id is null
           and nd.status not in ('draft', 'requested', 'cancelled', 'rejected')
-          and nd.grand_total_minor - coalesce(nd.tds_amount_minor, 0) > coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = nd.id), 0))
-        or exists (select 1 from documents nd join documents src on src.id = nd.source_document_id where nd.party_id = "parties"."id" and nd.kind in ('creditNote', 'supplierCreditNote')
-          and nd.status not in ('draft', 'requested', 'cancelled', 'rejected') and src.amount_paid_minor > src.grand_total_minor))`,
+          and nd.grand_total_minor - coalesce(nd.tds_amount_minor, 0) > coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = nd.id), 0)
+            + coalesce((select sum(rp.amount_minor) from payments rp where rp.refund_of_note_id = nd.id), 0))
+        or exists (select 1 from documents src where src.party_id = "parties"."id" and src.status not in ('draft', 'requested', 'cancelled', 'rejected')
+          and exists (select 1 from documents n where n.source_document_id = src.id and n.kind in ('creditNote', 'supplierCreditNote') and n.status not in ('draft', 'requested', 'cancelled', 'rejected'))
+          -- What settled the invoice (money, TDS, discount, write-off, notes applied) and its own notes, past its total,
+          -- is more than those notes have been applied elsewhere or refunded: as excessOfLinkedNotes reads it. Not amount_paid,
+          -- which is kept at the total and so never shows the excess.
+          and coalesce((select sum(a.amount_minor + a.tds_minor + a.discount_minor + a.write_off_minor) from payment_allocations a where a.document_id = src.id), 0)
+            + coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.document_id = src.id), 0)
+            + coalesce((select sum(n.grand_total_minor - coalesce(n.tds_amount_minor, 0)) from documents n where n.source_document_id = src.id and n.kind in ('creditNote', 'supplierCreditNote') and n.status not in ('draft', 'requested', 'cancelled', 'rejected')), 0)
+            - src.grand_total_minor
+            > coalesce((select sum(ca.amount_minor) from credit_applications ca join documents n on n.id = ca.note_id where n.source_document_id = src.id and n.status not in ('draft', 'requested', 'cancelled', 'rejected')), 0)
+              + coalesce((select sum(rp.amount_minor) from payments rp join documents n on n.id = rp.refund_of_note_id where n.source_document_id = src.id and n.status not in ('draft', 'requested', 'cancelled', 'rejected')), 0)))`,
     );
   }
   if (q.q) {

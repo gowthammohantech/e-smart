@@ -49,19 +49,19 @@ Tap a report to open it.
 
 | Report | What it answers | Basis | Default period | Plan |
 |---|---|---|---|---|
-| **Sales summary** | Sales by month, customer, item and branch | Invoiced value, discounts given | Last 90 days | All |
-| **Purchase summary** | What you bought and from whom | Purchase bills, discounts received | Last 90 days | Pro+ |
-| **Expense summary** | Spend by category over time | Expenses and their input tax | Last 90 days | Pro+ |
-| **Receivable report** | Who owes you, and for how long | *Outstanding = document total less allocated payments.* Aged as of the period's last day | Last 90 days | All |
-| **Payables** | Supplier dues and aging | *Outstanding = bill total less payments made.* | Last 90 days | Pro+ |
-| **Stock report** | On-hand quantity and valuation | *Quantity derived from every stock movement; value at weighted average cost* (or FIFO, if the business uses it) | Last 90 days | Pro+ |
-| **Tax summary** | Output vs input tax, ready to file | *Output tax on sales less input tax on purchases*, plus input tax on expenses | **This financial year** | All |
-| **Payments & cash** | Money in and out, by method and by account | Payments recorded | Last 90 days | All |
-| **Advances** | Advance receipts and payments still to adjust | Payments dated in the period with money not yet set against an invoice or bill | Last 90 days | All |
-| **Profit snapshot** | Revenue less cost and expenses | From the books' profit and loss ([19](19-books.md)), so the two always agree. Revenue is **taxable value**; cost of goods counts the change in stock | **This financial year** | Pro+ |
-| **MSME payments due** | Micro and small suppliers' unpaid bills against the 45-day limit, and what wasn't paid in time this year (s.43B(h)) | Unpaid on the period's last day ([20](20-tds-rcm-itc.md#paying-micro-and-small-suppliers-on-time)) | Last 90 days | Pro+ |
+| **Sales summary** | Sales by month, customer, item and branch | Invoiced value, discounts given | Last 90 Days | All |
+| **Purchase summary** | What you bought and from whom | Purchase bills, discounts received | Last 90 Days | Pro+ |
+| **Expense summary** | Spend by category over time | Expenses and their input tax | Last 90 Days | Pro+ |
+| **Receivable report** | Who owes you, and for how long | *Outstanding = document total less allocated payments.* Aged as of the period's last day | Last 90 Days | All |
+| **Payables** | Supplier dues and aging | *Outstanding = bill total less payments made.* | Last 90 Days | Pro+ |
+| **Stock report** | On-hand quantity and valuation | *Quantity derived from every stock movement; value at weighted average cost* (or FIFO, if the business uses it) | Last 90 Days | Pro+ |
+| **Tax summary** | Output vs input tax, ready to file | *Output tax on sales less input tax on purchases*, plus input tax on expenses | **This Financial Year** | All |
+| **Payments & cash** | Money in and out, by method and by account | Payments recorded | Last 90 Days | All |
+| **Advances** | Advance receipts and payments still to adjust | Payments dated in the period with money not yet set against an invoice or bill | Last 90 Days | All |
+| **Profit snapshot** | Revenue less cost and expenses | From the books' profit and loss ([19](19-books.md)), so the two always agree. Revenue is **taxable value**; cost of goods counts the change in stock | **This Financial Year** | Pro+ |
+| **MSME payments due** | Micro and small suppliers' unpaid bills against the 45-day limit, and what wasn't paid in time this year (s.43B(h)) | Unpaid on the period's last day ([20](20-tds-rcm-itc.md#paying-micro-and-small-suppliers-on-time)) | Last 90 Days | Pro+ |
 
-**TDS & TCS reports** (all default to **This financial year**)
+**TDS & TCS reports** (all default to **This Financial Year**)
 
 | Report | What it answers | Plan |
 |---|---|---|
@@ -86,7 +86,7 @@ How TDS and TCS are worked out is in [20 — TDS, reverse charge, credit & adjus
 
 **Steps**
 1. Open the report.
-2. Tap the date chip and pick a range: **Today**, **Yesterday**, **Last 7 days**, **Last 30 days**, **This month**, **Last month**, **Last 90 days**, **This financial year**, **Last financial year** or **All time**.
+2. Tap the date chip and pick a range: **Today**, **Yesterday**, **Last 7 Days**, **Last 30 Days**, **This Month**, **Last Month**, **Last 90 Days**, **This Financial Year**, **Last Financial Year** or **All Time**.
 3. For any other period, tap **Custom range**, set **From** and **To**, then tap **Show This Range**. If the end is before the start you see **Ends before it starts**.
 4. Tap the branch chip to limit the report to one branch. It only shows when the business has more than one branch. The default is all branches.
 5. On **Sales summary**, **Purchase summary**, **Payments & cash** and **Advances**, tap the contact chip to limit it to one customer or supplier. The default is **All Contacts**.

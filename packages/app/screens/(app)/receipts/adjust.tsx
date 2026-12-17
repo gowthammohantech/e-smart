@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ import { formatDate } from '@esmart/core/lib/date';
 import { formatMoney, toAmountInput } from '@esmart/core/lib/format';
 import { fromMajor, money, type Money } from '@esmart/core/lib/money';
 import { documentKindLabel } from '@esmart/core/labels';
+import { fifoAllocate } from '@esmart/core/domain/receivables';
 import type { DocumentKind } from '@esmart/core/types';
 import { adjustOnServer, useAdjustable, usePartyRecord, usePartySearch, type AdjustmentAllocation } from '../../../remote/queries';
 import { describeError } from '../../../remote/errors';
@@ -33,6 +34,7 @@ type Side = 'customer' | 'supplier';
  * The adjustment entry: a party's unadjusted advances (receipts, or payments made) and direct credit
  * notes, applied to its open invoices and debit notes (or bills). On the server (RULES 8.13): a service
  * advance's GST comes back on the invoice's date, a note moves no GST. `?partyId=&documentId=` opens on one.
+ * Only advances are offered here: a credit note's credit goes on invoices from a new receipt.
  */
 export default function AdjustAdvances() {
   const t = useTheme();
@@ -48,24 +50,27 @@ export default function AdjustAdvances() {
   const [sideChoice, setSide] = useState<Side>(params.side === 'supplier' ? 'supplier' : 'customer');
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
-  // Only parties that may hold an advance or a credit note, found by the server: not the first page of everyone.
-  const search = usePartySearch(undefined, useDebounced(query), picking, 'active', 'credit');
+  // Only parties holding an advance, found by the server: not the first page of everyone.
+  const search = usePartySearch(undefined, useDebounced(query), picking, 'active', 'advance');
   const partyQuery = usePartyRecord(partyId);
   const party = useParties().find((p) => p.id === partyId);
   // The side follows the party's kind: until it's in, a supplier would be read as a customer.
   const partyPending = !!partyId && !party && partyQuery.isLoading;
   const side: Side = party?.kind === 'supplier' ? 'supplier' : party?.kind === 'both' ? sideChoice : 'customer';
   const data = useAdjustable(partyPending ? undefined : partyId, side);
-  const credits = data.data?.credits ?? [];
-  // Only invoices whose every line is a service: what an advance receipt is adjusted against.
-  const open = useMemo(() => {
-    const rows = (data.data?.open ?? []).filter((o) => o.servicesOnly);
-    // Opened from an invoice: that one first.
-    return params.documentId ? [...rows.filter((o) => o.documentId === params.documentId), ...rows.filter((o) => o.documentId !== params.documentId)] : rows;
-  }, [data.data, params.documentId]);
+  // Advances only: a credit note's credit is applied on a new receipt, from the note or by picking it there.
+  const credits = (data.data?.credits ?? []).filter((c) => c.sourceType === 'payment');
 
   // Manual: one or more credits chosen, amounts typed per document. Left alone, everything goes oldest first.
   const [creditKeys, setCreditKeys] = useState<string[]>([]);
+  const serviceAdvance = (c?: (typeof credits)[number]) => !!c && c.sourceType === 'payment' && !!c.advanceTax;
+  // A service advance's GST was paid on receipt, so it goes only on an invoice whose every line is a service.
+  // A credit note or a plain advance goes on any open invoice.
+  const servicesOnly = credits.some((c) => creditKeys.includes(`${c.sourceType}:${c.id}`) && serviceAdvance(c));
+  // Plain, not useMemo: the React Compiler keeps it, and a hand-made memo over `servicesOnly` stopped it doing so.
+  const openRows = (data.data?.open ?? []).filter((o) => !servicesOnly || o.servicesOnly);
+  // Opened from an invoice: that one first.
+  const open = params.documentId ? [...openRows.filter((o) => o.documentId === params.documentId), ...openRows.filter((o) => o.documentId !== params.documentId)] : openRows;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   /** The credits ticked, oldest first: the amounts typed are drawn from them in that order. */
@@ -78,7 +83,6 @@ export default function AdjustAdvances() {
   const typedTotal = typed.reduce((a, x) => a + x.minor, 0);
   // Never more than the ticked advances have left between them.
   const over = chosen && typedTotal > chosenLeft;
-  const serviceAdvance = (c?: (typeof credits)[number]) => !!c && c.sourceType === 'payment' && !!c.advanceTax;
   const shownOpen = open;
 
   const pick = (key: string) => {
@@ -117,7 +121,8 @@ export default function AdjustAdvances() {
     if (!partyId) return;
     setBusy(true);
     try {
-      const res = await adjustOnServer(partyId, side, allocations);
+      // Left alone, the advances shown go oldest first: never a credit note the screen didn't show.
+      const res = await adjustOnServer(partyId, side, allocations ?? allOldestFirst());
       const applied = res.applied.reduce((a, x) => a + x.amount.minor, 0);
       toast.show(applied ? tr('books:adjust.done', { amount: formatMoney(money(applied, baseCurrency)) }) : tr('books:adjust.nothing'), applied ? 'success' : 'info', { icon: 'swap-horizontal' });
       setCreditKeys([]);
@@ -129,6 +134,11 @@ export default function AdjustAdvances() {
       setBusy(false);
     }
   };
+  const allOldestFirst = (): AdjustmentAllocation[] =>
+    fifoAllocate(
+      [...credits].sort((a, b) => a.date.localeCompare(b.date)).map((c) => ({ id: `${c.sourceType}:${c.id}`, date: c.date, left: (c.left as Money).minor, serviceAdvance: serviceAdvance(c) })),
+      open.map((o) => ({ id: o.documentId, date: o.date, outstanding: (o.outstanding as Money).minor, servicesOnly: o.servicesOnly })),
+    ).map((m) => ({ sourceType: m.creditId.startsWith('note:') ? 'note' : 'payment', sourceId: m.creditId.split(':').slice(1).join(':'), documentId: m.documentId, amount: money(m.amount, baseCurrency) }));
   // Each document's amount is drawn from the ticked credits oldest first, the next taking over as one runs out.
   const applyChosen = () => {
     if (!chosen || over) return;
@@ -284,7 +294,7 @@ export default function AdjustAdvances() {
                       {/* The party's advances still show on the left; here, that there is nothing yet to put them on. */}
                       {!shownOpen.length ? (
                         <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
-                          {tr('books:adjust.noServiceInvoices')}
+                          {tr(servicesOnly ? 'books:adjust.noServiceInvoices' : 'books:adjust.noOpen')}
                         </Text>
                       ) : null}
                       {shownOpen.map((o) =>

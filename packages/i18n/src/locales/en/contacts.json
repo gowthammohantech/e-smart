@@ -30,8 +30,8 @@
       "toReceive": "To receive",
       "toPay": "To pay",
       "overdue": "Overdue",
-      "advance": "Advances",
-      "advanceCaption": "Paid ahead, not yet applied",
+      "advance": "Advances & Credit",
+      "advanceCaption": "Advances and credit notes not yet used",
       "overdueCaption": "Past the due date"
     },
     "tabOther": "Other",

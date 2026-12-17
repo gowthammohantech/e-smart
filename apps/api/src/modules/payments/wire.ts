@@ -36,6 +36,9 @@ export async function paymentsToWire(db: DbOrTx, rows: PaymentRow[], baseCurrenc
         .where(inArray(schema.payments.refundOfPaymentId, receipts))
         .orderBy(schema.payments.date, schema.payments.id)
     : [];
+  // On a credit note's refund: the note's number.
+  const noteIds = [...new Set(rows.map((r) => r.refundOfNoteId).filter((x): x is string => !!x))];
+  const noteNumbers = new Map(noteIds.length ? (await db.select({ id: schema.documents.id, number: schema.documents.number }).from(schema.documents).where(inArray(schema.documents.id, noteIds))).map((d) => [d.id, d.number]) : []);
   const docIds = [...new Set(allocations.map((a) => a.documentId))];
   const kinds = new Map(docIds.length ? (await db.select({ id: schema.documents.id, kind: schema.documents.kind }).from(schema.documents).where(inArray(schema.documents.id, docIds))).map((d) => [d.id, d.kind]) : []);
   const names = new Map((await db.select({ id: schema.parties.id, name: schema.parties.name }).from(schema.parties).where(inArray(schema.parties.id, partyIds))).map((p) => [p.id, p.name]));
@@ -75,6 +78,8 @@ export async function paymentsToWire(db: DbOrTx, rows: PaymentRow[], baseCurrenc
       advanceItemId: r.advanceItemId ?? undefined,
       advanceTds: r.tdsMinor ? money(r.tdsMinor, currency) : undefined,
       refundOf: r.refundOfPaymentId ?? undefined,
+      refundOfNote: r.refundOfNoteId ?? undefined,
+      refundOfNoteNumber: r.refundOfNoteId ? noteNumbers.get(r.refundOfNoteId) : undefined,
       tdsSection: r.tdsSection ?? undefined,
       refunds: r.direction === 'received' ? refunds.filter((f) => f.of === r.id).map((f) => ({ paymentId: f.id, number: f.number, date: f.date, amount: money(f.amountMinor, f.currency.trim()) })) : undefined,
       source: gateway.has(r.id) ? ('gateway' as const) : ('manual' as const),

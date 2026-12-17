@@ -6,7 +6,7 @@ import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Text } from '@esmart/ui/components/Text';
 import { Icon } from '@esmart/ui/components/Icon';
 import { Menu, MenuItem, useMenuAnchor } from '@esmart/ui/components/Menu';
-import { WEB_INPUT_RESET } from '@esmart/ui/components/Field';
+import { WEB_INPUT_RESET, stepNumberText } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import type { DocumentLine, GstFlags, ItcEligibility, StockCondition, TaxCategory } from '@esmart/core/types';
@@ -322,6 +322,13 @@ export function LineGrid({
                   if (next !== line.quantity) onUpdate(line.id, { quantity: next });
                 }}
                 onEnter={() => onEnter(row, 'qty')}
+                // Up / Down by one, as the arrows beside it: never below 1 by the keyboard, nor past what's allowed.
+                step={(text, delta) => {
+                  const q = Number(text) || 0;
+                  const next = Number((q + delta).toFixed(unitDecimals(line.unit)));
+                  if (next <= 0 || (max !== undefined && delta > 0 && q >= max) || (min !== undefined && delta < 0 && q <= min)) return undefined;
+                  return String(bounded(next));
+                }}
               />
               </View>
               {/* Small changes by mouse: up / down by one, never below 1 or past what's allowed. Mouse
@@ -416,6 +423,8 @@ export function LineGrid({
                     if (price.minor !== line.unitPrice.minor) onUpdate(line.id, { unitPrice: price });
                   }}
                   onEnter={() => onEnter(row, 'rate')}
+                  // Up / Down by one, never below 0 nor past what the invoice charged.
+                  step={(text, delta) => stepNumberText(text, delta, maxRate !== undefined ? toMajor({ ...line.unitPrice, minor: maxRate }) : undefined)}
                 />
               );
               if (!billedRate) return <View role="cell" style={{ width: W.rate, paddingHorizontal: 4 }}>{input}</View>;
@@ -449,6 +458,8 @@ export function LineGrid({
                     if (d !== line.discountValue) onUpdate(line.id, { discountValue: d });
                   }}
                   onEnter={() => onEnter(row, 'discount')}
+                  // Up / Down by one, never below 0 nor past 100%.
+                  step={(text, delta) => stepNumberText(text, delta, line.discountMode === 'percent' ? 100 : undefined)}
                 />
               </View>
               <DiscountModeMenu
@@ -733,11 +744,14 @@ function GridInput({
   invalid,
   placeholder,
   id,
+  step,
 }: {
   value: string;
   label: string;
   onCommit: (text: string) => void;
   onEnter: () => void;
+  /** Up / Down arrow keys: the text one step up or down from what's in the box, or undefined to stay put. */
+  step?: (text: string, delta: 1 | -1) => string | undefined;
   numeric?: boolean;
   /** Cleans what's typed: digits, one point and so many decimals, say. */
   sanitize?: (text: string) => string;
@@ -763,6 +777,20 @@ function GridInput({
         // the text stays as typed until the cell is left.
         if (numeric) onCommit(clean);
       }}
+      onKeyPress={
+        step
+          ? (e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+              const key = e.nativeEvent.key;
+              if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+              // Not the caret to the start or end of the text.
+              e.preventDefault?.();
+              const next = step(shown, key === 'ArrowUp' ? 1 : -1);
+              if (next === undefined || next === shown) return;
+              setDraft(next);
+              onCommit(next);
+            }
+          : undefined
+      }
       onFocus={() => setDraft(value)}
       onBlur={commit}
       onSubmitEditing={() => {

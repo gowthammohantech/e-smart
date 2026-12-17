@@ -25,6 +25,13 @@ export type PartyBalance = { outstanding: number; overdue: number; advance: numb
 
 const CLOSED = ['draft', 'cancelled', 'rejected'] as const;
 
+/**
+ * What of a credit note has been used outside its own invoice: applied to other documents (credit
+ * applications) and paid back to the party (refunds). In SQL over the outer "documents" row; spelled out,
+ * since inside a subquery drizzle leaves columns unqualified.
+ */
+export const NOTE_USED = sql<number>`(coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = "documents"."id"), 0) + coalesce((select sum(rp.amount_minor) from payments rp where rp.refund_of_note_id = "documents"."id"), 0))`;
+
 export async function partyBalances(
   db: DbOrTx,
   companyId: string,
@@ -59,11 +66,11 @@ export async function partyBalances(
     // A direct credit note, against no one invoice or bill, is credit the party holds until it is
     // applied: counted with their advances. TDS a supplier credit note gives back was never theirs.
     db
-      // Less what has been applied to an invoice or bill since (the adjustment entry).
+      // Less what has been applied to an invoice or bill since (the adjustment entry), or refunded.
       .select({
         partyId: d.partyId,
         kind: d.kind,
-        total: sql<number>`coalesce(sum(${d.grandTotalMinor} - coalesce(${d.tdsAmountMinor}, 0) - coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = "documents"."id"), 0)), 0)::bigint`,
+        total: sql<number>`coalesce(sum(${d.grandTotalMinor} - coalesce(${d.tdsAmountMinor}, 0) - ${NOTE_USED}), 0)::bigint`,
       })
       .from(d)
       .where(and(eq(d.companyId, companyId), inArray(d.partyId, ids), inArray(d.kind, ['creditNote', 'supplierCreditNote']), isNull(d.sourceDocumentId), notInArray(d.status, [...CLOSED, 'requested'])))
@@ -110,24 +117,31 @@ export async function partyBalances(
   return out;
 }
 
+type LinkedRow = { id: string; number: string; date: string; total: number; tds: number | null; sourceId: string | null; sourceTotal: number; used: number };
+
 /**
  * Credit notes (or returns) against an invoice or bill that, with what was paid on it, came to more
  * than it was for: the excess is the party's credit, to set against another document like a direct
  * note's (money audit A15). Shared among the source's notes, latest first, less what each has been
- * applied elsewhere already.
+ * applied elsewhere or refunded already.
  */
 export async function excessOfLinkedNotes(db: DbOrTx, companyId: string, partyId: string, side: 'customer' | 'supplier', base: string, branches: string[] = []) {
   const D = schema.documents;
-  const CA = schema.creditApplications;
   const S = alias(D, 'source');
   const noteKind = side === 'customer' ? 'creditNote' : 'supplierCreditNote';
   const rows = await db
-    .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, sourceId: D.sourceDocumentId, sourceTotal: S.grandTotalMinor, applied: sql<number>`coalesce((select sum(ca.amount_minor) from credit_applications ca where ca.note_id = "documents"."id"), 0)::bigint` })
+    .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, sourceId: D.sourceDocumentId, sourceTotal: S.grandTotalMinor, used: sql<number>`${NOTE_USED}::bigint` })
     .from(D)
     .innerJoin(S, eq(S.id, D.sourceDocumentId))
     .where(and(eq(D.companyId, companyId), eq(D.partyId, partyId), eq(D.kind, noteKind), notInArray(D.status, [...CLOSED, 'requested']), eq(D.currency, base), notInArray(S.status, [...CLOSED, 'requested']), branches.length ? inArray(D.branchId, branches) : undefined))
     .orderBy(D.date, D.id);
+  return spreadExcess(db, rows);
+}
+
+/** The excess of each source over what settled it and its notes, given out to those notes latest first. */
+async function spreadExcess(db: DbOrTx, rows: LinkedRow[]) {
   if (!rows.length) return [];
+  const CA = schema.creditApplications;
   const sourceIds = [...new Set(rows.map((r) => r.sourceId!))];
   const A = schema.paymentAllocations;
   const settled = await db
@@ -139,16 +153,92 @@ export async function excessOfLinkedNotes(db: DbOrTx, companyId: string, partyId
   const out: { n: { id: string; number: string; date: string; total: number; tds: number }; left: number }[] = [];
   for (const sid of sourceIds) {
     const mine = rows.filter((r) => r.sourceId === sid);
-    const credited = mine.reduce((a, r) => a + r.total - r.tds, 0);
+    const credited = mine.reduce((a, r) => a + r.total - (r.tds ?? 0), 0);
     const paid = Number(settled.find((x) => x.documentId === sid)?.total ?? 0) + Number(appliedTo.find((x) => x.documentId === sid)?.total ?? 0);
-    let excess = Math.max(paid + credited - mine[0].sourceTotal, 0) - mine.reduce((a, r) => a + Number(r.applied), 0);
+    let excess = Math.max(paid + credited - mine[0].sourceTotal, 0) - mine.reduce((a, r) => a + Number(r.used), 0);
     for (const r of [...mine].reverse()) {
       if (excess <= 0) break;
-      const left = Math.min(r.total - r.tds - Number(r.applied), excess);
-      if (left > 0) out.push({ n: { id: r.id, number: r.number, date: r.date, total: r.total, tds: r.tds }, left });
+      const left = Math.min(r.total - (r.tds ?? 0) - Number(r.used), excess);
+      if (left > 0) out.push({ n: { id: r.id, number: r.number, date: r.date, total: r.total, tds: r.tds ?? 0 }, left });
       excess -= Math.max(left, 0);
     }
   }
   return out;
 }
 
+/**
+ * Invoices (or bills) among `documentIds` whose credit notes have had more of their excess used (applied
+ * to other documents or refunded) than the excess now is: what settled the invoice has gone down under
+ * them. Read after a payment or a credit application on the invoice changes, inside its transaction, so
+ * the change can be refused before it leaves credit spent that no longer exists.
+ */
+export async function overusedLinkedCredit(db: DbOrTx, documentIds: string[]): Promise<{ number: string; short: number }[]> {
+  if (!documentIds.length) return [];
+  const D = schema.documents;
+  const S = alias(D, 'source');
+  const rows = await db
+    .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, sourceId: D.sourceDocumentId, sourceTotal: S.grandTotalMinor, sourceNumber: S.number, used: sql<number>`${NOTE_USED}::bigint` })
+    .from(D)
+    .innerJoin(S, eq(S.id, D.sourceDocumentId))
+    .where(and(inArray(D.sourceDocumentId, documentIds), inArray(D.kind, ['creditNote', 'supplierCreditNote']), notInArray(D.status, [...CLOSED, 'requested']), notInArray(S.status, [...CLOSED, 'requested'])));
+  const usedRows = rows.filter((r) => Number(r.used) > 0);
+  if (!usedRows.length) return [];
+  const A = schema.paymentAllocations;
+  const CA = schema.creditApplications;
+  const sourceIds = [...new Set(usedRows.map((r) => r.sourceId!))];
+  const settled = await db
+    .select({ documentId: A.documentId, total: sql<number>`coalesce(sum(${A.amountMinor} + ${A.tdsMinor} + ${A.discountMinor} + ${A.writeOffMinor}), 0)::bigint` })
+    .from(A)
+    .where(inArray(A.documentId, sourceIds))
+    .groupBy(A.documentId);
+  const appliedTo = await db.select({ documentId: CA.documentId, total: sql<number>`coalesce(sum(${CA.amountMinor}), 0)::bigint` }).from(CA).where(inArray(CA.documentId, sourceIds)).groupBy(CA.documentId);
+  const out: { number: string; short: number }[] = [];
+  for (const sid of sourceIds) {
+    const mine = rows.filter((r) => r.sourceId === sid);
+    const credited = mine.reduce((a, r) => a + r.total - (r.tds ?? 0), 0);
+    const paid = Number(settled.find((x) => x.documentId === sid)?.total ?? 0) + Number(appliedTo.find((x) => x.documentId === sid)?.total ?? 0);
+    const excess = Math.max(paid + credited - mine[0].sourceTotal, 0);
+    const used = mine.reduce((a, r) => a + Number(r.used), 0);
+    if (used > excess) out.push({ number: mine[0].sourceNumber, short: used - excess });
+  }
+  return out;
+}
+
+export type NoteCredit = { total: number; adjusted: number; refunded: number; balance: number; state: 'open' | 'partlyUsed' | 'closed' };
+
+/**
+ * Each issued credit note's own account of its credit: its total (less TDS a supplier gave back), what was
+ * adjusted (on its own invoice, or applied to others), what was refunded, and the balance left, never below
+ * zero. Open while none of it is used, partly used, closed at nothing left. A note on an invoice that was
+ * still owed is used on that invoice first; on one already paid it is all left to adjust or refund.
+ */
+export async function noteCredits(db: DbOrTx, noteIds: string[]): Promise<Map<string, NoteCredit>> {
+  const out = new Map<string, NoteCredit>();
+  if (!noteIds.length) return out;
+  const D = schema.documents;
+  const S = alias(D, 'source');
+  const notes = await db
+    .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, status: D.status, sourceId: D.sourceDocumentId, used: sql<number>`${NOTE_USED}::bigint`, refunded: sql<number>`coalesce((select sum(rp.amount_minor) from payments rp where rp.refund_of_note_id = "documents"."id"), 0)::bigint` })
+    .from(D)
+    .where(and(inArray(D.id, noteIds), inArray(D.kind, ['creditNote', 'supplierCreditNote'])));
+  const live = notes.filter((n) => !([...CLOSED, 'requested'] as string[]).includes(n.status));
+  // The balance a note with an invoice has: its share of the excess, read with every live note on that invoice.
+  const sourceIds = [...new Set(live.map((n) => n.sourceId).filter((x): x is string => !!x))];
+  const linked = sourceIds.length
+    ? await db
+        .select({ id: D.id, number: D.number, date: D.date, total: D.grandTotalMinor, tds: D.tdsAmountMinor, sourceId: D.sourceDocumentId, sourceTotal: S.grandTotalMinor, used: sql<number>`${NOTE_USED}::bigint` })
+        .from(D)
+        .innerJoin(S, eq(S.id, D.sourceDocumentId))
+        .where(and(inArray(D.sourceDocumentId, sourceIds), inArray(D.kind, ['creditNote', 'supplierCreditNote']), notInArray(D.status, [...CLOSED, 'requested']), notInArray(S.status, [...CLOSED, 'requested'])))
+        .orderBy(D.date, D.id)
+    : [];
+  const leftOf = new Map((await spreadExcess(db, linked)).map((x) => [x.n.id, x.left]));
+  for (const n of live) {
+    const total = n.total - (n.tds ?? 0);
+    const refunded = Number(n.refunded);
+    const balance = Math.max(n.sourceId ? (leftOf.get(n.id) ?? 0) : total - Number(n.used), 0);
+    const adjusted = Math.max(total - refunded - balance, 0);
+    out.set(n.id, { total, adjusted, refunded, balance, state: balance <= 0 ? 'closed' : adjusted + refunded > 0 ? 'partlyUsed' : 'open' });
+  }
+  return out;
+}

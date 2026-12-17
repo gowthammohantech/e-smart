@@ -760,6 +760,10 @@ export async function assertNoLiveReturns(tx: DbOrTx, row: DocRow) {
   const CA = schema.creditApplications;
   const [applied] = await tx.select({ id: CA.id }).from(CA).where(or(eq(CA.noteId, row.id), eq(CA.documentId, row.id))).limit(1);
   if (applied) throw conflict('DOCUMENT_HAS_RETURNS', `${row.number} is in a credit note adjustment; remove that adjustment first`);
+  // Money paid back out of a credit note holds it up too: the refund would be for credit that no longer exists.
+  const PAY = schema.payments;
+  const [refund] = await tx.select({ number: PAY.number }).from(PAY).where(eq(PAY.refundOfNoteId, row.id)).limit(1);
+  if (refund) throw conflict('DOCUMENT_HAS_RETURNS', `${row.number} has been refunded (${refund.number}); delete that refund first`);
 }
 
 /**
@@ -832,12 +836,16 @@ export type EditBlock = 'notInvoice' | 'notFinal' | 'issuedBeforeGst' | 'periodL
 
 /**
  * An invoice issued before the business registered for GST (core issuedBeforeGst): a line carries a rate but no tax
- * was charged, and it isn't an export or SEZ supply without tax, nor reverse charge, nor a composition bill of supply.
+ * was charged by a business registered now, and it isn't an export or SEZ supply without tax, nor reverse charge, nor a composition bill of supply.
  */
 export async function chargedBeforeGst(tx: DbOrTx, row: DocRow): Promise<boolean> {
   if (row.kind !== 'invoice' || row.totalTaxMinor !== 0 || row.crossBorderTax === 'withoutTax' || row.reverseCharge) return false;
-  const [company] = await tx.select({ composition: schema.companies.compositionScheme }).from(schema.companies).where(eq(schema.companies.id, row.companyId));
-  if (company?.composition) return false;
+  const [company] = await tx
+    .select({ composition: schema.companies.compositionScheme, registered: schema.companies.taxRegistered })
+    .from(schema.companies)
+    .where(eq(schema.companies.id, row.companyId));
+  // Still unregistered: no invoice charges GST, so none was issued "before" registering.
+  if (!company?.registered || company.composition) return false;
   const L = schema.documentLines;
   const lines = await tx.select({ taxRate: L.taxRate, supplyType: L.supplyType, reimbursement: L.reimbursement }).from(L).where(eq(L.documentId, row.id));
   return lines.some((l) => !l.reimbursement && l.supplyType === 'taxable' && Number(l.taxRate) > 0);

@@ -14,8 +14,11 @@ import { Stepper } from '@esmart/ui/components/Stepper';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { TotalsPanel } from '@esmart/ui/components/TotalsPanel';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
+import { Sheet } from '@esmart/ui/components/Sheet';
+import { Menu, MenuItem, useMenuAnchor } from '@esmart/ui/components/Menu';
 import { useToast, useToastClearance } from '@esmart/ui/components/Toast';
 import { AmountField, PickerField, QuantityStepper, Segmented, SwitchField, TextField } from '@esmart/ui/components/Field';
+import { InfoTip } from '@esmart/ui/components/InfoTip';
 import { useDecimalText } from '../../components/useDecimalText';
 import { DateField } from '@esmart/ui/components/pickers/DateField';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
@@ -56,6 +59,7 @@ import {
   useDocument,
   useTaxCategories,
   usePlan,
+  useVehicles,
 } from '../../store/selectors';
 import { hasVehicles, saleTdsOnPlan, tcsOnPlan } from '@esmart/core/domain/plan';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
@@ -78,6 +82,7 @@ import { LineEditorSheet } from './LineEditorSheet';
 import { LineGrid } from './LineGrid';
 import { ReturnLineRow } from './ReturnLineRow';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
+import { NO_OUTLINE, focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { useQueryParams } from '../../navigation/queryParams';
 import { useCanWrite } from '../../remote/connectivity';
 import { useSaveOnline } from '../../remote/save';
@@ -96,6 +101,7 @@ import { expectedSaleTds } from '@esmart/core/domain/tds';
 import { panOfGstin } from '@esmart/core/domain/gstin';
 import { CostCentreField } from '../books/CostCentreField';
 import { BillableExpenses } from './BillableExpenses';
+import { FoldRow } from './FoldRow';
 import { CustomFieldsSection, customFieldErrors, useCustomFields } from '../customFields/CustomFieldsSection';
 import { VehicleField } from '../vehicles/VehicleField';
 import { taxChoice, taxProblem } from '../settings/taxChoice';
@@ -230,6 +236,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const hasInventory = useHasModule('inventory');
   const hasPos = useHasModule('pos');
   const branches = useBranches();
+  const vehicles = useVehicles();
   // Every category with its rates over time; the form charges them as of the draft's date (below).
   const allTaxCategories = useTaxCategories();
   const exchangeRates = useExchangeRates();
@@ -476,11 +483,22 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   const [step, setStep] = useState(seed?.step ?? 0);
   const [partyOpen, setPartyOpen] = useState(false);
+  // The phone card takes the keyboard's focus once, as the form opens (web), so Enter opens the picker.
+  const partyFocused = useRef(false);
+  const focusPartyOnce = useCallback(
+    (node: View | null) => {
+      if (!node || partyFocused.current || fromSource || Platform.OS !== 'web') return;
+      partyFocused.current = true;
+      focusForKeyboard(node);
+    },
+    [fromSource],
+  );
   const [itemOpen, setItemOpen] = useState(false);
   // The line whose item is being swapped: the item picker opens for one item, to put in its place.
   const [swapLineId, setSwapLineId] = useState<string | null>(null);
   // The grid's empty lines (Add item puts one under the others), and the one whose dropdown opened the picker.
-  const [blankRows, setBlankRows] = useState<string[]>([]);
+  // One to start with, so a new document opens on an item dropdown rather than an empty state.
+  const [blankRows, setBlankRows] = useState<string[]>(() => [uid('blank')]);
   const [blankPickId, setBlankPickId] = useState<string | null>(null);
   const [focusBlank, setFocusBlank] = useState<{ id: string; at: number } | null>(null);
   // The pickers search the server, so a long customer or item list needn't be on the device.
@@ -546,6 +564,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     }
   };
   const [discountText, setDiscountText] = useState(String(draft.documentDiscountValue || ''));
+  // Which of the totals' editors is open: the discount on the total, or the charges.
+  const [adjusting, setAdjusting] = useState<'discount' | 'charges' | 'roundOff' | 'rate' | null>(null);
+  // The menu beside the finalise button on a desktop: finalise, or finalise and send.
+  const { setAnchor: setSaveAnchor, rect: saveRect, open: openSaveMenu, close: closeSaveMenu } = useMenuAnchor();
   const [roundOffText, setRoundOffText] = useState(
     draft.roundOffManual ? String(toMajor(draft.roundOffManual)) : '',
   );
@@ -1153,7 +1175,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     // A held draft isn't sent: it goes out once it is approved and issued.
     // A newly issued invoice also asks there what it still needs: its e-invoice and e-way bill.
     else {
-      const query = [issued && sendAfter ? 'send=email' : '', issued && kind === 'invoice' && !editingIssued ? 'next=compliance' : ''].filter(Boolean).join('&');
+      const query = [finalize && issued && sendAfter ? 'send=email' : '', issued && kind === 'invoice' && !editingIssued ? 'next=compliance' : ''].filter(Boolean).join('&');
       router.replace(`${detailRouteFor(kind, id)}${query ? `?${query}` : ''}` as never);
     }
   };
@@ -1206,36 +1228,43 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   // An export's (or SEZ, or import) tax treatment: with or without tax, or the LUT that settles it. Shown
   // above the items, as it decides the tax every line charges.
-  const crossBorderBlock = crossBorder ? (
+  const lutText = lutExport
+    ? company?.taxRegistration?.lutValidTill
+      ? tr('sales:editor.crossBorder.lutUntil', { lut: company.taxRegistration.lutNumber, date: formatDate(company.taxRegistration.lutValidTill) })
+      : tr('sales:editor.crossBorder.lutOpen', { lut: company?.taxRegistration?.lutNumber })
+    : '';
+  const crossBorderBlock = !crossBorder ? null : lutExport ? (
+    // Under the LUT there is no choice to make: one line, the LUT and what it means in its (i), to save room.
+    // Above the rows under it, so its bubble shows over them.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 5 }}>
+      <Text variant="small" tone="muted" weight="500">
+        {tr('sales:editor.crossBorder.labelExport')}
+      </Text>
+      <Text variant="small" tone="muted">
+        ·
+      </Text>
+      <Text variant="small">{tr('sales:editor.crossBorder.underLut')}</Text>
+      <InfoTip text={lutText} />
+    </View>
+  ) : (
     <View style={{ gap: t.spacing.sm }}>
       <Text variant="small" tone="muted" weight="500">
         {tr(crossBorder === 'export' ? 'sales:editor.crossBorder.labelExport' : crossBorder === 'import' ? 'sales:editor.crossBorder.labelImport' : 'sales:editor.crossBorder.labelSez')}
       </Text>
-      {lutExport ? (
-        // Under the LUT: no choice to make, said plainly with the LUT and the day it runs to.
-        <Text variant="small">
-          {company?.taxRegistration?.lutValidTill
-            ? tr('sales:editor.crossBorder.lutUntil', { lut: company.taxRegistration.lutNumber, date: formatDate(company.taxRegistration.lutValidTill) })
-            : tr('sales:editor.crossBorder.lutOpen', { lut: company?.taxRegistration?.lutNumber })}
-        </Text>
-      ) : (
-        <>
-          <Segmented
-            options={[
-              { value: 'withTax', label: tr('sales:editor.crossBorder.withTax') },
-              { value: 'withoutTax', label: tr('sales:editor.crossBorder.withoutTax') },
-            ]}
-            value={crossBorderTax}
-            onChange={(v) => patch({ crossBorderTax: v as CrossBorderTax })}
-            disabled={crossBorderLocked}
-          />
-          <Text variant="caption" tone="muted">
-            {tr(crossBorderHint)}
-          </Text>
-        </>
-      )}
+      <Segmented
+        options={[
+          { value: 'withTax', label: tr('sales:editor.crossBorder.withTax') },
+          { value: 'withoutTax', label: tr('sales:editor.crossBorder.withoutTax') },
+        ]}
+        value={crossBorderTax}
+        onChange={(v) => patch({ crossBorderTax: v as CrossBorderTax })}
+        disabled={crossBorderLocked}
+      />
+      <Text variant="caption" tone="muted">
+        {tr(crossBorderHint)}
+      </Text>
     </View>
-  ) : null;
+  );
   const renderParty = () => {
     const partyA11y = party
       ? tr(isPurchase ? 'sales:editor.changeSupplier' : 'sales:editor.changeCustomer')
@@ -1267,6 +1296,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         accessibilityLabel={partyA11y}
         onPress={() => setPartyOpen(true)}
         locked={fromSource}
+        autoFocus
         badges={
           party ? (
             <>
@@ -1277,34 +1307,50 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         }
       />
     ) : (
-      <Pressable onPress={() => setPartyOpen(true)} disabled={fromSource} accessibilityRole="button" accessibilityState={{ disabled: fromSource }} accessibilityLabel={partyA11y}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}>
-          {party ? (
-            partyDetails
-          ) : (
-            <>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: t.c.chip,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="account-plus-outline" size={22} color={t.c.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="body" weight="600">
-                  {tr(isPurchase ? 'sales:editor.selectSupplier' : 'sales:editor.selectCustomer')}
-                </Text>
-                <Text variant="caption" tone="muted">{tr('sales:editor.partySearch')}</Text>
-              </View>
-            </>
-          )}
-          <Icon name="chevron-right" size={20} color={t.c.muted} />
-        </Card>
+      <Pressable
+        ref={focusPartyOnce}
+        style={[{ borderRadius: t.radius.lg }, NO_OUTLINE]}
+        onPress={() => setPartyOpen(true)}
+        disabled={fromSource}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: fromSource }}
+        accessibilityLabel={partyA11y}
+      >
+        {(state) => (
+          <Card
+            style={[
+              { flexDirection: 'row', alignItems: 'center', gap: t.spacing.md },
+              // Keyboard focus looks as hover does, not a thick outline.
+              (state as WebPressState).hovered || keyboardFocused((state as WebPressState).focused) ? { borderColor: t.c.primary } : null,
+            ]}
+          >
+            {party ? (
+              partyDetails
+            ) : (
+              <>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: t.c.chip,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="account-plus-outline" size={22} color={t.c.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="body" weight="600">
+                    {tr(isPurchase ? 'sales:editor.selectSupplier' : 'sales:editor.selectCustomer')}
+                  </Text>
+                  <Text variant="caption" tone="muted">{tr('sales:editor.partySearch')}</Text>
+                </View>
+              </>
+            )}
+            <Icon name="chevron-right" size={20} color={t.c.muted} />
+          </Card>
+        )}
       </Pressable>
     );
     // An issued invoice keeps its date when edited (the server holds it too): shown, not changed.
@@ -1313,7 +1359,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         label={tr('common:documentEditor.dateLabel', { kind: kindName })}
         value={formatDate(draft.date)}
         editable={false}
-        icon="calendar-outline"
+        icon="lock-outline"
         hint={tr('sales:editor.dateKept')}
       />
     ) : (
@@ -1407,16 +1453,25 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }
         />
       ) : null;
+    const rateLine = `1 ${draft.currency} = ${Number(draft.exchangeRate.toFixed(4))} ${baseCurrency}`;
     // Multi-currency is a full-plan module; a document already in another currency still shows it.
     const currencyField =
       hasFx || draft.currency !== baseCurrency ? (
-        <PickerField
-          label={tr('sales:editor.currency')}
-          value={`${draft.currency}${draft.currency !== baseCurrency ? ` · 1 ${draft.currency} = ${draft.exchangeRate.toFixed(4)} ${baseCurrency}` : ''}`}
-          onPress={() => setCurrencyOpen(true)}
-          icon="cash-multiple"
-          disabled={fromSource}
-        />
+        <View style={{ gap: t.spacing.xs }}>
+          <PickerField label={tr('sales:editor.currency')} value={draft.currency} onPress={() => setCurrencyOpen(true)} icon="cash-multiple" disabled={fromSource} />
+          {/* A foreign currency's rate as a line under it, changed in a popup: the row never makes room for a rate field. */}
+          {draft.currency !== baseCurrency ? (
+            fromSource ? (
+              // A return or note keeps its invoice's rate.
+              <Text variant="caption" tone="muted">{rateLine}</Text>
+            ) : (
+              <Pressable onPress={() => setAdjusting('rate')} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}>
+                <Text variant="caption" tone="primary" weight="600">{`${rateLine} · ${tr('common:action.edit')}`}</Text>
+                <Icon name="pencil-outline" size={12} color={t.c.primary} />
+              </Pressable>
+            )
+          ) : null}
+        </View>
       ) : null;
     // Why the goods came back: a stock-only return is approved only with one.
     const returnReasonField = stockOnly ? (
@@ -1441,18 +1496,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         hint={tr('sales:editor.noteReasonHint')}
       />
     ) : null;
-    const fxField =
-      draft.currency !== baseCurrency ? (
-        <TextField
-          label={`${tr('common:totals.exchangeRate')} (1 ${draft.currency} → ${baseCurrency})`}
-          {...rateText}
-          keyboardType="decimal-pad"
-          icon="swap-horizontal"
-          // A return or note keeps its invoice's rate.
-          editable={!fromSource}
-          hint={tr('sales:editor.rateStored')}
-        />
-      ) : null;
     const isdField =
       kind === 'purchaseBill' && !imported && party?.taxId ? (
         <SwitchField label={tr('purchases:isd.label')} description={tr('purchases:isd.hint')} value={!!draft.isdInvoice} onValueChange={(isdInvoice) => patch({ isdInvoice })} />
@@ -1476,6 +1519,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
         />
         {shipTo ? (
+          // Name and GSTIN, the street, then city, state and PIN: on a desktop and a phone alike.
           <>
             <FieldRow>
               <TextField label={tr('sales:editor.shipTo.name')} value={shipTo.name ?? ''} onChangeText={(name) => patchShip({ name })} icon="account-outline" maxLength={100} />
@@ -1535,6 +1579,89 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       </View>
     ) : null;
 
+    // Rows of equal columns on a desktop: three to a row, or four when that leaves no row short.
+    const gridRows = (cells: React.ReactNode[]) => {
+      const list = cells.filter(Boolean);
+      const perRow = list.length % 3 === 0 || list.length % 4 !== 0 ? 3 : 4;
+      const rows: React.ReactNode[][] = [];
+      for (let i = 0; i < list.length; i += perRow) rows.push(list.slice(i, i + perRow));
+      return rows.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg }}>
+          {Array.from({ length: perRow }, (_, i) => (
+            <View key={i} style={{ flex: 1, minWidth: 0 }}>
+              {row[i] ?? null}
+            </View>
+          ))}
+        </View>
+      ));
+    };
+    const boeFields = [
+      <TextField key="number" label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />,
+      <DateField key="date" label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />,
+      <TextField key="port" label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />,
+      <AmountField key="assessable" label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+      <AmountField key="igst" label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+      <AmountField key="cess" label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />,
+    ];
+    const boeBlock = showBillOfEntry ? (
+      <View style={{ gap: t.spacing.sm }}>
+        <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
+        {desktop ? (
+          <>
+            <FieldRow>{boeFields.slice(0, 3)}</FieldRow>
+            <FieldRow>{boeFields.slice(3)}</FieldRow>
+          </>
+        ) : (
+          boeFields
+        )}
+      </View>
+    ) : null;
+    // An export invoice's shipping bill goes with where the goods are supplied.
+    const shippingBillBlock = showShippingBill ? (
+      <View style={{ gap: t.spacing.sm }}>
+        <Text variant="caption" tone="muted">{tr('sales:shippingBill.hint')}</Text>
+        {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
+      </View>
+    ) : null;
+
+    // Where it is supplied, in what currency, from which branch and to which address: closed to one line,
+    // open by itself when it holds what needs a look (a consignee, a bill of entry, a shipping bill, a field to fix).
+    const supplyCells = [branchField, posField, currencyField];
+    const posState = INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode);
+    const posName = posField
+      ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
+        ? tr('sales:editor.otherCountry')
+        : posState
+          ? `${posState.name} (${posState.code})`
+          : undefined
+      : undefined;
+    const supplySummary = [
+      posName,
+      draft.currency,
+      branchField ? branch?.name : undefined,
+      shipsTo && party ? (shipTo ? tr('sales:editor.fold.shipsTo', { name: shipTo.name || party.name }) : tr('sales:editor.fold.shipsToBilling')) : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const supplyToFix = Object.values(shipLive).filter(Boolean).length + (portCodeError || (showFieldErrors && portMissing) ? 1 : 0);
+    const supplyFold =
+      supplyCells.some(Boolean) || crossBorderBlock || shipBlock || boeBlock || isdField || shippingBillBlock ? (
+        <FoldRow
+          title={tr('sales:editor.fold.supply')}
+          summary={supplySummary}
+          open={!!shipTo || !!crossBorder || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
+          badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
+        >
+          {desktop ? gridRows(supplyCells) : supplyCells}
+          {/* An export's (or SEZ, or import) tax treatment, with where the goods go. */}
+          {crossBorderBlock}
+          {shipBlock}
+          {boeBlock}
+          {shippingBillBlock}
+          {isdField}
+        </FoldRow>
+      ) : null;
+
     if (!desktop) {
       return (
         <View style={{ gap: t.spacing.lg }}>
@@ -1543,88 +1670,76 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {dueField}
           {validField}
           {supplierDocField}
-          {showBillOfEntry ? (
-            <View style={{ gap: t.spacing.sm }}>
-              <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
-              <TextField label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />
-              <DateField label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />
-              <TextField label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />
-              <AmountField label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-            </View>
-          ) : null}
-          {isdField}
           {referenceField}
-          {branchField}
-          {posField}
-          {shipBlock}
-          {currencyField}
           {noteReasonField}
           {returnReasonField}
           {directNoteBlock}
-          {fxField}
+          {supplyFold}
         </View>
       );
     }
 
-    // A desktop: who across the top, then the document's dates and numbers and where it is supplied,
-    // in rows of equal columns: three to a row, or four when that leaves no row short.
-    const fields = [dateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField, branchField, posField, currencyField, fxField].filter(Boolean);
-    const perRow = fields.length % 3 === 0 || fields.length % 4 !== 0 ? 3 : 4;
-    const fieldRows: React.ReactNode[][] = [];
-    for (let i = 0; i < fields.length; i += perRow) fieldRows.push(fields.slice(i, i + perRow));
+    // A desktop: who across the top, then the document's dates and numbers, then where it is supplied.
     return (
       <View style={{ gap: t.spacing.lg }}>
         {partyCard}
-        {fieldRows.map((row, r) => (
-          <View key={r} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg }}>
-            {Array.from({ length: perRow }, (_, i) => (
-              <View key={i} style={{ flex: 1, minWidth: 0 }}>
-                {row[i] ?? null}
-              </View>
-            ))}
-          </View>
-        ))}
-        {showBillOfEntry ? (
-          <View style={{ gap: t.spacing.sm }}>
-            <Text variant="caption" tone="muted">{tr('purchases:boe.hint')}</Text>
-            <FieldRow>
-              <TextField label={tr('purchases:boe.number')} value={boe.number} onChangeText={(number) => patchBoe({ number })} icon="file-certificate-outline" />
-              <DateField label={tr('purchases:boe.date')} value={boe.date} onChange={(date) => patchBoe({ date })} maximumDate={new Date()} />
-              <TextField label={tr('purchases:boe.port')} value={boe.portCode} onChangeText={(portCode) => patchBoe({ portCode: portCode.toUpperCase() })} maxLength={6} autoCapitalize="characters" icon="ferry" />
-            </FieldRow>
-            <FieldRow>
-              <AmountField label={tr('purchases:boe.assessable')} value={boeAmount(boe.assessableValue)} onChangeValue={(v) => patchBoe({ assessableValue: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.igst')} value={boeAmount(boe.igst)} onChangeValue={(v) => patchBoe({ igst: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-              <AmountField label={tr('purchases:boe.cess')} value={boeAmount(boe.cess)} onChangeValue={(v) => patchBoe({ cess: fromMajor(v || '0', baseCurrency) })} currency={baseCurrency} />
-            </FieldRow>
-          </View>
-        ) : null}
-        {shipBlock}
-        {isdField}
+        {gridRows([dateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField])}
         {directNoteBlock}
+        {supplyFold}
       </View>
     );
   };
 
+  // Whether rates are typed with tax in them, for the whole document; a line can still differ.
+  // A stock-only return has no rates, and a credit note from a return takes the invoice's.
+  // On a desktop it sits in the items' heading; a phone keeps it above the lines.
+  const showRates = draft.lines.length > 0 && taxContext.regime !== 'NONE' && !stockOnly && !fromReturn;
+  const renderRatesSwitch = () => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, flexWrap: 'wrap' }}>
+      <Text variant="small" tone="muted" weight="500">
+        {tr('sales:editor.amountsAre')}
+      </Text>
+      <View style={{ minWidth: 240 }}>
+        <Segmented
+          options={[
+            { value: 'exclusive', label: tr('sales:editor.taxExclusive') },
+            { value: 'inclusive', label: tr('sales:editor.taxInclusive') },
+          ]}
+          // Neither is picked while the lines disagree.
+          value={inclusive === 'mixed' ? '' : inclusive}
+          onChange={(v) => setPricesIncludeTax(v === 'inclusive')}
+        />
+      </View>
+    </View>
+  );
+  const ratesMixed =
+    inclusive === 'mixed' ? (
+      <Text variant="caption" tone="warn">
+        {tr('sales:editor.taxMixed')}
+      </Text>
+    ) : null;
+  /* Add item and Select items are always both here on the grid, lines or none: at the right of the What
+     heading on a desktop, above the lines on a phone. Elsewhere, with no lines yet, the empty state's own
+     button is the one way to add; two would repeat. A credit note made from an invoice or a return credits
+     what it carried: nothing is added to it. */
+  const renderAddButtons = () =>
+    (blankLines || draft.lines.length > 0) && !noAddItems ? (
+      blankLines ? (
+        // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
+        <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
+          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" size="sm" onPress={addBlankRow} />
+          <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" size="sm" onPress={() => setItemOpen(true)} />
+          {/* A line with no catalogue item, typed in the line editor; added only when saved there. */}
+          <Button title={tr('sales:editor.oneOffLine')} icon="pencil-plus-outline" variant="secondary" size="sm" onPress={() => setEditingLine(newLineInclusive(blankLine(draft.currency, taxCategories), draft))} />
+        </View>
+      ) : (
+        <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
+      )
+    ) : null;
+
   const renderItems = () => (
     <View style={{ gap: t.spacing.md }}>
-      {crossBorderBlock}
-      {/* Add item and Select items are always both here on the grid, lines or none. Elsewhere, with no lines
-          yet, the empty state's own button is the one way to add; two would repeat.
-          A credit note made from an invoice or a return credits what it carried: nothing is added to it. */}
-      {(blankLines || draft.lines.length > 0) && !noAddItems ? (
-        blankLines ? (
-          // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
-          <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-            <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={addBlankRow} />
-            <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} />
-          </View>
-        ) : (
-          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
-        )
-      ) : null}
+      {desktop ? null : renderAddButtons()}
       {fromReturn ? (
         <Text variant="caption" tone="muted">
           {tr('sales:return.linesFromReturn')}
@@ -1633,32 +1748,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
       {kind === 'invoice' ? <BillableExpenses partyId={draft.partyId ?? undefined} currency={draft.currency} documentId={documentId} lines={draft.lines} onAdd={addLine} /> : null}
 
-      {/* Whether rates are typed with tax in them, for the whole document; a line can still differ.
-          A stock-only return has no rates, and a credit note from a return takes the invoice's. */}
-      {draft.lines.length > 0 && taxContext.regime !== 'NONE' && !stockOnly && !fromReturn ? (
-        <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.md, flexWrap: 'wrap' }}>
-            <Text variant="small" tone="muted" weight="500">
-              {tr('sales:editor.amountsAre')}
-            </Text>
-            <View style={{ minWidth: 240 }}>
-              <Segmented
-                options={[
-                  { value: 'exclusive', label: tr('sales:editor.taxExclusive') },
-                  { value: 'inclusive', label: tr('sales:editor.taxInclusive') },
-                ]}
-                // Neither is picked while the lines disagree.
-                value={inclusive === 'mixed' ? '' : inclusive}
-                onChange={(v) => setPricesIncludeTax(v === 'inclusive')}
-              />
-            </View>
+      {showRates ? (
+        desktop ? (
+          ratesMixed
+        ) : (
+          <View style={{ gap: 4 }}>
+            {renderRatesSwitch()}
+            {ratesMixed}
           </View>
-          {inclusive === 'mixed' ? (
-            <Text variant="caption" tone="warn">
-              {tr('sales:editor.taxMixed')}
-            </Text>
-          ) : null}
-        </View>
+        )
       ) : null}
 
       {draft.lines.length + shownBlanks.length === 0 ? (
@@ -1828,6 +1926,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Text>
       ) : null}
 
+
       {/* A desktop has the full totals beside the lines, kept in view; a phone shows them here.
           A stock-only return has no money to total: its credit note carries it. */}
       {draft.lines.length > 0 && !desktop && !stockOnly ? (
@@ -1848,25 +1947,349 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     </View>
   );
 
+  // What changes the total: a discount on the total, the charges and the round off. Each is edited in a small
+  // popup, opened from its link or from its own row in the totals (a pencil beside it); the totals show only
+  // what it comes to, so the summary keeps its height.
+  const hasDiscount = draft.documentDiscountValue > 0;
+  const hasCharges = draft.charges.minor !== 0;
+  const discountLabel =
+    draft.documentDiscountMode === 'percent' ? `${tr('sales:editor.panel.addDiscount')} ${formatPercent(draft.documentDiscountValue)}` : tr('sales:editor.panel.addDiscount');
+  const closeAdjust = () => setAdjusting(null);
+  // The popups' body: the sheet adds no side padding of its own.
+  const adjustBody = { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.sm };
+  const adjustFooter = (onRemove?: () => void) => (
+    <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: onRemove ? 'space-between' : 'flex-end', gap: t.spacing.md }}>
+      {onRemove ? <Button title={tr('sales:editor.panel.remove')} variant="ghost" onPress={onRemove} /> : null}
+      <Button title={tr('sales:editor.panel.done')} onPress={closeAdjust} />
+    </View>
+  );
+  // The links for what isn't set yet, above the total.
+  const renderAdjust = () =>
+    !hasDiscount || !hasCharges ? (
+      <View style={{ flexDirection: 'row', gap: t.spacing.md, flexWrap: 'wrap', marginTop: 2 }}>
+        {!hasDiscount ? (
+          <Pressable onPress={() => setAdjusting('discount')} accessibilityRole="button" hitSlop={6}>
+            <Text variant="small" tone="primary" weight="600">{`+ ${tr('sales:editor.panel.addDiscount')}`}</Text>
+          </Pressable>
+        ) : null}
+        {!hasCharges ? (
+          <Pressable onPress={() => setAdjusting('charges')} accessibilityRole="button" hitSlop={6}>
+            <Text variant="small" tone="primary" weight="600">{`+ ${tr('sales:editor.panel.addCharges')}`}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    ) : null;
+  // The round off as a row of the totals: on or off, automatic or typed, and what it comes to.
+  const roundOffRow = (
+    <Pressable
+      onPress={() => setAdjusting('roundOff')}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, opacity: pressed ? 0.6 : 1 })}
+    >
+      {/* Blue, as the Discount and Charges links are: it opens its popup. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
+        <Text variant="small" tone="primary" weight="600">
+          {draft.applyRoundOff
+            ? `${tr('common:totals.roundOff')} · ${tr(draft.roundOffManual ? 'sales:editor.roundOffManual' : 'sales:editor.roundOffAuto')}`
+            : tr('common:totals.roundOff')}
+        </Text>
+        <Icon name="pencil-outline" size={13} color={t.c.primary} />
+      </View>
+      <Text variant="small" weight="500" tone={draft.applyRoundOff ? 'default' : 'muted'} style={{ fontVariant: ['tabular-nums'] }}>
+        {draft.applyRoundOff ? formatMoney(totals.roundOff, { signed: true }) : tr('sales:editor.panel.off')}
+      </Text>
+    </Pressable>
+  );
+  const renderAdjustPopups = () => (
+    <>
+      <Sheet
+        visible={adjusting === 'rate'}
+        onClose={closeAdjust}
+        title={tr('common:totals.exchangeRate')}
+        desktopWidth={420}
+        contentStyle={adjustBody}
+        footer={adjustFooter()}
+      >
+        <TextField
+          label={`1 ${draft.currency} → ${baseCurrency}`}
+          {...rateText}
+          keyboardType="decimal-pad"
+          icon="swap-horizontal"
+          autoFocus
+          hint={tr('sales:editor.rateStored')}
+        />
+      </Sheet>
+
+      <Sheet
+        visible={adjusting === 'discount'}
+        onClose={closeAdjust}
+        title={tr('sales:editor.discountOnTotal')}
+        desktopWidth={420}
+        contentStyle={adjustBody}
+        footer={adjustFooter(
+          hasDiscount
+            ? () => {
+                setDiscountText('');
+                patch({ documentDiscountValue: 0 });
+                closeAdjust();
+              }
+            : undefined,
+        )}
+      >
+        <View style={{ gap: t.spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'stretch' }}>
+            <Segmented
+              options={[
+                { value: 'percent', label: '%' },
+                { value: 'amount', label: draft.currency },
+              ]}
+              value={draft.documentDiscountMode}
+              onChange={(v) => patch({ documentDiscountMode: v as 'percent' | 'amount' })}
+              style={{ width: 130, justifyContent: 'center' }}
+            />
+            <TextField
+              value={discountText}
+              onChangeText={(v) => {
+                const clean = v.replace(/[^0-9.]/g, '');
+                setDiscountText(clean);
+                patch({ documentDiscountValue: Number(clean) || 0 });
+              }}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              autoFocus
+              accessibilityLabel={`${tr('sales:editor.discountOnTotal')} (${draft.documentDiscountMode === 'percent' ? '%' : draft.currency})`}
+              containerStyle={{ flex: 1 }}
+            />
+          </View>
+          {hasDiscount ? (
+            <Text variant="caption" tone="muted">
+              {`− ${formatMoney(totals.documentDiscount)}`}
+            </Text>
+          ) : null}
+        </View>
+      </Sheet>
+
+      <Sheet
+        visible={adjusting === 'charges'}
+        onClose={closeAdjust}
+        title={tr('sales:editor.chargesFor')}
+        desktopWidth={420}
+        contentStyle={adjustBody}
+        footer={adjustFooter(
+          hasCharges
+            ? () => {
+                setChargesText('');
+                patch({ charges: zero(draft.currency) });
+                closeAdjust();
+              }
+            : undefined,
+        )}
+      >
+        <View style={{ gap: t.spacing.md }}>
+          {/* What the charges are for, printed as their name. */}
+          <PickerField label={tr('sales:editor.chargesFor')} value={chargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
+          <AmountField
+            label={chargesLabel}
+            value={chargesText}
+            onChangeValue={(v) => {
+              setChargesText(v);
+              patch({ charges: fromMajor(v || '0', draft.currency) });
+            }}
+            currency={draft.currency}
+            // From CHARGES_TAXED_FROM the charges are part of the taxable value (RULES 1.10).
+            hint={tr(draft.date >= CHARGES_TAXED_FROM ? 'sales:editor.otherChargesTaxedHint' : 'sales:editor.otherChargesHint')}
+            allowNegative
+          />
+        </View>
+      </Sheet>
+
+      <Sheet visible={adjusting === 'roundOff'} onClose={closeAdjust} title={tr('common:totals.roundOff')} desktopWidth={420} contentStyle={adjustBody} footer={adjustFooter()}>
+        <View style={{ gap: t.spacing.md }}>
+          <SwitchField label={tr('sales:editor.roundOff')} description={tr('sales:editor.roundOffHint')} value={draft.applyRoundOff} onValueChange={(applyRoundOff) => patch({ applyRoundOff })} />
+          {draft.applyRoundOff ? (
+            <Segmented
+              options={[
+                { value: 'auto', label: tr('sales:editor.roundOffAuto') },
+                { value: 'manual', label: tr('sales:editor.roundOffManual') },
+              ]}
+              value={draft.roundOffManual ? 'manual' : 'auto'}
+              onChange={(v) => {
+                if (v === 'auto') {
+                  setRoundOffText('');
+                  patch({ roundOffManual: undefined });
+                } else {
+                  // Start from the automatic adjustment so switching changes nothing until edited.
+                  const start = money(totals.roundOff.minor, draft.currency);
+                  setRoundOffText(String(toMajor(start)));
+                  patch({ roundOffManual: start });
+                }
+              }}
+            />
+          ) : null}
+          {draft.applyRoundOff && draft.roundOffManual ? (
+            <AmountField
+              label={tr('sales:editor.roundOffAmount')}
+              value={roundOffText}
+              onChangeValue={(v) => {
+                setRoundOffText(v);
+                patch({ roundOffManual: fromMajor(v || '0', draft.currency) });
+              }}
+              currency={draft.currency}
+              hint={tr('sales:editor.roundOffAmountHint')}
+              error={roundOffError}
+              allowNegative
+            />
+          ) : null}
+          {draft.applyRoundOff ? (
+            <Text variant="small" tone="muted">
+              {`${tr('common:totals.roundOff')}: ${formatMoney(totals.roundOff, { signed: true })}`}
+            </Text>
+          ) : null}
+        </View>
+      </Sheet>
+    </>
+  );
+  // The totals with all of the above: the same on the desktop's summary and a phone's.
+  const editableTotals = (compact?: boolean) => (
+    <TotalsPanel
+      totals={totals}
+      chargesLabel={chargesLabel}
+      currency={draft.currency}
+      baseCurrency={baseCurrency}
+      exchangeRate={draft.exchangeRate}
+      compact={compact}
+      tds={tdsRow}
+      itc={itcBreakup}
+      cess={cessRows}
+      adjust={renderAdjust()}
+      onEditDiscount={() => setAdjusting('discount')}
+      discountLabel={discountLabel}
+      onEditCharges={() => setAdjusting('charges')}
+      roundOff={roundOffRow}
+    />
+  );
+  // Where the customer pays: the company's account, as the PDF prints it, in one line under the totals.
+  // Set in settings, not per document.
+  const bankLine =
+    kind === 'invoice' || kind === 'quote' || kind === 'proforma' || kind === 'salesOrder' ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, borderTopWidth: 1, borderTopColor: t.c.line, paddingTop: t.spacing.sm, marginTop: t.spacing.md }}>
+        <Icon name="bank-outline" size={16} color={company?.bankDetails ? t.c.muted : t.c.warn} />
+        <Text variant="caption" tone={company?.bankDetails ? 'muted' : 'warn'} numberOfLines={2} style={{ flex: 1 }}>
+          {company?.bankDetails
+            ? [
+                `${tr('sales:editor.bankCard')} ${[company.bankDetails.bankName, company.bankDetails.accountNumber ? `•••• ${company.bankDetails.accountNumber.slice(-4)}` : undefined].filter(Boolean).join(' ')}`,
+                company.bankDetails.upiId && draft.currency === 'INR' && kind === 'invoice' ? tr('sales:editor.panel.upiQr') : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : tr('sales:editor.bankNone')}
+        </Text>
+        <Button
+          title={company?.bankDetails ? tr('sales:editor.panel.bankChange') : tr('sales:editor.bankAdd')}
+          variant="ghost"
+          size="sm"
+          onPress={() => router.push('/(app)/settings/company')}
+        />
+      </View>
+    ) : null;
+
   // A vehicle goes with goods on the move; Free keeps no vehicles.
   const transportField = VEHICLE_KINDS.includes(kind) && hasVehicles(plan) ? <VehicleField value={draft.vehicleId} onChange={(vehicleId) => patch({ vehicleId })} /> : null;
 
-  const renderExtras = () => (
+  const renderExtras = () => {
+    // Tax: reverse charge, TDS and TCS, closed to one line; open by itself when any of them is on,
+    // the party's own TDS section included.
+    const rcApplies = taxContext.regime === 'GST' && TAX_KINDS.includes(kind) && !stockOnly;
+    const tdsCode = billTds ? (draft.tdsSection ?? party?.tdsSection) : saleSection;
+    const tdsOn = (billTds || saleTds) && !!tdsCode && tdsCode !== 'none';
+    const tcsApplies = kind === 'invoice' && hasTcs && tcsAskedOn(draft.date);
+    const tcsOn = tcsApplies && !!draft.tcsSection && draft.tcsSection !== 'none';
+    // The rate as the totals use it: the bill's from what it keeps back, the invoice's as typed or expected.
+    const tdsRate = billTds ? draftTds?.rate : (expectedTds?.rate ?? draft.tdsRate);
+    const tdsName = tdsOn ? (tdsSection(tdsCode!)?.label ?? tdsCode) : undefined;
+    const taxSummary = [
+      rcApplies ? tr(draft.reverseCharge ? 'sales:editor.fold.reverseCharge' : 'sales:editor.fold.noReverseCharge') : undefined,
+      billTds || saleTds
+        ? tdsOn
+          ? tdsRate !== undefined
+            ? tr('sales:editor.fold.tdsRate', { section: tdsName, rate: formatPercent(tdsRate) })
+            : tr('sales:editor.fold.tds', { section: tdsName })
+          : tr('sales:editor.fold.noTds')
+        : undefined,
+      tcsApplies ? (tcsOn ? tr('sales:editor.fold.tcs', { section: tcsSection(draft.tcsSection!)?.label ?? draft.tcsSection }) : tr('sales:editor.fold.noTcs')) : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const tdsFromParty = tdsOn && draft.tdsSection === undefined;
+
+    // Notes and terms: open by itself once either holds more than the business's default terms.
+    const defaultTerms = tr('sales:editor.defaultTerms');
+    const ownTerms = !!draft.terms.trim() && draft.terms !== defaultTerms;
+    const notesSummary = [
+      tr(draft.notes.trim() ? 'sales:editor.fold.notesAdded' : 'sales:editor.fold.noNotes'),
+      tr(!draft.terms.trim() ? 'sales:editor.fold.noTerms' : ownTerms ? 'sales:editor.fold.ownTerms' : 'sales:editor.fold.defaultTerms'),
+    ].join(' · ');
+
+    // Cost centre, vehicle and the business's own fields: open by itself when one is filled in, or one needs fixing.
+    const showCentre = hasCostCentres || !!draft.costCentreId;
+    const filled = (v: unknown) => v !== undefined && v !== null && v !== '' && v !== false;
+    const filledCount = (draft.costCentreId ? 1 : 0) + (transportField && draft.vehicleId ? 1 : 0) + documentFields.filter((f) => filled(draft.customFields?.[f.id])).length;
+    const moreToFix = showFieldErrors ? Object.keys(fieldErrors).length : 0;
+    // The vehicle picked, by its number, so the closed line says which.
+    const vehicleNumber = transportField && draft.vehicleId ? vehicles.find((v) => v.id === draft.vehicleId)?.registration : undefined;
+    const moreSummary = [
+      [
+        showCentre ? tr('sales:editor.fold.costCentre') : undefined,
+        transportField ? (vehicleNumber ? tr('sales:editor.fold.vehicleNumber', { number: vehicleNumber }) : tr('sales:editor.fold.vehicle')) : undefined,
+        documentFields.length ? tr('sales:editor.fold.customFields') : undefined,
+      ]
+        .filter(Boolean)
+        .join(', '),
+      filledCount ? tr('sales:editor.fold.filled', { count: filledCount }) : tr('sales:editor.fold.nothingFilled'),
+    ].join(' · ');
+    const moreFold =
+      showCentre || transportField || documentFields.length ? (
+        <FoldRow
+          title={tr('sales:editor.fold.more')}
+          summary={moreSummary}
+          open={filledCount > 0 || moreToFix > 0}
+          badge={moreToFix ? { label: tr('sales:editor.fold.toFix', { count: moreToFix }), tone: 'danger' } : undefined}
+        >
+          {desktop ? (
+            <FieldGrid items={[showCentre ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null, transportField]} />
+          ) : (
+            <>
+              {showCentre ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null}
+              {transportField}
+            </>
+          )}
+          <CustomFieldsSection entity="document" values={draft.customFields ?? {}} onChange={(customFields) => patch({ customFields })} errors={showFieldErrors ? fieldErrors : undefined} />
+        </FoldRow>
+      ) : null;
+
+    return (
     <View style={{ gap: t.spacing.lg }}>
-      {/* Tax and bookkeeping details: kept off the first step so a phone's Who step is just who and when. */}
-      {taxContext.regime === 'GST' && TAX_KINDS.includes(kind) && !stockOnly ? (
-        <SwitchField
-          label={tr('sales:editor.reverseCharge')}
-          description={tr(isPurchase ? 'sales:editor.reverseChargeBillHint' : 'sales:editor.reverseChargeSaleHint')}
-          value={!!draft.reverseCharge}
-          onValueChange={(reverseCharge) => patch({ reverseCharge })}
-          // A return or note is under reverse charge exactly when its invoice was.
-          disabled={fromSource}
-        />
-      ) : null}
-      {/* TDS kept on a bill, TDS a customer deducts and its rate, TCS on an invoice: two to a row on a desktop. */}
+      {rcApplies || billTds || saleTds || tcsApplies ? (
+      <FoldRow
+        title={tr('sales:editor.fold.tax')}
+        summary={taxSummary}
+        open={!!draft.reverseCharge || tdsOn || tcsOn}
+        badge={tdsFromParty ? { label: tr('sales:editor.fold.partyDefault'), tone: 'info' } : undefined}
+      >
+      {/* Reverse charge, TDS kept on a bill, TDS a customer deducts and its rate, TCS on an invoice: fields across the row on a desktop. */}
       <FieldGrid
         items={[
+          rcApplies ? (
+            <SwitchField
+              boxed={{ on: tr('sales:editor.fold.reverseCharge'), off: tr('sales:editor.fold.noReverseCharge') }}
+              label={tr('sales:editor.reverseCharge')}
+              description={tr(isPurchase ? 'sales:editor.reverseChargeBillHint' : 'sales:editor.reverseChargeSaleHint')}
+              value={!!draft.reverseCharge}
+              onValueChange={(reverseCharge) => patch({ reverseCharge })}
+              // A return or note is under reverse charge exactly when its invoice was.
+              disabled={fromSource}
+            />
+          ) : null,
           billTds ? (
             <View style={{ gap: t.spacing.xs }}>
               <PickerField
@@ -1921,199 +2344,40 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ) : null,
         ]}
       />
-
-      {desktop ? (
-        // Each only when it shows: the fields hide themselves when the business has none.
-        <FieldGrid
-          items={[
-            hasCostCentres || draft.costCentreId ? <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} /> : null,
-            transportField,
-          ]}
-        />
-      ) : (
-        <>
-          <CostCentreField value={draft.costCentreId} onChange={(costCentreId) => patch({ costCentreId })} />
-          {/* A vehicle goes with goods on the move, not on a quote or a note. */}
-          {transportField}
-        </>
-      )}
-      <CustomFieldsSection entity="document" values={draft.customFields ?? {}} onChange={(customFields) => patch({ customFields })} errors={showFieldErrors ? fieldErrors : undefined} />
-      {/* Where the customer pays: the company's account, as the PDF prints it. Set in settings, not per document. */}
-      {kind === 'invoice' || kind === 'quote' || kind === 'proforma' || kind === 'salesOrder' ? (
-        <Card variant="flat" style={{ gap: t.spacing.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
-            <Icon name="bank-outline" size={18} color={t.c.muted} />
-            <Text variant="caption" tone="muted" weight="600" style={{ flex: 1 }}>
-              {tr('sales:editor.bankCard')}
-            </Text>
-            <Button
-              title={company?.bankDetails ? tr('sales:editor.bankEdit') : tr('sales:editor.bankAdd')}
-              variant="ghost"
-              size="sm"
-              onPress={() => router.push('/(app)/settings/company')}
-            />
-          </View>
-          {company?.bankDetails ? (
-            <>
-              <Text variant="small">
-                {[
-                  company.bankDetails.bankName,
-                  company.bankDetails.accountNumber ? `•••• ${company.bankDetails.accountNumber.slice(-4)}` : undefined,
-                  company.bankDetails.ifsc,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-              {company.bankDetails.upiId && draft.currency === 'INR' && kind === 'invoice' ? (
-                <Text variant="caption" tone="muted">
-                  {`${company.bankDetails.upiId} · ${tr('sales:editor.bankUpiQr')}`}
-                </Text>
-              ) : null}
-            </>
-          ) : (
-            <Text variant="caption" tone="muted">
-              {tr('sales:editor.bankNone')}
-            </Text>
-          )}
-        </Card>
+      </FoldRow>
       ) : null}
-      {/* Two short amounts side by side on a desktop; a phone stacks them as before. */}
-      <FieldRow>
-        <View style={{ gap: 6 }}>
-          <Text variant="caption" tone="muted" weight="600">{tr('sales:editor.discountOnTotal')}</Text>
-          <View style={{ flexDirection: 'row', gap: t.spacing.md, alignItems: 'stretch' }}>
-            {/* Full size, as tall as the amount box beside it. */}
-            <Segmented
-              options={[
-                { value: 'percent', label: '%' },
-                { value: 'amount', label: draft.currency },
-              ]}
-              value={draft.documentDiscountMode}
-              onChange={(v) => patch({ documentDiscountMode: v as 'percent' | 'amount' })}
-              style={{ width: 130, justifyContent: 'center' }}
-            />
-            <TextField
-              value={discountText}
-              onChangeText={(v) => {
-                const clean = v.replace(/[^0-9.]/g, '');
-                setDiscountText(clean);
-                patch({ documentDiscountValue: Number(clean) || 0 });
-              }}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              accessibilityLabel={`${tr('sales:editor.discountOnTotal')} (${draft.documentDiscountMode === 'percent' ? '%' : draft.currency})`}
-              containerStyle={{ flex: 1 }}
-            />
-          </View>
-        </View>
-
-        {/* What the charges are for, printed as their name. */}
-        <PickerField label={tr('sales:editor.chargesFor')} value={chargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
-        <AmountField
-          label={chargesLabel}
-          value={chargesText}
-          onChangeValue={(v) => {
-            setChargesText(v);
-            patch({ charges: fromMajor(v || '0', draft.currency) });
-          }}
-          currency={draft.currency}
-          // From CHARGES_TAXED_FROM the charges are part of the taxable value (RULES 1.10).
-          hint={tr(draft.date >= CHARGES_TAXED_FROM ? 'sales:editor.otherChargesTaxedHint' : 'sales:editor.otherChargesHint')}
-          allowNegative
-        />
-      </FieldRow>
-
-      <SwitchField
-        label={tr('sales:editor.roundOff')}
-        description={tr('sales:editor.roundOffHint')}
-        value={draft.applyRoundOff}
-        onValueChange={(applyRoundOff) => patch({ applyRoundOff })}
-      />
-
-      {draft.applyRoundOff && (
-        <View style={{ gap: t.spacing.sm }}>
-          <Segmented
-            options={[
-              { value: 'auto', label: tr('sales:editor.roundOffAuto') },
-              { value: 'manual', label: tr('sales:editor.roundOffManual') },
-            ]}
-            value={draft.roundOffManual ? 'manual' : 'auto'}
-            onChange={(v) => {
-              if (v === 'auto') {
-                setRoundOffText('');
-                patch({ roundOffManual: undefined });
-              } else {
-                // Start from the automatic adjustment so switching changes nothing until edited.
-                const start = money(totals.roundOff.minor, draft.currency);
-                setRoundOffText(String(toMajor(start)));
-                patch({ roundOffManual: start });
-              }
-            }}
-            size="sm"
+      <FoldRow title={tr('sales:editor.fold.notesTerms')} summary={notesSummary} open={!!draft.notes.trim() || ownTerms}>
+        <FieldRow>
+          <TextField
+            label={tr('sales:editor.notes')}
+            value={draft.notes}
+            onChangeText={(notes) => patch({ notes })}
+            hint={tr('sales:editor.notesHint')}
+            multiline
           />
-          {draft.roundOffManual && (
-            <FieldRow>
-            <AmountField
-              label={tr('sales:editor.roundOffAmount')}
-              value={roundOffText}
-              onChangeValue={(v) => {
-                setRoundOffText(v);
-                patch({ roundOffManual: fromMajor(v || '0', draft.currency) });
-              }}
-              currency={draft.currency}
-              hint={tr('sales:editor.roundOffAmountHint')}
-              error={roundOffError}
-              allowNegative
-            />
-            </FieldRow>
-          )}
-        </View>
-      )}
 
-      <FieldRow>
-      <TextField
-        label={tr('sales:editor.notes')}
-        value={draft.notes}
-        onChangeText={(notes) => patch({ notes })}
-        hint={tr('sales:editor.notesHint')}
-        multiline
-      />
+          <TextField
+            label={tr('sales:editor.terms')}
+            value={draft.terms}
+            onChangeText={(terms) => patch({ terms })}
+            placeholder={tr('sales:editor.termsPlaceholder')}
+            multiline
+          />
+        </FieldRow>
+      </FoldRow>
 
-      <TextField
-        label={tr('sales:editor.terms')}
-        value={draft.terms}
-        onChangeText={(terms) => patch({ terms })}
-        placeholder={tr('sales:editor.termsPlaceholder')}
-        multiline
-      />
-      </FieldRow>
-
-      {/* Below the notes: an export invoice's shipping bill, then how the document is taxed abroad. */}
-      {showShippingBill ? (
-        <View style={{ gap: t.spacing.sm }}>
-          <Text variant="caption" tone="muted">{tr('sales:shippingBill.hint')}</Text>
-          {desktop ? <FieldRow>{shippingBillFields}</FieldRow> : shippingBillFields}
-        </View>
-      ) : null}
+      {moreFold}
 
       {/* A desktop keeps the totals in the summary beside the form; shown here too, they'd be there twice. */}
       {desktop || stockOnly ? null : (
         <Card>
-          <TotalsPanel
-            totals={totals}
-            chargesLabel={chargesLabel}
-            currency={draft.currency}
-            baseCurrency={baseCurrency}
-            exchangeRate={draft.exchangeRate}
-            compact
-            tds={tdsRow}
-            itc={itcBreakup}
-            cess={cessRows}
-          />
+          {editableTotals(true)}
+          {bankLine}
         </Card>
       )}
     </View>
-  );
+    );
+  };
 
   const renderReview = () => (
     <View style={{ gap: t.spacing.lg }}>
@@ -2140,6 +2404,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           ...(draft.validUntil ? [{ label: tr('sales:editor.validUntil'), value: formatDate(draft.validUntil) }] : []),
           { label: stockOnly ? tr('sales:return.returnTo') : tr('sales:editor.branch'), value: branch?.name ?? '—' },
           { label: tr('sales:editor.lines'), value: String(draft.lines.length) },
+          ...(shipsTo && draft.shipTo ? [{ label: tr('sales:editor.panel.shipsTo'), value: draft.shipTo.address.city || draft.shipTo.name || '—' }] : []),
           ...(stockOnly ? [{ label: tr('sales:return.reason'), value: draft.returnReason ? tr(`sales:return.reasonOption.${draft.returnReason}`) : '—' }] : []),
         ].map((r) => (
           <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -2155,21 +2420,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
       {stockOnly ? null : (
       <Card>
-        <TotalsPanel
-          totals={totals}
-          chargesLabel={chargesLabel}
-          currency={draft.currency}
-          baseCurrency={baseCurrency}
-          exchangeRate={draft.exchangeRate}
-          tds={tdsRow}
-          itc={itcBreakup}
-          cess={cessRows}
-        />
+        {editableTotals()}
+        {bankLine}
       </Card>
       )}
 
-      {/* Shown on the draft too, not only when finalising. */}
-      {creditNotice ? (
+      {/* Shown on the draft too, not only when finalising; a desktop shows it above the form. */}
+      {creditNotice && !desktop ? (
         <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md }}>
           <Icon name={creditBlocked ? 'cancel' : 'alert-outline'} size={19} color={creditBlocked ? t.c.bad : t.c.warn} />
           <Text variant="caption" tone={creditBlocked ? 'bad' : 'warn'} style={{ flex: 1, lineHeight: 18 }}>
@@ -2178,6 +2435,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         </Card>
       ) : null}
 
+      {/* A desktop says this in the finalise button's menu and keeps the summary short. */}
+      {desktop ? null : (
       <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md }}>
         <Icon name="information-outline" size={19} color={t.c.muted} />
         <Text variant="caption" tone="muted" style={{ flex: 1, lineHeight: 18 }}>
@@ -2185,6 +2444,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {tr(movesStock && hasInventory ? 'sales:editor.finaliseNoteStock' : 'sales:editor.finaliseNote')}
         </Text>
       </Card>
+      )}
     </View>
   );
 
@@ -2216,6 +2476,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
    * for one item; Select items opens it straight away to tick several. Only where items come from the
    * catalogue: a return, a note against its invoice or a stock-only return picks from what it answers to.
    */
+  // Finalising waits on the party, a line and a note's reason; Save & send sits in the finalise button's menu.
+  const finaliseOff = saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing;
+  const sendInMenu = !editingIssued && canSend && !onSaved;
   const blankLines = desktop && !noAddItems && !(sourceDoc || debitSplits || fromReturn || stockOnly);
   const shownBlanks = blankLines ? blankRows : [];
   const addBlankRow = () => {
@@ -2268,17 +2531,44 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm }}>
                     <Button shortcut="S" title={tr('sales:editor.saveDraft')} variant="ghost" onPress={() => void save(false)} loading={saving} disabled={saveHeld || nothingToSave || !draft.partyId} />
-                    <Button
-                      shortcut="Enter"
-                      title={finaliseLabel}
-                      icon="check-decagram-outline"
-                      onPress={() => {
-                        setSendAfter(false);
-                        requestFinalize();
-                      }}
-                      loading={saving}
-                      disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
-                    />
+                    {/* Finalise, with Save & send in the menu beside it. */}
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                      <Button
+                        shortcut="Enter"
+                        title={finaliseLabel}
+                        icon="check-decagram-outline"
+                        onPress={() => {
+                          setSendAfter(false);
+                          requestFinalize();
+                        }}
+                        loading={saving}
+                        disabled={finaliseOff}
+                        style={sendInMenu ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : undefined}
+                      />
+                      {sendInMenu ? (
+                        <View ref={setSaveAnchor} collapsable={false} style={{ marginLeft: 1 }}>
+                          <Pressable
+                            onPress={openSaveMenu}
+                            disabled={finaliseOff}
+                            accessibilityRole="button"
+                            accessibilityLabel={tr('sales:editor.saveOptions')}
+                            accessibilityState={{ disabled: finaliseOff, expanded: !!saveRect }}
+                            style={({ pressed }) => ({
+                              flex: 1,
+                              paddingHorizontal: 10,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderTopRightRadius: t.radius.md,
+                              borderBottomRightRadius: t.radius.md,
+                              backgroundColor: pressed ? t.c.primaryPressed : t.c.primary,
+                              opacity: finaliseOff ? 0.5 : 1,
+                            })}
+                          >
+                            <Icon name="chevron-down" size={18} color={t.c.onPrimary} />
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
                   )
                 ),
@@ -2295,19 +2585,38 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 // The totals and what's left to fill in stay beside a long list of lines.
                 stickySide
                 main={
-                  <View style={{ gap: t.spacing.xxl }}>
+                  <View style={{ gap: t.spacing.xl }}>
+                    {/* Above the form, not in the summary, so the summary keeps its height. */}
+                    {creditNotice ? (
+                      <Card variant="flat" style={{ flexDirection: 'row', gap: t.spacing.md, borderWidth: 1, borderColor: creditBlocked ? t.c.bad : t.c.warn }}>
+                        <Icon name={creditBlocked ? 'cancel' : 'alert-outline'} size={19} color={creditBlocked ? t.c.bad : t.c.warn} />
+                        <Text variant="small" tone={creditBlocked ? 'bad' : 'warn'} style={{ flex: 1 }}>
+                          {creditNotice}
+                        </Text>
+                      </Card>
+                    ) : null}
                     {(
                       [
-                        ['party', renderParty()],
-                        ['items', renderItems()],
-                        ['extras', renderExtras()],
+                        ['who', renderParty()],
+                        ['what', renderItems()],
+                        ['taxTerms', renderExtras()],
                       ] as const
                     ).map(([key, body]) => (
-                      <View key={key} style={{ gap: t.spacing.md }}>
-                        <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                          {tr(`common:editorStep.${key}` as 'common:editorStep.party')}
-                        </Text>
-                        {body}
+                      <View key={key} style={{ gap: t.spacing.sm }}>
+                        {/* What's heading carries the rates switch, saving it a row of its own. */}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.spacing.md, flexWrap: 'wrap', minHeight: 36 }}>
+                          <Text variant="caption" tone="muted" weight="700" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                            {tr(`sales:editor.section.${key}`)}
+                          </Text>
+                          {/* The rates switch and the buttons that add lines, at the right of the What heading. */}
+                          {key === 'what' ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              {showRates ? renderRatesSwitch() : null}
+                              {renderAddButtons()}
+                            </View>
+                          ) : null}
+                        </View>
+                        <Card>{body}</Card>
                       </View>
                     ))}
                   </View>
@@ -2315,24 +2624,28 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 side={renderReview()}
               />
             </ScrollView>
-            {/* Save & send floats at the bottom right while the form scrolls under it: the button
-                alone, no bar across the page, so nothing on the left is covered. */}
-            {!editingIssued && canSend && !onSaved ? (
-              <View style={[{ position: 'absolute', right: t.spacing.lg, bottom: t.spacing.lg, borderRadius: t.radius.md, backgroundColor: t.c.paper }, t.shadow.fab]}>
-                <Button
-                  title={tr('sales:editor.saveAndSend')}
-                  tooltip={tr('sales:editor.saveAndSendHint')}
-                  icon="email-fast-outline"
-                  variant="secondary"
-                  onPress={() => {
-                    setSendAfter(true);
-                    requestFinalize();
-                  }}
-                  loading={saving}
-                  disabled={saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing}
-                />
-              </View>
-            ) : null}
+            <Menu anchor={saveRect} onClose={closeSaveMenu} align="right" width={300}>
+              <MenuItem
+                icon="check-decagram-outline"
+                label={finaliseLabel}
+                description={tr('sales:editor.finaliseHint')}
+                onPress={() => {
+                  closeSaveMenu();
+                  setSendAfter(false);
+                  requestFinalize();
+                }}
+              />
+              <MenuItem
+                icon="email-fast-outline"
+                label={tr('sales:editor.saveAndSend')}
+                description={tr('sales:editor.saveAndSendHint')}
+                onPress={() => {
+                  closeSaveMenu();
+                  setSendAfter(true);
+                  requestFinalize();
+                }}
+              />
+            </Menu>
           </>
         ) : (
           <>
@@ -2693,6 +3006,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
         />
 
+        {renderAdjustPopups()}
+
         <SelectSheet
           visible={chargesKindOpen}
           onClose={() => setChargesKindOpen(false)}
@@ -2761,14 +3076,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
         <ConfirmDialog
           visible={confirmFinalize}
-          title={tr('common:documentEditor.finaliseTitle', { kind: kindName })}
-          message={tr('common:documentEditor.finaliseMessage', { kind: kindName })}
+          title={tr(sendAfter ? 'common:documentEditor.sendTitle' : 'common:documentEditor.finaliseTitle', { kind: kindName })}
+          // With stock: says the tracked items move, as the phone's finalise note does.
+          message={tr(`common:documentEditor.${sendAfter ? 'sendMessage' : 'finaliseMessage'}${movesStock && hasInventory ? 'Stock' : ''}`, { kind: kindName })}
           confirmLabel={sendAfter ? tr('sales:editor.saveAndSend') : finaliseLabel}
           icon={sendAfter ? 'email-fast-outline' : 'check-decagram-outline'}
-          onCancel={() => {
-            setConfirmFinalize(false);
-            setSendAfter(false);
-          }}
+          // Left as it was: cleared now, the closing popup would change its words to Finalise's as it fades.
+          // Each way in sets it afresh, and only a finalise sends.
+          onCancel={() => setConfirmFinalize(false)}
           onConfirm={() => {
             setConfirmFinalize(false);
             void save(true);

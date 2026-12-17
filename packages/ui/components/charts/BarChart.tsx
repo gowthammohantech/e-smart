@@ -53,7 +53,8 @@ export function BarChart({
     posMax > 0
       ? data.reduce((best, d, i) => (d.value.minor > data[best].value.minor ? i : best), 0)
       : data.reduce((best, d, i) => (d.value.minor < data[best].value.minor ? i : best), 0);
-  const active = selected ?? peakIndex;
+  // A bar picked before the period changed may be past the end of the new data.
+  const active = selected !== null && selected < data.length ? selected : peakIndex;
   const plotHeight = height - 26;
   const usable = plotHeight - 4;
   // Where zero sits, from the top: the floor when nothing is negative.

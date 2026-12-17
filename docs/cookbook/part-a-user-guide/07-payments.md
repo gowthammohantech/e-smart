@@ -88,7 +88,7 @@ The app is online only. **Record Payment** is disabled while you have no connect
 
 - **Part payment:** allocate less than a document's balance. It becomes **Partly paid**.
 - **Advance:** record a payment with nothing allocated, or one that is more than is owed. The form says *This payment will be held as an advance against the contact.* The detail screen shows **Held as an advance**: *Nothing was allocated, so the full amount sits against the contact.*
-- **Advance for services:** **Money › Advance receipt** opens a payment with **Advance for services** on. GST is due when such an advance arrives; pick the **GST rate**, **Place of supply** and **SAC**. A customer's TDS on the advance goes in **TDS deducted by the customer**. Advances for goods carry no GST. See [20](20-tds-rcm-itc.md#gst-on-advances-for-services).
+- **Advance for services:** **Money › Advance Receipt** opens a payment with **Advance for services** on. GST is due when such an advance arrives; pick the **GST rate**, **Place of supply** and **SAC**. A customer's TDS on the advance goes in **TDS deducted by the customer**. Advances for goods carry no GST. See [20](20-tds-rcm-itc.md#gst-on-advances-for-services).
 
 ### 7.3 Pay a supplier
 

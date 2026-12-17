@@ -124,7 +124,7 @@ Default: owner, **Vertex Traders** (Maharashtra, GSTIN `27…`), full plan.
 | ADV-001 | Advance for services | | | Record payment ₹11,800 from a customer, no invoices, **Advance for services** 18%, Maharashtra | "GST on the advance: ₹1,800"; GSTR-1 this month 11A ₹10,000 / ₹900 + ₹900 | happy |
 | ADV-002 | Invoiced next month | | ADV-001 | Next month: invoice ₹10,000 + 18%, apply the advance | That month's GSTR-1 11B ₹10,000; 3B 3.1(a) carries the invoice less the advance | happy |
 | ADV-003 | Paid, not received | | | Payment made with the switch | The switch isn't offered; the API refuses with 422 | validation |
-| ADV-004 | Advance receipt menu | Owner / Pro | | **Money › Advance receipt**, ₹11,800, SAC 998314, 18%, place **Not known: another state (IGST)** | Live split IGST ₹1,800; 11A IGST row | happy |
+| ADV-004 | Advance receipt menu | Owner / Pro | | **Money › Advance Receipt**, ₹11,800, SAC 998314, 18%, place **Not known: another state (IGST)** | Live split IGST ₹1,800; 11A IGST row | happy |
 | ADV-005 | Goods SAC refused | | | Advance receipt with HSN 8482 | "That is goods: an advance for goods carries no GST" | validation |
 | ADV-006 | TDS on the advance | | | Advance receipt ₹10,620 + **TDS deducted by the customer** ₹1,000 (194J(b)) | Advance ₹11,620 against the customer; TDS receivable 194J(b) ₹1,000 | edge |
 | ADV-007 | Refund | | ADV-001 not invoiced | Receipt → **Refund** ₹5,900 | "Advance refunded"; refund voucher; GSTR-1 11B shows the tax taken back this month | happy |

@@ -21,6 +21,53 @@
     "noSales": "No sales recorded yet"
   },
   "editor": {
+    "section": {
+      "who": "Who",
+      "what": "What",
+      "taxTerms": "Tax & Terms"
+    },
+    "saveOptions": "More ways to save",
+    "finaliseHint": "Finalise it with a permanent number",
+    "panel": {
+      "addDiscount": "Discount",
+      "addCharges": "Charges",
+      "remove": "Remove",
+      "bankChange": "Change",
+      "shipsTo": "Ships to",
+      "done": "Done",
+      "off": "Off",
+      "upiQr": "UPI QR prints"
+    },
+    "fold": {
+      "supply": "Supply Details",
+      "tax": "Tax",
+      "notesTerms": "Notes & Terms",
+      "more": "More Details",
+      "shipsToBilling": "ships to billing address",
+      "shipsTo": "ships to {{name}}",
+      "noReverseCharge": "No reverse charge",
+      "reverseCharge": "Reverse charge",
+      "noTds": "No TDS",
+      "tds": "TDS {{section}}",
+      "tdsRate": "TDS {{section}} @ {{rate}}",
+      "noTcs": "No TCS",
+      "tcs": "TCS {{section}}",
+      "noNotes": "No notes",
+      "notesAdded": "Notes added",
+      "defaultTerms": "Default terms",
+      "noTerms": "No terms",
+      "ownTerms": "Own terms",
+      "nothingFilled": "nothing filled in",
+      "filled": "{{count}} filled in",
+      "toFix": "{{count}} to fix",
+      "costCentre": "Cost centre",
+      "vehicle": "Vehicle",
+      "vehicleNumber": "Vehicle {{number}}",
+      "customFields": "Custom fields",
+      "shippingBill": "Shipping bill",
+      "billOfEntry": "Bill of entry",
+      "partyDefault": "From the party"
+    },
     "shipTo": {
       "label": "Ship to a different address",
       "offHint": "Goods go to the customer at their shipping address (or billing, without one).",
@@ -173,7 +220,8 @@
       "importWithoutTaxHint": "No GST on the supplier's bill: IGST on imported goods is paid at customs — record it on the bill of entry below.",
       "fromSource": "Follows the document it was made from, so it reverses exactly what was charged.",
       "lutUntil": "Exported under your LUT {{lut}}: no tax on any line until {{date}} (zero-rated, no IGST). The e-invoice goes as EXPWOP.",
-      "lutOpen": "Exported under your LUT {{lut}}: no tax on any line (zero-rated, no IGST). The e-invoice goes as EXPWOP."
+      "lutOpen": "Exported under your LUT {{lut}}: no tax on any line (zero-rated, no IGST). The e-invoice goes as EXPWOP.",
+      "underLut": "Under LUT"
     },
     "saveChanges": "Save Changes",
     "finaliseAction": {
@@ -457,6 +505,17 @@
     "insufficientBalance": "More than the balance of {{balance}}",
     "accountBalance": "Balance {{balance}}",
     "useAdvanceHere": "Use advance ({{amount}}) on this",
+    "notesTitle": "Settle with Credit Notes",
+    "notesHint": "This customer has credit left on these notes. Tick one to settle invoices with its credit instead of money, or leave them unticked to record money received.",
+    "notesOnHint": "No money is received: the credit ticked settles the invoices below, oldest first. Untick to record money instead.",
+    "noteMeta": "Credit Note · {{date}}",
+    "noteLeft": "credit left",
+    "useNote": "Use credit note {{number}}",
+    "amountFromNotes": "The credit left on the notes ticked",
+    "notesUsed": "Credit used",
+    "leftOnNotes": "Left on the credit notes",
+    "applyNotes": "Apply Credit",
+    "notesApplied": "{{amount}} of credit applied",
     "recorded": "Payment recorded",
     "made": "Payment made",
     "openDocuments_one": "{{count}} open document",
@@ -544,6 +603,9 @@
     "oldestLate": "oldest {{days}}d late",
     "rowLabel": "{{number}}, {{amount}} outstanding",
     "daysShort": "{{days}}d",
+    "holdsCredit": "holds {{amount}} credit",
+    "creditOnly": "Credit to adjust or refund",
+    "adjust": "Adjust",
     "reminderSubject": "Payment reminder",
     "reminderMessage_one": "Hi {{name}}, a gentle reminder that invoice {{numbers}} totalling {{amount}} is still open. Could you let us know when payment is planned? Thank you.",
     "reminderMessage_other": "Hi {{name}}, a gentle reminder that invoices {{numbers}} totalling {{amount}} are still open. Could you let us know when payment is planned? Thank you."
@@ -705,7 +767,8 @@
     "allParties": "All Parties",
     "customer": "Customer",
     "supplier": "Supplier",
-    "clearParty": "Show Every Party",
+    "clearParty": "Clear Filter",
+    "theirNo": "Supplier Doc No.",
     "linesTitle": "Which lines?",
     "linesSubtitle": "{{number}} · {{party}}",
     "linesHint": "Untick the lines this doesn't cover. You can still change quantities and amounts in the draft.",
@@ -880,5 +943,35 @@
     "createCreditNote": "Create credit note",
     "returnsTab": "Returns",
     "noReturns": "No goods have come back against this."
+  },
+  "noteCredit": {
+    "title": "Credit on this note",
+    "total": "Total",
+    "adjusted": "Adjusted",
+    "refunded": "Refunded",
+    "balance": "Balance",
+    "state": {
+      "open": "Open",
+      "partlyUsed": "Partly used",
+      "closed": "Closed"
+    },
+    "held": "Held for the customer until you adjust it against another invoice or refund it.",
+    "adjust": "Apply to Invoices",
+    "refund": "Refund",
+    "refundsTitle": "Refunded out of this note",
+    "emptyTitle": "Paid back out of a credit note",
+    "emptyBody": "This refund settles no invoice: it pays the customer the credit left on the credit note.",
+    "of": "Refund of credit note {{number}}",
+    "sheet": {
+      "title": "Refund the credit note",
+      "subtitle": "Out of {{number}}: {{amount}} of credit left",
+      "amount": "Amount to refund",
+      "tooMuch": "Only {{amount}} of credit is left on the credit note",
+      "beforeNote": "A refund can't be dated before the credit note",
+      "hint": "The money goes back to the customer from this account. No GST on the refund: the credit note already carried it.",
+      "save": "Refund",
+      "saved": "Credit note refunded",
+      "note": "Refund of credit note {{number}}"
+    }
   }
 }

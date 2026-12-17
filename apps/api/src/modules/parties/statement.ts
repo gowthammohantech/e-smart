@@ -101,7 +101,7 @@ export async function partyStatement(db: DbOrTx, company: CompanyRow, party: Par
       const settled = p.amountMinor + (adjustedOf.get(p.id) ?? 0);
       const amount = inPartyCurrency(settled, p.currency, Math.round(settled * Number(p.exchangeRate)));
       const debit = p.direction === 'paid';
-      const kind = p.refundOfPaymentId ? 'refund' : p.advanceTaxCategoryId ? 'advanceReceipt' : p.direction === 'received' ? 'receipt' : 'payment';
+      const kind = p.refundOfPaymentId || p.refundOfNoteId ? 'refund' : p.advanceTaxCategoryId ? 'advanceReceipt' : p.direction === 'received' ? 'receipt' : 'payment';
       return { date: p.date, at: iso(p.createdAt)!, entityType: 'payment' as const, entityId: p.id, number: p.number, debit: debit ? amount : 0, credit: debit ? 0 : amount, kind, method: p.method as string, reference: p.reference ?? undefined };
     }),
     // A journal on the party: a refund paid out, a balance written off, a transfer between ledgers.

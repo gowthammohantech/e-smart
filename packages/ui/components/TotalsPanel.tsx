@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Icon } from './Icon';
 import { useTheme } from '../theme/ThemeProvider';
 import { useIsDesktop } from '../theme/breakpoints';
 import { Text } from './Text';
@@ -17,17 +18,24 @@ function Row({
   value,
   bold,
   tone,
+  onPress,
 }: {
   label: string;
   value: string;
   bold?: boolean;
   tone?: 'muted' | 'default' | 'good' | 'bad';
+  /** The row opens its own editor: shown with a pencil beside the label. */
+  onPress?: () => void;
 }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-      <Text variant={bold ? 'body' : 'small'} tone={tone ?? (bold ? 'default' : 'muted')} weight={bold ? '700' : '400'}>
-        {label}
-      </Text>
+  const t = useTheme();
+  const body = (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 }}>
+        <Text variant={bold ? 'body' : 'small'} tone={tone ?? (bold ? 'default' : 'muted')} weight={bold ? '700' : '400'}>
+          {label}
+        </Text>
+        {onPress ? <Icon name="pencil-outline" size={13} color={t.c.muted} /> : null}
+      </View>
       <Text
         variant={bold ? 'title' : 'small'}
         weight={bold ? '700' : '500'}
@@ -36,7 +44,19 @@ function Row({
       >
         {value}
       </Text>
-    </View>
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${value}`}
+      style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+    >
+      {body}
+    </Pressable>
+  ) : (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>{body}</View>
   );
 }
 
@@ -55,6 +75,11 @@ export function TotalsPanel({
   itc,
   cess,
   chargesLabel,
+  adjust,
+  onEditDiscount,
+  discountLabel,
+  onEditCharges,
+  roundOff,
 }: {
   totals: DocumentTotals;
   /** The charges row's name (freight, packing…); other charges when unset. */
@@ -72,6 +97,15 @@ export function TotalsPanel({
   baseCurrency?: string;
   exchangeRate?: number;
   compact?: boolean;
+  /** Controls that change the total (discount, charges, round off), shown just above it. */
+  adjust?: React.ReactNode;
+  /** The discount on the total opens its editor when pressed; `discountLabel` names it ("Discount 10%"). */
+  onEditDiscount?: () => void;
+  discountLabel?: string;
+  /** The charges open their editor when pressed. */
+  onEditCharges?: () => void;
+  /** The round off row as the screen draws it (with its switch), in place of the plain one; shown even at nothing. */
+  roundOff?: React.ReactNode;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -99,21 +133,23 @@ export function TotalsPanel({
       ))}
 
       {!isZero(totals.documentDiscount) ? (
-        <Row label={tr('common:totals.discountOnTotal')} value={`− ${formatMoney(totals.documentDiscount)}`} tone="good" />
+        <Row label={discountLabel ?? tr('common:totals.discountOnTotal')} value={`− ${formatMoney(totals.documentDiscount)}`} tone="good" onPress={onEditDiscount} />
       ) : null}
 
       {totals.reimbursements && !isZero(totals.reimbursements) ? (
         <Row label={tr('common:totals.reimbursements')} value={formatMoney(totals.reimbursements)} />
       ) : null}
 
-      {!isZero(totals.charges) ? <Row label={chargesLabel ?? tr('common:totals.otherCharges')} value={formatMoney(totals.charges)} /> : null}
+      {!isZero(totals.charges) ? <Row label={chargesLabel ?? tr('common:totals.otherCharges')} value={formatMoney(totals.charges)} onPress={onEditCharges} /> : null}
 
       {/* TCS is inside the grand total (lineCalc): without its row the rows wouldn't add up to Total. */}
       {totals.tcs && !isZero(totals.tcs) ? <Row label={tr('common:totals.tcs')} value={formatMoney(totals.tcs)} /> : null}
 
-      {!isZero(totals.roundOff) ? (
+      {roundOff ?? (!isZero(totals.roundOff) ? (
         <Row label={tr('common:totals.roundOff')} value={formatMoney(totals.roundOff, { signed: true })} />
-      ) : null}
+      ) : null)}
+
+      {adjust}
 
       <View style={{ height: 1, backgroundColor: t.c.line, marginVertical: 4 }} />
 

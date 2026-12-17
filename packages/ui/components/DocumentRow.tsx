@@ -21,6 +21,7 @@ export function DocumentRow({
   detail,
   divider = true,
   hideAmount = false,
+  badge,
 }: {
   document: DocumentRowData;
   partyName: string;
@@ -31,6 +32,8 @@ export function DocumentRow({
   divider?: boolean;
   /** No amount on the row (a sales return records goods only). */
   hideAmount?: boolean;
+  /** In place of the status badge, e.g. a credit note's Open / Partly used / Closed. */
+  badge?: React.ReactNode;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -77,7 +80,8 @@ export function DocumentRow({
             {formatMoney(document.totals.grandTotal)}
           </Text>
         )}
-        <StatusBadge status={document.status} size="sm" />
+        {/* Wrapped: a badge sets itself to the left of its column, and here it ends level with the amount. */}
+        <View>{badge ?? <StatusBadge status={document.status} size="sm" />}</View>
       </View>
     </Pressable>
   );

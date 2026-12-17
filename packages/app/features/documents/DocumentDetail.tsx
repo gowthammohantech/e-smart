@@ -55,6 +55,7 @@ import { fetchDocumentRecord, queryClient, useAdjustable, useDocumentRecord, use
 import { detailRouteFor, finaliseActionLabel, listRouteFor } from './DocumentEditor';
 import { useCustomFields } from '../customFields/CustomFieldsSection';
 import { ComplianceCard } from '../compliance/ComplianceCard';
+import { RefundNoteSheet } from '../payments/RefundNoteSheet';
 import { usePrintEwayBill } from '../compliance/EwayBillDetail';
 import { useEwayLoginGate } from '../compliance/useEwayLoginGate';
 import { hasIrn } from '@esmart/core/render/docView';
@@ -179,6 +180,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
+  const [noteRefundOpen, setNoteRefundOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -269,7 +271,15 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     const credits = notes.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind));
     const applied = record?.creditApplications ?? [];
     const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
-    const credited = Math.min(settled, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
+    // Payments count first, at what they settle here: a note raised after the invoice was paid in full
+    // settled none of it (it is held for the customer, shown on the note), so it takes only what is left.
+    const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => d.kind === 'debitNote' && live(d.status) && d.id).map((d) => d.id!)]);
+    const allocated = (record?.payments ?? relatedPayments)
+      .flatMap((p) => p.allocations ?? [])
+      .filter((a) => heads.has(a.documentId))
+      .reduce((s, a) => s + (a.amount as Money).minor + ((a.tdsDeducted as Money | undefined)?.minor ?? 0) + ((a.discount as Money | undefined)?.minor ?? 0) + ((a.writeOff as Money | undefined)?.minor ?? 0), 0);
+    const paidPart = Math.min(settled, allocated);
+    const credited = Math.min(settled - paidPart, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
     return {
       payments: money(settled - credited, doc.currency),
       paymentCount: (record?.payments ?? relatedPayments).length,
@@ -293,16 +303,19 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const partyAdvance = (partyQuery.data as { advance?: Money } | undefined)?.advance;
   // The contact may still be on its way: a bar, not "Unknown".
   const partyPending = !!doc.partyId && !party && partyQuery.isLoading;
-  // On an invoice or debit note, Adjust advance only where Receipt adjustment could do it: this one is all
-  // services and still owed, and the customer has an advance with something left to adjust (all of it,
-  // GST included). Read from the same list that screen uses. A bill offers it for any supplier advance.
+  // On an invoice or debit note, Adjust advance only where Receipt adjustment could do it: this one is still
+  // owed, and the customer holds an advance that may go on it (a plain advance on any invoice, a service advance
+  // only on one that is all services, GST included). Read from the same list that screen uses; a credit note is
+  // adjusted from the note. A bill offers it for any supplier advance.
   const customerSide = doc.kind === 'invoice' || doc.kind === 'debitNote';
   const owedHere = outstanding.minor > 0 && isFinalized(doc.status);
   const adjustable = useAdjustable(customerSide && owedHere && (partyAdvance?.minor ?? 0) > 0 ? doc.partyId : undefined, 'customer');
-  const serviceOpen = adjustable.data?.open?.some((o) => o.documentId === doc.id && o.servicesOnly) ?? false;
-  const customerCredit = (adjustable.data?.credits ?? []).reduce((a, c) => a + (c.left as Money).minor, 0);
+  const openHere = adjustable.data?.open?.find((o) => o.documentId === doc.id);
+  const customerCredit = (adjustable.data?.credits ?? [])
+    .filter((c) => c.sourceType === 'payment' && (openHere?.servicesOnly || !c.advanceTax))
+    .reduce((a, c) => a + (c.left as Money).minor, 0);
   const canAdjust = customerSide
-    ? owedHere && serviceOpen && customerCredit > 0
+    ? owedHere && !!openHere && customerCredit > 0
     : owedHere && (partyAdvance?.minor ?? 0) > 0 && ['purchaseBill', 'supplierDebitNote'].includes(doc.kind);
   const adjustAmount = customerSide ? money(customerCredit, doc.currency) : partyAdvance;
   const adjustRoute = `/(app)/receipts/adjust?partyId=${doc.partyId}&documentId=${doc.id}${['purchaseBill', 'supplierDebitNote'].includes(doc.kind) ? '&side=supplier' : ''}`;
@@ -822,8 +835,9 @@ ${url}`;
   // The invoice's own part of the outstanding, red once overdue.
   const outstandingColor = overdueDays > 0 ? t.c.bad : t.c.warn;
   // An issued invoice from before the business registered for GST is only cancelled (and previewed): no edit,
-  // payment, note, e-invoice, e-way bill or copy. A new invoice then charges GST.
-  const preGst = isFinalized(doc.status) && doc.status !== 'cancelled' && issuedBeforeGst(doc, company);
+  // payment, note, e-invoice, e-way bill or copy. A new invoice then charges GST. A business still unregistered
+  // charges none on any invoice: those are ordinary, with every action.
+  const preGst = isFinalized(doc.status) && doc.status !== 'cancelled' && !!company?.taxRegistration?.registered && issuedBeforeGst(doc, company);
   const payButtons = preGst
     ? null
     : (!recordPending && totalDue.minor > 0) || (canAdjust && !recordPending) ? (
@@ -903,6 +917,78 @@ ${url}`;
       ) : null}
     </>
   );
+  // A customer's credit note: what it was for, what was adjusted or refunded, and what is left, with the
+  // two ways to use what is left. On a note whose invoice was already paid, all of it is held for the customer.
+  const noteCredit = doc.kind === 'creditNote' ? record?.credit : undefined;
+  const noteBalance = noteCredit?.balance as Money | undefined;
+  const noteRefunds = record?.refunds ?? [];
+  const noteOpen = !!noteBalance && noteBalance.minor > 0 && isFinalized(doc.status) && doc.status !== 'cancelled';
+  const creditRow = (label: string, value: Money | undefined, strong?: boolean) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.spacing.md }}>
+      <Text variant={strong ? 'body' : 'small'} tone={strong ? 'default' : 'muted'} weight={strong ? '600' : '400'}>
+        {label}
+      </Text>
+      <Text variant={strong ? 'body' : 'small'} weight={strong ? '700' : '500'} style={{ fontVariant: ['tabular-nums'] }}>
+        {value ? formatMoney(value) : '—'}
+      </Text>
+    </View>
+  );
+  const noteCreditCard = noteCredit ? (
+    <Card style={{ marginTop: desktop ? 0 : t.spacing.md, gap: t.spacing.md }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.spacing.md }}>
+        <Text variant="caption" tone="muted" weight="600" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
+          {tr('sales:noteCredit.title')}
+        </Text>
+        <Badge label={tr(`sales:noteCredit.state.${noteCredit.state}`)} tone={noteCredit.state === 'closed' ? 'neutral' : noteCredit.state === 'open' ? 'info' : 'warning'} size="sm" />
+      </View>
+      <View style={{ gap: t.spacing.sm }}>
+        {creditRow(tr('sales:noteCredit.total'), noteCredit.total as Money)}
+        {creditRow(tr('sales:noteCredit.adjusted'), noteCredit.adjusted as Money)}
+        {creditRow(tr('sales:noteCredit.refunded'), noteCredit.refunded as Money)}
+        <View style={{ height: 1, backgroundColor: t.c.line }} />
+        {creditRow(tr('sales:noteCredit.balance'), noteBalance, true)}
+      </View>
+      {noteOpen ? (
+        <>
+          <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+            {tr('sales:noteCredit.held')}
+          </Text>
+          {/* Full width in the narrow side column, one above the other, as on a phone. */}
+          <Button
+            title={tr('sales:noteCredit.adjust')}
+            icon="swap-horizontal"
+            variant="secondary"
+            onPress={() => router.push(`/(app)/receipts/new?partyId=${doc.partyId}&noteId=${doc.id}` as never)}
+            fullWidth
+          />
+          <Button title={tr('sales:noteCredit.refund')} icon="cash-refund" variant="secondary" onPress={() => setNoteRefundOpen(true)} fullWidth />
+        </>
+      ) : null}
+      {noteRefunds.length ? (
+        <View style={{ gap: t.spacing.xs }}>
+          <Text variant="caption" tone="muted" weight="600">
+            {tr('sales:noteCredit.refundsTitle')}
+          </Text>
+          {noteRefunds.map((p) => (
+            <Pressable
+              key={p.paymentId}
+              onPress={() => router.push(`/(app)/payments/${p.paymentId}` as never)}
+              accessibilityRole="link"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Icon name="cash-refund" size={16} color={t.c.primary} />
+              <Text variant="small" tone="primary" weight="600" style={{ flex: 1 }}>
+                {[p.number, formatDate(p.date)].filter(Boolean).join(' · ')}
+              </Text>
+              <Text variant="small" weight="600" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatMoney(p.amount as Money)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  ) : null;
   const linesSection = (
     <>
       {/* Lines */}
@@ -1585,6 +1671,7 @@ ${url}`;
                 side={
                   <>
                     {paymentCard}
+                    {noteCreditCard}
                     {/* The totals beside the lines, as the editor shows them, rather than a wide card half empty. */}
                     {goodsOnly ? null : totalsCard}
                     {/* An invoice's or bill's payments and notes are tabs beside its lines; a note keeps where it was applied here. */}
@@ -1604,6 +1691,7 @@ ${url}`;
         >
           {headerCard}
           {paymentCard}
+          {noteCreditCard}
           {linesSection}
           {goodsOnly ? null : totalsCard}
           {paymentsSection}
@@ -1635,6 +1723,19 @@ ${url}`;
       )}
 
       <RecurrenceSheet doc={doc} visible={recurrenceOpen} onClose={() => setRecurrenceOpen(false)} />
+      {/* Mounted while open, so each time it offers what the note has left then. */}
+      {noteRefundOpen && noteBalance ? (
+        <RefundNoteSheet
+          note={doc}
+          balance={noteBalance}
+          visible
+          onClose={() => setNoteRefundOpen(false)}
+          onSaved={() => {
+            void recordQuery.refetch();
+            void queryClient.invalidateQueries({ queryKey: ['document'] });
+          }}
+        />
+      ) : null}
       {/* Mounted while open, so each time starts with only this one ticked. */}
       {mergeTarget ? (
         <MergeSourcesSheet
@@ -1758,7 +1859,13 @@ ${url}`;
       <ConfirmDialog
         visible={confirmFinalize}
         title={tr('common:documentEditor.finaliseTitle', { kind: kindName })}
-        message={tr('common:documentEditor.finaliseMessage', { kind: kindName })}
+        // With stock, as the editor says it: the kinds that move it, on a plan that tracks it, unless its source already did.
+        message={tr(
+          ['invoice', 'delivery', 'goodsReceipt', 'purchaseBill', 'salesReturn', 'purchaseReturn'].includes(doc.kind) && hasInventory && !sourceMoved
+            ? 'common:documentEditor.finaliseMessageStock'
+            : 'common:documentEditor.finaliseMessage',
+          { kind: kindName },
+        )}
         confirmLabel={finaliseLabel}
         icon="check-decagram-outline"
         onCancel={() => setConfirmFinalize(false)}

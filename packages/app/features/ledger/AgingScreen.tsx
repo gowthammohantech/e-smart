@@ -42,11 +42,15 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
   const baseCurrency = useBaseCurrency();
   // Worked out on the server from every open document; names travel with it.
   const remote = useReportData<Aging>(kind === 'receivable' ? 'receivables' : 'payables', { from: '2000-01-01', to: today() });
-  const data = remote.data ?? { outstanding: [], summary: summarizeAging([], baseCurrency), partyNames: {} };
+  const data = remote.data ?? { outstanding: [], summary: summarizeAging([], baseCurrency), partyNames: {}, credits: {} };
+  const credits = data.credits ?? {};
+  // Those holding an advance: Adjust opens Adjust Advance, which takes only advances.
+  const advances = new Set(data.advances ?? []);
 
   const [mode, setMode] = useState<Mode>('all');
   const [bucket, setBucket] = useState<AgingBucketKey | null>(null);
   const [reminderFor, setReminderFor] = useState<string | null>(null);
+  const isReceivableKind = kind === 'receivable';
 
   const nameOf = (id: string) => data.partyNames[id] ?? tr('common:placeholder.unknown');
   /** What the document is, the supplier's own number for a bill, and when it falls due (if it does). */
@@ -78,21 +82,42 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
     [rows, baseCurrency],
   );
 
-  // Group by party so the user chases a person, not a stack of documents.
+  // Group by party so the user chases a person, not a stack of documents. What a party holds as credit (an
+  // advance, a credit note not yet used) is set against what they owe: one who is owed money reads as a minus.
+  // Under a filter (overdue, due soon, a bucket) only what is owed is shown, so no credit-only party then.
   const byParty = useMemo(() => {
-    const map = new Map<string, { total: number; count: number; oldest: number }>();
+    const map = new Map<string, { total: number; count: number; oldest: number; credit: number }>();
     rows.forEach((o) => {
-      const cur = map.get(o.document.partyId) ?? { total: 0, count: 0, oldest: 0 };
+      const cur = map.get(o.document.partyId) ?? { total: 0, count: 0, oldest: 0, credit: 0 };
       map.set(o.document.partyId, {
         total: cur.total + Math.round(o.outstanding.minor * (o.document.exchangeRate || 1)),
         count: cur.count + 1,
         oldest: Math.max(cur.oldest, o.daysOverdue),
+        credit: 0,
       });
     });
+    const unfiltered = mode === 'all' && !bucket;
+    for (const [id, credit] of Object.entries(credits)) {
+      const cur = map.get(id);
+      if (cur) map.set(id, { ...cur, total: cur.total - credit, credit });
+      else if (unfiltered) map.set(id, { total: -credit, count: 0, oldest: 0, credit });
+    }
     return Array.from(map.entries())
       .map(([id, v]) => ({ id, ...v }))
       .sort((a, b) => b.total - a.total);
-  }, [rows]);
+  }, [rows, credits, mode, bucket]);
+  /** Under the party's name: its documents and how late, and the credit it holds. */
+  const groupCaption = (group: { count: number; oldest: number; credit: number }) =>
+    group.count === 0
+      ? tr('sales:aging.creditOnly')
+      : [
+          tr('sales:aging.documentCount', { count: group.count }),
+          group.oldest > 0 ? tr('sales:aging.oldestLate', { days: group.oldest }) : '',
+          group.credit > 0 ? tr('sales:aging.holdsCredit', { amount: formatMoney(money(group.credit, baseCurrency)) }) : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+  const adjustFor = (partyId: string) => router.push(`/(app)/receipts/adjust?partyId=${partyId}${isReceivableKind ? '' : '&side=supplier'}` as never);
 
   const isReceivable = kind === 'receivable';
   const reminderQuery = usePartyRecord(reminderFor ?? undefined);
@@ -190,6 +215,8 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                 group={group}
                 total={money(group.total, baseCurrency)}
                 rows={rows.filter((o) => o.document.partyId === group.id)}
+                caption={groupCaption(group)}
+                onAdjust={group.credit > 0 && advances.has(group.id) ? () => adjustFor(group.id) : undefined}
                 isReceivable={isReceivable}
                 onOpen={openDocument}
                 onRemind={() => setReminderFor(group.id)}
@@ -289,11 +316,10 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                       {nameOf(group.id)}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {tr('sales:aging.documentCount', { count: group.count })}
-                      {group.oldest > 0 ? ` · ${tr('sales:aging.oldestLate', { days: group.oldest })}` : ''}
+                      {groupCaption(group)}
                     </Text>
                   </View>
-                  <Text variant="title" weight="700" tone={group.oldest > 0 ? 'bad' : 'warn'}>
+                  <Text variant="title" weight="700" tone={group.total <= 0 ? 'good' : group.oldest > 0 ? 'bad' : 'warn'}>
                     {formatMoney(money(group.total, baseCurrency))}
                   </Text>
                 </View>
@@ -333,9 +359,13 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: t.spacing.md, padding: t.spacing.lg, paddingTop: t.spacing.sm }}>
-                  {isReceivable ? (
+                  {group.credit > 0 && advances.has(group.id) ? (
+                    <Button title={tr('sales:aging.adjust')} variant="ghost" icon="swap-horizontal" size="sm" onPress={() => adjustFor(group.id)} style={{ flex: 1 }} />
+                  ) : null}
+                  {isReceivable && group.count > 0 ? (
                     <Button title={tr('sales:aging.remind')} variant="ghost" icon="bell-ring-outline" size="sm" onPress={() => setReminderFor(group.id)} loading={reminderLoading(group.id)} style={{ flex: 1 }} />
                   ) : null}
+                  {group.count > 0 ? (
                   <Button
                     title={isReceivable ? tr('common:action.recordPayment') : tr('sales:payment.makePayment')}
                     size="sm"
@@ -343,6 +373,7 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
                     onPress={() => router.push(isReceivable ? `/(app)/receipts/new?partyId=${group.id}` : `/(app)/payments/new?direction=paid&partyId=${group.id}`)}
                     style={{ flex: 1 }}
                   />
+                  ) : null}
                 </View>
               </Card>
             );
@@ -356,7 +387,8 @@ export function AgingScreen({ kind }: { kind: 'receivable' | 'payable' }) {
 }
 
 type Outstanding = OutstandingDoc;
-type Aging = { outstanding: OutstandingDoc[]; summary: ReturnType<typeof summarizeAging>; partyNames: Record<string, string> };
+/** `credits`: unused credit each party holds, in base currency, on a report that runs to today; `advances`: who of them holds an advance. */
+type Aging = { outstanding: OutstandingDoc[]; summary: ReturnType<typeof summarizeAging>; partyNames: Record<string, string>; credits?: Record<string, number>; advances?: string[] };
 
 /**
  * One contact's open documents on a desktop: who, how much and the actions in
@@ -367,6 +399,8 @@ function DesktopPartyGroup({
   group,
   total,
   rows,
+  caption,
+  onAdjust,
   isReceivable,
   onOpen,
   onRemind,
@@ -377,6 +411,10 @@ function DesktopPartyGroup({
   group: { count: number; oldest: number };
   total: Money;
   rows: Outstanding[];
+  /** Its documents and how late, and the credit it holds. */
+  caption: string;
+  /** Set when the party holds credit: opens the adjustment entry on it. */
+  onAdjust?: () => void;
   isReceivable: boolean;
   onOpen: (doc: Outstanding['document']) => void;
   onRemind: () => void;
@@ -403,21 +441,27 @@ function DesktopPartyGroup({
               {name}
             </Text>
             <Text variant="caption" tone="muted">
-              {tr('sales:aging.documentCount', { count: group.count })}
-              {group.oldest > 0 ? ` · ${tr('sales:aging.oldestLate', { days: group.oldest })}` : ''}
+              {caption}
             </Text>
           </View>
-          <Text variant="title" weight="700" tone={group.oldest > 0 ? 'bad' : 'warn'} style={{ fontVariant: ['tabular-nums'] }}>
+          <Text variant="title" weight="700" tone={total.minor <= 0 ? 'good' : group.oldest > 0 ? 'bad' : 'warn'} style={{ fontVariant: ['tabular-nums'] }}>
             {formatMoney(total)}
           </Text>
         </View>
         <View style={{ flexDirection: 'row', gap: t.spacing.sm, marginLeft: 'auto' }}>
-          {isReceivable ? (
+          {onAdjust ? <Button title={tr('sales:aging.adjust')} variant="secondary" icon="swap-horizontal" size="sm" onPress={onAdjust} /> : null}
+          {isReceivable && group.count > 0 ? (
             <Button title={tr('sales:aging.remind')} variant="secondary" icon="bell-ring-outline" size="sm" onPress={onRemind} loading={reminding} />
           ) : null}
-          <Button title={isReceivable ? tr('common:action.recordPayment') : tr('sales:payment.makePayment')} size="sm" icon={isReceivable ? 'cash-plus' : 'cash-minus'} onPress={onRecord} />
+          {group.count > 0 ? (
+            <Button title={isReceivable ? tr('common:action.recordPayment') : tr('sales:payment.makePayment')} size="sm" icon={isReceivable ? 'cash-plus' : 'cash-minus'} onPress={onRecord} />
+          ) : null}
         </View>
       </View>
+
+      {/* A party that only holds credit has no documents to list. */}
+      {rows.length ? (
+      <>
 
       <View
         style={{
@@ -481,6 +525,8 @@ function DesktopPartyGroup({
           <Icon name="chevron-right" size={16} color={t.c.muted} />
         </Pressable>
       ))}
+      </>
+      ) : null}
     </Card>
   );
 }

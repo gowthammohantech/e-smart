@@ -130,7 +130,7 @@ export function keep(entityType: keyof typeof COLLECTIONS, companyId: string, ro
 }
 
 /** Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), 50 at most; `status` keeps only active (or inactive) ones. */
-export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit') {
+export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit' | 'advance') {
   const companyId = useAppStore((s) => s.activeCompanyId);
   return useQuery({
     queryKey: ['parties', companyId, 'search', kind ?? '', q.trim(), status ?? '', holding ?? ''],
@@ -440,6 +440,14 @@ const partyKeys = {
   all: (companyId: string) => ['parties', companyId] as const,
 };
 
+/**
+ * Marks every party read stale (lists, counts, searches), for a change made outside the device's
+ * book, such as a spreadsheet import: the customer and supplier lists show it at once, not after a reload.
+ */
+export function partiesChanged() {
+  void queryClient.invalidateQueries({ queryKey: partyKeys.all(useAppStore.getState().activeCompanyId) });
+}
+
 /** Customers or suppliers by name, 50 at a time, each with what it owes or is owed. */
 export function usePartyPages(f: PartyQuery) {
   const companyId = useAppStore((s) => s.activeCompanyId);
@@ -538,6 +546,14 @@ export type ItemQuery = { q?: string; type?: 'goods' | 'service'; stock?: 'low' 
 const itemKeys = {
   all: (companyId: string) => ['items', companyId] as const,
 };
+
+/**
+ * Marks every item read stale (lists, counts, searches, stock), for a change made outside the device's
+ * book, such as a spreadsheet import: the items list shows it at once, not after a reload.
+ */
+export function itemsChanged() {
+  void queryClient.invalidateQueries({ queryKey: itemKeys.all(useAppStore.getState().activeCompanyId) });
+}
 
 /** Items by name, 50 at a time, each with what's on hand (at a branch, when given). */
 export function useItemPages(f: ItemQuery, enabled = true) {

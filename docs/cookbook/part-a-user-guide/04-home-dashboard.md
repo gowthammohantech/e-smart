@@ -10,7 +10,7 @@
 **Who / plan:** Every role and plan.
 
 **Steps**
-1. On the period bar under the greeting, pick **Today**, **This week**, **This month** (the default), **This quarter**, **This FY** or **Custom**.
+1. On the period bar under the greeting, pick **Today**, **This Week**, **This Month** (the default), **This Quarter**, **This FY** or **Custom**.
 2. For **Custom**, **Choose a period**: set **From** and **To**, then **Apply**. A range that ends before it starts shows *The period ends before it starts*.
 3. Under **Show by**, bucket the charts by **Day**, **Week** or **Month**.
 4. Turn on **Compare** (*vs previous period*) to see each tile against the same length of time just before.

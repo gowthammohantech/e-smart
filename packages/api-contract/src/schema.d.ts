@@ -6546,6 +6546,23 @@ export interface components {
             /** Format: date */
             date: string;
         };
+        /** @description A credit note's own account of its credit: what it was for, what was adjusted (on its own invoice or applied to others), what was paid back, and what is left. Open while nothing is used, partly used, closed at nothing left. */
+        NoteCredit: {
+            total: components["schemas"]["Money"];
+            adjusted: components["schemas"]["Money"];
+            refunded: components["schemas"]["Money"];
+            balance: components["schemas"]["Money"];
+            /** @enum {string} */
+            state: "open" | "partlyUsed" | "closed";
+        };
+        /** @description Money paid back to the customer out of a credit note */
+        NoteRefund: {
+            paymentId: string;
+            number?: string;
+            /** Format: date */
+            date: string;
+            amount: components["schemas"]["Money"];
+        };
         /** @description Light row for lists */
         DocumentSummary: {
             id?: string;
@@ -6577,6 +6594,7 @@ export interface components {
             irn?: string;
             /** @enum {string} */
             ewayBillStatus?: "notApplicable" | "notRequired" | "pending" | "generated" | "cancelled" | "expired";
+            credit?: components["schemas"]["NoteCredit"];
         };
         /** @description A document waiting for approval, as the waiting list shows it */
         ApprovalDocument: components["schemas"]["DocumentSummary"] & {
@@ -6598,6 +6616,9 @@ export interface components {
             creditApplications?: components["schemas"]["CreditApplication"][];
             /** @description The party's other documents that can go into the same conversion with this one (convert's alsoFrom), oldest first */
             mergeableWith?: components["schemas"]["DocumentSummary"][];
+            credit?: components["schemas"]["NoteCredit"];
+            /** @description On a credit note: money paid back to the customer out of it */
+            refunds?: components["schemas"]["NoteRefund"][];
         };
         /** @enum {string} */
         EInvoiceStatus: "notApplicable" | "pending" | "generated" | "cancelled" | "failed";
@@ -7010,6 +7031,10 @@ export interface components {
                 date: string;
                 amount: components["schemas"]["Money"];
             }[];
+            /** @description Money paid back to a customer (direction `paid`) out of the credit left on this credit note (a note on an invoice already paid, or a direct note): no allocations, no more than its balance. No GST: the note carried it. */
+            refundOfNote?: string;
+            /** @description The credit note's number */
+            readonly refundOfNoteNumber?: string;
             /** @enum {string} */
             readonly source?: "manual" | "gateway";
             notes?: string;
@@ -10446,7 +10471,7 @@ export interface operations {
                 kind?: components["schemas"]["PartyKind"];
                 status?: "active" | "inactive";
                 /** @description Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note. `advance` on each row says how much is left */
-                holding?: "credit";
+                holding?: "credit" | "advance";
                 /** @description Free-text search */
                 q?: components["parameters"]["Q"];
                 limit?: components["parameters"]["Limit"];

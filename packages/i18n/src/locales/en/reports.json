@@ -57,7 +57,7 @@
       }
     },
     "invoice": "Invoice",
-    "thisMonth": "This month",
+    "thisMonth": "This Month",
     "sales": "Invoice (with GST)",
     "collected": "Collected",
     "paymentsReceived": "Receipts",
@@ -434,9 +434,9 @@
   "dash": {
     "period": {
       "today": "Today",
-      "week": "This week",
-      "month": "This month",
-      "quarter": "This quarter",
+      "week": "This Week",
+      "month": "This Month",
+      "quarter": "This Quarter",
       "year": "This FY",
       "custom": "Custom",
       "label": "Period",

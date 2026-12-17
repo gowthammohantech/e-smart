@@ -427,6 +427,29 @@ export function groupAmountText(value: string, currency: string): string {
   return `${sign}${formatNumber(Number(int), 0, currencyMeta(currency).grouping)}${dec}`;
 }
 
+/**
+ * A number box's text one up or down, for the Up / Down arrow keys: never below 0 nor past `max`,
+ * with as many decimals as were typed. Undefined when it stays as it is.
+ */
+export function stepNumberText(text: string, delta: 1 | -1, max?: number): string | undefined {
+  const q = Number(text) || 0;
+  const dec = text.includes('.') ? Math.min(text.length - text.indexOf('.') - 1, 6) : 0;
+  const next = Math.max(0, Number((q + delta).toFixed(dec)));
+  const bounded = max !== undefined ? Math.min(next, max) : next;
+  return bounded === q ? undefined : String(bounded);
+}
+
+/** An onKeyPress that steps a number box by one on Up / Down, rather than moving the caret. */
+export function arrowStep(text: string, onChange: (next: string) => void, max?: number) {
+  return (e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+    const key = e.nativeEvent.key;
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+    e.preventDefault?.();
+    const next = stepNumberText(text, key === 'ArrowUp' ? 1 : -1, max);
+    if (next !== undefined) onChange(next);
+  };
+}
+
 export function AmountField({
   label,
   value,
@@ -441,11 +464,15 @@ export function AmountField({
   size = 'md',
   allowNegative,
   align = 'left',
+  locked,
+  arrowKeys,
 }: {
   label?: string;
   value: string;
   onChangeValue: (v: string) => void;
   currency: string;
+  /** Up / Down arrow keys step it by one (a rate), up to `max` when given. */
+  arrowKeys?: { max?: number };
   /** `right` lines the figure up under a right-aligned column heading, as in a ledger grid. */
   align?: 'left' | 'right';
   /** Accept a leading "-" (signed adjustments). */
@@ -457,6 +484,8 @@ export function AmountField({
   containerStyle?: StyleProp<ViewStyle>;
   autoFocus?: boolean;
   size?: 'md' | 'lg';
+  /** Set by something else on the form: shown, not typed in, with a lock. */
+  locked?: boolean;
 }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
@@ -475,12 +504,13 @@ export function AmountField({
     <FieldShell label={label} error={error} hint={hint} required={required} style={containerStyle} messageId={a11y.messageId}>
       <FieldBox
         inputRef={inputRef}
+        disabled={locked}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: t.spacing.sm,
           // A desktop uses the web's white, outlined input, the same height as the fields beside it.
-          backgroundColor: desktop ? t.c.paper : t.c.card2,
+          backgroundColor: desktop && !locked ? t.c.paper : t.c.card2,
           borderRadius: t.radius.md,
           borderWidth: 1,
           borderColor: error ? t.c.bad : focused ? t.c.primary : t.c.inputBorder,
@@ -510,6 +540,18 @@ export function AmountField({
           placeholder={placeholder}
           placeholderTextColor={t.c.muted}
           autoFocus={autoFocus}
+          editable={!locked}
+          // Locked: not clicked or tabbed into, so no focus ring or cursor in a box that can't be typed in.
+          focusable={!locked}
+          pointerEvents={locked ? 'none' : 'auto'}
+          onKeyPress={
+            arrowKeys && !locked
+              ? arrowStep(value, (next) => {
+                  setHideZero(false);
+                  onChangeValue(next);
+                }, arrowKeys.max)
+              : undefined
+          }
           onFocus={() => {
             setHideZero(zero);
             setFocused(true);
@@ -531,6 +573,7 @@ export function AmountField({
         <Text variant="caption" tone="muted">
           {currency}
         </Text>
+        {locked ? <Icon name="lock-outline" size={16} color={t.c.muted} /> : null}
       </FieldBox>
     </FieldShell>
   );
@@ -648,6 +691,7 @@ export function SwitchField({
   onValueChange,
   disabled,
   style,
+  boxed,
 }: {
   label: string;
   description?: string;
@@ -655,8 +699,48 @@ export function SwitchField({
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Drawn like a field (label, a bordered box with the state and the switch, the description under it), to sit in a row of fields. */
+  boxed?: { on: string; off: string };
 }) {
   const t = useTheme();
+  const desktop = useIsDesktop();
+  const toggle = (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      // The input border’s grey: a pale line vanishes on a tinted card.
+      trackColor={{ true: t.c.primary, false: t.c.inputBorder }}
+      thumbColor='#FFFFFF'
+      // On the web the 'on' thumb defaults to green; keep it white like the rest.
+      {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
+      accessibilityLabel={label}
+    />
+  );
+  if (boxed) {
+    return (
+      <FieldShell label={label} hint={description} style={[{ opacity: disabled ? 0.5 : 1 }, style]}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.spacing.sm,
+            backgroundColor: desktop ? t.c.paper : t.c.card2,
+            borderRadius: t.radius.md,
+            borderWidth: 1,
+            borderColor: t.c.inputBorder,
+            paddingHorizontal: t.spacing.md,
+            height: t.script === 'tamil' ? (desktop ? 46 : 52) : desktop ? 40 : 48,
+          }}
+        >
+          <Text style={{ flex: 1 }} tone={value ? 'default' : 'muted'} numberOfLines={1}>
+            {value ? boxed.on : boxed.off}
+          </Text>
+          {toggle}
+        </View>
+      </FieldShell>
+    );
+  }
   return (
     <View style={[{ gap: 2, paddingVertical: t.spacing.sm, opacity: disabled ? 0.5 : 1 }, style]}>
       {/* The switch rides on the title's line, so a description that changes with it (on / off) never moves it. */}
@@ -664,16 +748,7 @@ export function SwitchField({
         <Text variant="body" weight="500" style={{ flex: 1 }}>
           {label}
         </Text>
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          disabled={disabled}
-          trackColor={{ true: t.c.primary, false: t.c.line }}
-          thumbColor="#FFFFFF"
-          // On the web the "on" thumb defaults to green; keep it white like the rest.
-          {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
-          accessibilityLabel={label}
-        />
+        {toggle}
       </View>
       {description ? (
         <Text variant="caption" tone="muted">
@@ -799,12 +874,14 @@ export function QuantityStepper({
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const atMax = max !== undefined && value >= max;
+  // One step up or down, as − / + and the Up / Down arrow keys do.
+  const nudge = (delta: number) => {
+    const next = Math.max(min, Number((value + delta).toFixed(decimals)));
+    if (!positive || next > 0) onChange(max !== undefined ? Math.min(next, max) : next);
+  };
   const btn = (icon: 'minus' | 'plus', delta: number, label: string) => (
     <Pressable
-      onPress={() => {
-        const next = Math.max(min, Number((value + delta).toFixed(decimals)));
-        if (!positive || next > 0) onChange(max !== undefined ? Math.min(next, max) : next);
-      }}
+      onPress={() => nudge(delta)}
       disabled={delta > 0 && atMax}
       accessibilityRole="button"
       accessibilityState={{ disabled: delta > 0 && atMax }}
@@ -871,6 +948,14 @@ export function QuantityStepper({
             onChange(1);
             setText('1');
           } else setText(shown(value));
+        }}
+        // Up / Down arrow keys step it as − / + do, rather than moving the caret.
+        onKeyPress={(e: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+          const key = e.nativeEvent.key;
+          if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+          e.preventDefault?.();
+          if (key === 'ArrowUp' && atMax) return;
+          nudge(key === 'ArrowUp' ? step : -step);
         }}
         keyboardType={decimals > 0 ? 'decimal-pad' : 'number-pad'}
         accessibilityLabel={tr('common:component.quantity')}

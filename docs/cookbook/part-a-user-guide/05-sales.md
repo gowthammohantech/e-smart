@@ -54,7 +54,7 @@ The app is online only. Saving, finalising, sharing and every other action needs
 
    | Field | Notes |
    |---|---|
-   | **Invoice date** | Today by default. Moving it moves the due date with it. |
+   | **Invoice Date** | Today by default. Moving it moves the due date with it. |
    | **Due date** | Date + the customer's payment terms (*Sunrise Retail is on 30-day terms.*); 30 days if none are set. It can't be before the invoice date. |
    | **Reference** | Optional: *PO number, job name…* |
    | **Branch** | Only shown when you have more than one branch |

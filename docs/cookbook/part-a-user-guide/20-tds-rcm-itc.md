@@ -167,7 +167,7 @@ You pay something on a customer's behalf, such as port charges or a government f
 When a customer pays before you invoice a service, GST is due on the advance when it arrives (s.13(2)).
 
 **Steps**
-1. Open **Money › Advance receipt**, or on **Record Payment** with money left over after the invoices, turn on **Advance for services**.
+1. Open **Money › Advance Receipt**, or on **Record Payment** with money left over after the invoices, turn on **Advance for services**.
 2. Enter the **SAC**, **GST rate**, **Cess %** and **Place of supply**. A rate you don't know is taken as 18%; a place of supply you don't know as another state (**Not known: another state (IGST)**).
 3. If the customer kept TDS back from the advance, enter **TDS deducted by the customer** and its section.
 4. The screen shows the tax split live: **GST on the advance: ₹…, inside the amount received**.

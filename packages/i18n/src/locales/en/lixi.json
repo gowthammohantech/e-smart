@@ -127,8 +127,8 @@
   "spend": {
     "summary_one": "{{period}} you spent {{amount}} across {{count}} expense. You also owe suppliers {{payable}}.",
     "summary_other": "{{period}} you spent {{amount}} across {{count}} expenses. You also owe suppliers {{payable}}.",
-    "thisMonth": "This month",
-    "lastMonth": "Last month",
+    "thisMonth": "This Month",
+    "lastMonth": "Last Month",
     "spent": "Spent",
     "expenses": "Expenses",
     "owedToSuppliers": "Owed to suppliers",

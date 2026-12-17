@@ -22,6 +22,7 @@ import { today } from '@esmart/core/lib/date';
 import { api } from '../../remote/api';
 import { describeError } from '../../remote/errors';
 import { refreshSoon } from '../../remote/refresh';
+import { itemsChanged } from '../../remote/queries';
 import { pickCsvOnWeb } from '../../components/pickCsv';
 import { useBaseCurrency, useHasModule, useTaxCategories } from '../../store/selectors';
 import { useAppStore } from '../../store/appStore';
@@ -146,13 +147,14 @@ function ImportItemsFlow() {
           // A required field the file has no column for: said here, the items are still created.
           summary: [tr('inventory:import.dryRun', { created: res.created ?? 0, skipped: res.skipped ?? 0, invalid: res.invalid ?? 0 }), ...(res.warnings ?? [])].join(' · '),
           rowFlags: (res.results ?? []).map((r) =>
-            r.status === 'duplicate' ? tr('inventory:import.status.duplicate') : r.status === 'invalid' ? (r.issues ?? []).map((x) => x.message).join(' · ') : undefined,
+            r.status === 'duplicate' ? [tr('inventory:import.status.duplicate'), ...(r.issues ?? []).map((x) => x.message)].join(' · ') : r.status === 'invalid' ? (r.issues ?? []).map((x) => x.message).join(' · ') : undefined,
           ),
         };
       }}
       onConfirm={async (records) => {
         const res = await send(records, false);
         refreshSoon();
+        itemsChanged();
         toast.show(tr('inventory:import.done', { count: res.created ?? 0 }), 'success', {
           icon: 'tag-check-outline',
           detail: tr('inventory:import.skipped', { count: (res.skipped ?? 0) + (res.invalid ?? 0) }),
@@ -212,6 +214,7 @@ function ImportItemsPaste() {
       setWarnings(data.warnings ?? []);
       if (!dryRun) {
         refreshSoon();
+        itemsChanged();
         toast.show(tr('inventory:import.done', { count: data.created ?? 0 }), 'success', {
           icon: 'tag-check-outline',
           detail: tr('inventory:import.skipped', { count: (data.skipped ?? 0) + (data.invalid ?? 0) }),

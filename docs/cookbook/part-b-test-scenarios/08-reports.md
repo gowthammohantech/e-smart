@@ -18,7 +18,7 @@ Each report is worked out on the server when it opens or a filter changes. The a
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | RPT-010 | Default range | | | Open Sales summary | Last 90 days; **Report basis** "<company> · <from> to <to> · all branches · presented in INR, foreign-currency documents converted at the rate stored on each document."; then "Generated <date time>" | happy |
-| RPT-011 | FY default | | | Open Profit snapshot, Tax summary and any TDS or TCS report | Range defaults to **This financial year** | happy |
+| RPT-011 | FY default | | | Open Profit snapshot, Tax summary and any TDS or TCS report | Range defaults to **This Financial Year** | happy |
 | RPT-012 | Revenue is taxable value | Owner / Pro | Reference invoice ₹2,124 (taxable ₹1,800) | Profit snapshot for that day | Revenue (taxable value) ₹1,800, not ₹2,124 ("Revenue is taxable value, so tax collected is not counted as income…") | happy |
 | RPT-013 | Receivables basis | | | Receivable report | "Outstanding = document total less allocated payments."; total matches the Receivables screen and the home dashboard | happy |
 | RPT-014 | Payables basis | Owner / Pro | | Payables | "Outstanding = bill total less payments made." | happy |

@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
-import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
+import { NO_OUTLINE, focusForKeyboard, keyboardFocused, type WebPressState } from '@esmart/ui/theme/interaction';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { FieldShell } from '@esmart/ui/components/Field';
 import { Icon, type IconName } from '@esmart/ui/components/Icon';
@@ -31,6 +31,7 @@ export function PartyPickerBox({
   onPress,
   required = true,
   locked = false,
+  autoFocus = false,
 }: {
   label: string;
   party?: Party;
@@ -44,9 +45,17 @@ export function PartyPickerBox({
   required?: boolean;
   /** Fixed by what the document was made from (a return or note's invoice): shown with a lock, not picked. */
   locked?: boolean;
+  /** Takes the keyboard's focus as the form opens (web), so Enter opens the picker. */
+  autoFocus?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'contacts']);
+  const box = useRef<View>(null);
+  useEffect(() => {
+    if (autoFocus && !locked && Platform.OS === 'web') focusForKeyboard(box.current);
+    // Once, as the form opens: later the focus stays where the user put it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const billTo = addressLines(party?.billingAddress);
   const shipTo = addressLines(party?.shippingAddress);
@@ -64,8 +73,11 @@ export function PartyPickerBox({
   return (
     <FieldShell label={label} required={required}>
       <Pressable
+        ref={box}
         style={(state) => {
           const { hovered, pressed, focused } = state as WebPressState;
+          // Keyboard focus looks as hover does, not a thick outline.
+          const lit = hovered || pressed || keyboardFocused(focused);
           return [
             {
               flexDirection: 'row',
@@ -74,12 +86,12 @@ export function PartyPickerBox({
               borderRadius: t.radius.md,
               borderWidth: filled ? 1 : 1.5,
               borderStyle: filled ? 'solid' : 'dashed',
-              borderColor: hovered || pressed ? t.c.primary : t.c.inputBorder,
-              backgroundColor: !filled && (hovered || pressed) ? t.c.chip : t.c.paper,
+              borderColor: lit ? t.c.primary : t.c.inputBorder,
+              backgroundColor: !filled && lit ? t.c.chip : t.c.paper,
               paddingHorizontal: t.spacing.lg,
               paddingVertical: party ? t.spacing.lg : t.spacing.md,
             } as const,
-            focusRing(t, focused),
+            NO_OUTLINE,
           ];
         }}
         onPress={onPress}

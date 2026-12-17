@@ -935,6 +935,9 @@ export type Payment = {
   tdsSection?: string;
   /** Money paid back to a customer: the advance receipt it refunds (CGST Rule 51). */
   refundOf?: string;
+  /** Money paid back to a customer out of the credit left on a credit note: that note, and its number. */
+  refundOfNote?: string;
+  refundOfNoteNumber?: string;
   /** On an advance receipt: what has been paid back out of it, and when. */
   refunds?: { paymentId: string; number?: string; date: string; amount: Money }[];
   notes?: string;

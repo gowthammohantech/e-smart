@@ -1537,7 +1537,7 @@ paths:
       parameters:
         - { name: kind, in: query, schema: { $ref: '#/components/schemas/PartyKind' } }
         - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
-        - { name: holding, in: query, schema: { type: string, enum: [credit] }, description: 'Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note. `advance` on each row says how much is left' }
+        - { name: holding, in: query, schema: { type: string, enum: [credit, advance] }, description: 'Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note (credit); only the receipt or payment (advance). `advance` on each row says how much is left' }
         - { $ref: '#/components/parameters/Q' }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -8659,6 +8659,26 @@ components:
         documentNumber: { type: string }
         amount: { $ref: '#/components/schemas/Money' }
         date: { type: string, format: date }
+    NoteCredit:
+      type: object
+      readOnly: true
+      description: "A credit note's own account of its credit: what it was for, what was adjusted (on its own invoice or applied to others), what was paid back, and what is left. Open while nothing is used, partly used, closed at nothing left."
+      required: [total, adjusted, refunded, balance, state]
+      properties:
+        total: { $ref: '#/components/schemas/Money' }
+        adjusted: { $ref: '#/components/schemas/Money' }
+        refunded: { $ref: '#/components/schemas/Money' }
+        balance: { $ref: '#/components/schemas/Money' }
+        state: { type: string, enum: [open, partlyUsed, closed] }
+    NoteRefund:
+      type: object
+      description: Money paid back to the customer out of a credit note
+      required: [paymentId, date, amount]
+      properties:
+        paymentId: { type: string }
+        number: { type: string }
+        date: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money' }
     DocumentSummary:
       type: object
       description: Light row for lists
@@ -8683,6 +8703,7 @@ components:
         eInvoiceStatus: { $ref: '#/components/schemas/EInvoiceStatus' }
         irn: { type: string, description: The IRN once one is issued }
         ewayBillStatus: { type: string, enum: [notApplicable, notRequired, pending, generated, cancelled, expired] }
+        credit: { $ref: '#/components/schemas/NoteCredit' }
     ApprovalDocument:
       description: A document waiting for approval, as the waiting list shows it
       allOf:
@@ -8706,6 +8727,8 @@ components:
             allowedConversions: { type: array, items: { $ref: '#/components/schemas/DocumentKind' } }
             creditApplications: { type: array, items: { $ref: '#/components/schemas/CreditApplication' }, description: 'Direct notes applied to this document, or (on a note) the documents it is applied to' }
             mergeableWith: { type: array, items: { $ref: '#/components/schemas/DocumentSummary' }, description: "The party's other documents that can go into the same conversion with this one (convert's alsoFrom), oldest first" }
+            credit: { $ref: '#/components/schemas/NoteCredit' }
+            refunds: { type: array, items: { $ref: '#/components/schemas/NoteRefund' }, description: 'On a credit note: money paid back to the customer out of it' }
 
     # ---------------------------------------------------------------- compliance
     EInvoiceStatus: { type: string, enum: [notApplicable, pending, generated, cancelled, failed] }
@@ -9098,6 +9121,10 @@ components:
                 type: object
                 required: [paymentId, date, amount]
                 properties: { paymentId: { type: string }, number: { type: string }, date: { type: string, format: date }, amount: { $ref: '#/components/schemas/Money' } }
+            refundOfNote:
+              type: string
+              description: "Money paid back to a customer (direction `paid`) out of the credit left on this credit note (a note on an invoice already paid, or a direct note): no allocations, no more than its balance. No GST: the note carried it."
+            refundOfNoteNumber: { type: string, readOnly: true, description: The credit note's number }
             source: { type: string, enum: [manual, gateway], readOnly: true }
             notes: { type: string }
             attachmentIds: { type: array, items: { type: string } }

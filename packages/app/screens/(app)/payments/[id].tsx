@@ -160,8 +160,8 @@ export default function PaymentDetail() {
           {payment.allocations.length === 0 ? (
             <EmptyState
               icon="wallet-outline"
-              title={payment.refundOf ? tr('sales:refund.emptyTitle') : tr('sales:payment.heldAsAdvance')}
-              message={payment.refundOf ? tr('sales:refund.emptyBody') : tr('sales:payment.advanceBody')}
+              title={payment.refundOfNote ? tr('sales:noteCredit.emptyTitle') : payment.refundOf ? tr('sales:refund.emptyTitle') : tr('sales:payment.heldAsAdvance')}
+              message={payment.refundOfNote ? tr('sales:noteCredit.emptyBody') : payment.refundOf ? tr('sales:refund.emptyBody') : tr('sales:payment.advanceBody')}
               compact
             />
           ) : (
@@ -262,6 +262,20 @@ export default function PaymentDetail() {
                 {tr('sales:refund.of', { number: '—' })}
               </Text>
             )}
+            <Icon name="chevron-right" size={18} color={t.c.muted} />
+          </Card>
+        ) : null}
+
+        {/* Paid back out of a credit note: the note it came out of. */}
+        {payment.refundOfNote ? (
+          <Card
+            onPress={() => router.push(`/(app)/sales/credit-notes/${payment.refundOfNote}` as never)}
+            style={{ marginTop: t.spacing.md, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}
+          >
+            <Icon name="cash-refund" size={20} color={t.c.primary} />
+            <Text variant="small" style={{ flex: 1 }}>
+              {tr('sales:noteCredit.of', { number: payment.refundOfNoteNumber ?? '—' })}
+            </Text>
             <Icon name="chevron-right" size={18} color={t.c.muted} />
           </Card>
         ) : null}

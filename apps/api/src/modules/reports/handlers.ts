@@ -1,4 +1,5 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
+import { partyBalances } from '../../lib/balances';
 import { track } from '../../analytics/track';
 import { moduleName } from '../../lib/names';
 import type { Schema } from '@esmart/api-contract';
@@ -235,8 +236,29 @@ export const reportsHandlers = defineHandlers({
         const { payments } = await loadPayments(all);
         const owed = inScope(docs.filter((d) => owedKinds.includes(d.kind)));
         const outstanding = buildOutstanding(owed, payments.filter((p) => p.direction === (sales ? 'received' : 'paid')), to, docs);
-        const partyNames = Object.fromEntries((await partiesOf(outstanding.map((o) => o.document))).map((p) => [p.id, p.name]));
-        return { outstanding, summary: summarizeAging(outstanding, base), partyNames } as never;
+        // Credit the party holds and hasn't used: advances, and credit notes not yet adjusted or refunded (a note on
+        // an invoice already paid among them). Shown against what they owe, so one who is owed money reads as a
+        // minus, not as nothing. As it stands today, so only on a report that runs to today.
+        const credits: Record<string, number> = {};
+        if (to >= today(ctx.now)) {
+          const P = schema.parties;
+          const candidates = await ctx.db
+            .select({ id: P.id, kind: P.kind })
+            .from(P)
+            .where(and(eq(P.companyId, ctx.company.id), inArray(P.kind, sales ? ['customer', 'both'] : ['supplier', 'both'])));
+          const wanted = byParty ? candidates.filter((p) => partyInFilter(filters, p.id)) : candidates;
+          for (const [id, b] of await partyBalances(ctx.db, ctx.company.id, wanted, today(ctx.now), sales ? 'customer' : 'supplier')) {
+            if (b.advance > 0) credits[id] = b.advance;
+          }
+        }
+        // Who of them holds an advance (money not yet put on a document): Adjust Advance takes only those; a credit
+        // note is adjusted from the note.
+        const Y = schema.payments;
+        const advances = Object.keys(credits).length
+          ? [...new Set((await ctx.db.selectDistinct({ partyId: Y.partyId }).from(Y).where(and(eq(Y.companyId, ctx.company.id), inArray(Y.partyId, Object.keys(credits)), eq(Y.direction, sales ? 'received' : 'paid'), gt(Y.unallocatedMinor, 0), isNull(Y.refundOfPaymentId)))).map((r) => r.partyId!))]
+          : [];
+        const partyNames = Object.fromEntries((await partiesOf(outstanding.map((o) => o.document), Object.keys(credits).map((partyId) => ({ partyId })))).map((p) => [p.id, p.name]));
+        return { outstanding, summary: summarizeAging(outstanding, base), partyNames, credits, advances } as never;
       }
       case 'tds-register': {
         const { docs } = await loadDocuments(all, [...BUY_SIDE]);
