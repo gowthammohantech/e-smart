@@ -48,7 +48,8 @@ export function PairedBars({
   }
 
   const max = Math.max(...data.flatMap((d) => [d.inflow.minor, d.outflow.minor]), 1);
-  const active = selected ?? data.length - 1;
+  // A bar picked before the period changed may be past the end of the new data.
+  const active = selected !== null && selected < data.length ? selected : data.length - 1;
   const a = data[active];
   const net = subtract(a.inflow, a.outflow);
   const plot = height - 26;
