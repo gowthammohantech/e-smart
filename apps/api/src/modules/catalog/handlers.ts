@@ -9,7 +9,7 @@ import { defineHandlers, type AuthUser, type Deps } from '../../context';
 import { checkIfMatch, setEtag } from '../../http/etag';
 import { ApiError, conflict, forbidden, invalid, notFound, preconditionFailed, unprocessable, type Issue } from '../../http/errors';
 import { nameSearchKeyset } from '../../http/pagination';
-import { recordChange, type DbOrTx } from '../../lib/audit';
+import { recordChange, recordChanges, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { storageKeyFor } from '../attachments/keys';
 import { ensureHsn, isValidHsn } from './hsn';
@@ -37,27 +37,58 @@ async function imageUri(deps: Deps, db: DbOrTx, attachmentId: string | null): Pr
 }
 
 /** Reference data the foreign keys need, and prices in the company's currency. */
-async function validate(db: DbOrTx, companyId: string, baseCurrency: string, body: Schema<'Item'>, today: string, creating = false) {
+/**
+ * What an item may point at: the units, and the company's tax categories, item categories and brands. An import
+ * checking hundreds of rows reads each list once; a single save reads only the one it needs.
+ */
+type References = { units: Set<string>; taxCategories: Set<string>; categories: Set<string>; brands: Set<string> };
+
+async function loadReferences(db: DbOrTx, companyId: string): Promise<References> {
+  const [units, taxes, categories, brands] = await Promise.all([
+    db.select({ id: schema.units.code }).from(schema.units),
+    db.select({ id: schema.taxCategories.id }).from(schema.taxCategories).where(eq(schema.taxCategories.companyId, companyId)),
+    db.select({ id: schema.itemCategories.id }).from(schema.itemCategories).where(eq(schema.itemCategories.companyId, companyId)),
+    db.select({ id: schema.brands.id }).from(schema.brands).where(eq(schema.brands.companyId, companyId)),
+  ]);
+  return { units: new Set(units.map((r) => r.id)), taxCategories: new Set(taxes.map((r) => r.id)), categories: new Set(categories.map((r) => r.id)), brands: new Set(brands.map((r) => r.id)) };
+}
+
+async function validate(db: DbOrTx, companyId: string, baseCurrency: string, body: Schema<'Item'>, today: string, creating = false, refs?: References) {
   const issues: Issue[] = [];
   const blocking = (field: string, message: string) => issues.push({ field, message, severity: 'blocking' });
   // A new item may leave it blank for the next number.
   if (!body.sku.trim() && !creating) blocking('sku', 'SKU is required');
   if (!body.name.trim()) blocking('name', 'Name is required');
-  const unit = body.unit.trim().toUpperCase();
-  const [u] = await db.select().from(schema.units).where(eq(schema.units.code, unit));
-  if (!u) blocking('unit', `Unknown unit ${body.unit}`);
-  const T = schema.taxCategories;
-  const [tax] = await db.select({ id: T.id }).from(T).where(and(eq(T.companyId, companyId), eq(T.id, body.taxCategoryId)));
-  if (!tax) blocking('taxCategoryId', 'No such tax category in this company');
-  if (body.categoryId) {
-    const C = schema.itemCategories;
-    const [cat] = await db.select({ id: C.id }).from(C).where(and(eq(C.companyId, companyId), eq(C.id, body.categoryId)));
-    if (!cat) blocking('categoryId', 'No such item category in this company');
+  // Longer than the database keeps is turned away here, not met as a crash on save.
+  for (const [field, text, max] of [['name', body.name, 200], ['sku', body.sku, 40], ['barcode', body.barcode, 40]] as const) {
+    if (text && text.length > max) blocking(field, `Keep this to ${max} characters or fewer (it is ${text.length})`);
   }
-  if (body.brandId) {
-    const B = schema.brands;
-    const [brand] = await db.select({ id: B.id }).from(B).where(and(eq(B.companyId, companyId), eq(B.id, body.brandId)));
-    if (!brand) blocking('brandId', 'No such brand in this company');
+  // numeric(18,3) holds a quantity up to 999 trillion; a figure beyond any real stock is a slip, and would not fit a total.
+  for (const [field, value] of [['openingStock', body.openingStock], ['reorderLevel', body.reorderLevel]] as const) {
+    if (typeof value === 'number' && Math.abs(value) > 1e12) blocking(field, 'That quantity is too large');
+  }
+  const unit = body.unit.trim().toUpperCase();
+  if (refs) {
+    if (!refs.units.has(unit)) blocking('unit', `Unknown unit ${body.unit}`);
+    if (!refs.taxCategories.has(body.taxCategoryId)) blocking('taxCategoryId', 'No such tax category in this company');
+    if (body.categoryId && !refs.categories.has(body.categoryId)) blocking('categoryId', 'No such item category in this company');
+    if (body.brandId && !refs.brands.has(body.brandId)) blocking('brandId', 'No such brand in this company');
+  } else {
+    const [u] = await db.select().from(schema.units).where(eq(schema.units.code, unit));
+    if (!u) blocking('unit', `Unknown unit ${body.unit}`);
+    const T = schema.taxCategories;
+    const [tax] = await db.select({ id: T.id }).from(T).where(and(eq(T.companyId, companyId), eq(T.id, body.taxCategoryId)));
+    if (!tax) blocking('taxCategoryId', 'No such tax category in this company');
+    if (body.categoryId) {
+      const C = schema.itemCategories;
+      const [cat] = await db.select({ id: C.id }).from(C).where(and(eq(C.companyId, companyId), eq(C.id, body.categoryId)));
+      if (!cat) blocking('categoryId', 'No such item category in this company');
+    }
+    if (body.brandId) {
+      const B = schema.brands;
+      const [brand] = await db.select({ id: B.id }).from(B).where(and(eq(B.companyId, companyId), eq(B.id, body.brandId)));
+      if (!brand) blocking('brandId', 'No such brand in this company');
+    }
   }
   for (const f of ['salePrice', 'purchasePrice'] as const) {
     if (body[f].currency !== baseCurrency) blocking(`${f}.currency`, `Item prices are in the company's currency (${baseCurrency})`);
@@ -97,6 +128,8 @@ async function primaryBranchId(db: DbOrTx, companyId: string): Promise<string> {
   const [b] = await db.select({ id: B.id }).from(B).where(eq(B.companyId, companyId)).orderBy(desc(B.isPrimary), asc(B.createdAt)).limit(1);
   return b.id;
 }
+
+const issuesOf = (err: unknown): Issue[] => (err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This row couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }]);
 
 async function auditItem(tx: DbOrTx, user: AuthUser, action: 'created' | 'updated' | 'deleted', row: ItemRow, before?: ItemRow) {
   await recordChange(tx, user, {
@@ -248,10 +281,11 @@ export const catalogHandlers = defineHandlers({
     type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; issues?: Issue[] };
     const results: Result[] = [];
     const good: { index: number; body: Schema<'Item'>; customFields: CustomValues }[] = [];
+    const refs = await loadReferences(ctx.db, ctx.company.id);
     for (const [index, body] of rows.entries()) {
       let customFields: CustomValues = {};
       try {
-        await validate(ctx.db, ctx.company.id, base, body, today, true);
+        await validate(ctx.db, ctx.company.id, base, body, today, true, refs);
         // Values the sheet carries are checked as a new item's are.
         if (checked.length) {
           const { values, problems } = checkCustomValues(checked, 'item', (body.customFields ?? {}) as CustomValues);
@@ -281,39 +315,56 @@ export const catalogHandlers = defineHandlers({
         const branchId = await primaryBranchId(tx, ctx.company.id);
         // Blank SKUs follow the SKU-0001 series, counted on within the batch.
         let nextNumber = Number((await nextSku(tx, ctx.company.id)).replace(/\D/g, ''));
+        // Everything a row is saved with, worked out first.
+        const prepared: { index: number; values: typeof I.$inferInsert; openingStock: number; openingStockDate: string | null }[] = [];
         for (const { index, body, customFields } of good) {
-          const cols = itemColumns(body, base);
-          if (!cols.sku) {
-            // Past any number a row of this sheet (or an item) already took.
-            while (skus.has(`sku-${String(nextNumber).padStart(4, '0')}`)) nextNumber++;
-            cols.sku = `SKU-${String(nextNumber++).padStart(4, '0')}`;
-            skus.add(cols.sku.toLowerCase());
+          try {
+            const cols = itemColumns(body, base);
+            if (!cols.sku) {
+              // Past any number a row of this sheet (or an item) already took.
+              while (skus.has(`sku-${String(nextNumber).padStart(4, '0')}`)) nextNumber++;
+              cols.sku = `SKU-${String(nextNumber++).padStart(4, '0')}`;
+              skus.add(cols.sku.toLowerCase());
+            }
+            const openingStock = body.openingStock ?? 0;
+            const openingStockDate = cols.trackInventory ? (body.openingStockDate ?? today) : null;
+            const hsnCode = body.hsnCode ? await ensureHsn(tx, body.hsnCode) : null;
+            if (cols.trackInventory && openingStock > 0) assertOpeningOpen(ctx.company, undefined);
+            prepared.push({ index, values: { id: newId('itm'), companyId: ctx.company.id, ...cols, customFields, hsnCode, openingStock: String(openingStock), openingStockDate }, openingStock, openingStockDate });
+          } catch (err) {
+            results.push({ index, status: 'invalid', issues: issuesOf(err) });
           }
-          const openingStock = body.openingStock ?? 0;
-          const openingStockDate = cols.trackInventory ? (body.openingStockDate ?? today) : null;
-          const hsnCode = body.hsnCode ? await ensureHsn(tx, body.hsnCode) : null;
-          const [created] = await tx
-            .insert(I)
-            .values({ id: newId('itm'), companyId: ctx.company.id, ...cols, customFields, hsnCode, openingStock: String(openingStock), openingStockDate })
-            .returning();
-          if (created.trackInventory && openingStock > 0) assertOpeningOpen(ctx.company, undefined);
-          if (created.trackInventory && openingStock > 0) {
-            await tx.insert(schema.stockMovements).values({
-              id: newId('stm'),
-              companyId: ctx.company.id,
-              branchId,
-              itemId: created.id,
-              type: 'opening',
-              quantity: String(openingStock),
-              currency: base,
-              unitCostMinor: created.purchasePriceMinor,
-              date: openingStockDate ?? today,
-              notes: 'Opening stock',
-              createdBy: ctx.user.id,
-            });
+        }
+        const save = async (db: DbOrTx, rows: typeof prepared) => {
+          const created = await db.insert(I).values(rows.map((r) => r.values)).returning();
+          const moves = created.flatMap((c, i) =>
+            c.trackInventory && rows[i].openingStock > 0
+              ? [{ id: newId('stm'), companyId: ctx.company.id, branchId, itemId: c.id, type: 'opening' as const, quantity: String(rows[i].openingStock), currency: base, unitCostMinor: c.purchasePriceMinor, date: rows[i].openingStockDate ?? today, notes: 'Opening stock', createdBy: ctx.user.id }]
+              : [],
+          );
+          if (moves.length) await db.insert(schema.stockMovements).values(moves);
+          await recordChanges(
+            db,
+            ctx.user,
+            created.map((c) => ({ companyId: c.companyId, action: 'created' as const, entityType: 'item', entityId: c.id, entityLabel: c.name, version: c.version, after: itemToWire(c) })),
+          );
+          return created;
+        };
+        if (!prepared.length) return;
+        // The usual case: the whole batch in one go. If the database refuses any row, the batch is undone and each row is
+        // saved on its own, so one bad row costs only itself.
+        try {
+          const created = await tx.transaction((sp) => save(sp, prepared));
+          created.forEach((c, i) => results.push({ index: prepared[i].index, status: 'created', id: c.id }));
+        } catch {
+          for (const row of prepared) {
+            try {
+              const [made] = await tx.transaction((sp) => save(sp, [row]));
+              results.push({ index: row.index, status: 'created', id: made.id });
+            } catch (err) {
+              results.push({ index: row.index, status: 'invalid', issues: issuesOf(err) });
+            }
           }
-          await auditItem(tx, ctx.user, 'created', created);
-          results.push({ index, status: 'created', id: created.id });
         }
       });
     } else for (const { index } of good) results.push({ index, status: 'created' });

@@ -3,8 +3,11 @@ import { guessItemColumns, itemsFromCsv, type ItemImportField } from '@esmart/co
 import { squashHeader } from '@esmart/core/lib/csv';
 import { toMajor, type Money } from '@esmart/core/lib/money';
 import { api } from './api';
-import { col, financialYearStart, inChunks, shape, withoutExamples, type Entity, type Field, type Mapping } from './kit';
-import { EXPENSES, JOURNALS, OPENINGS, PAYMENTS, PURCHASES, SALES, needs } from './transactions';
+import { col, financialYearStart, inChunks, shape, tally, withoutExamples, type Entity, type Field, type Mapping, type Outcome } from './kit';
+import { ACCOUNTS } from './accounts';
+import { PENDING_RATE } from './masters';
+import { BRANCHES, BRANDS, BUDGETS, COST_CENTRES, FIXED_ASSETS, ITEM_CATEGORIES, LEDGER_ACCOUNTS, TAX_RATES, TRANSPORTERS, VEHICLES } from './masters';
+import { DEBIT_NOTES, DELIVERIES, EXPENSES, GOODS_RECEIPTS, JOURNALS, OPENINGS, PAYMENTS, PROFORMAS, PURCHASES, PURCHASE_ORDERS, PURCHASE_RETURNS, QUOTES, SALES, SALES_ORDERS, SALES_RETURNS, SUPPLIER_CREDIT_NOTES, SUPPLIER_DEBIT_NOTES, needs } from './transactions';
 
 export * from './kit';
 
@@ -45,6 +48,36 @@ const ITEM_FIELDS: Field[] = [
   { key: 'description', label: 'Description' },
 ];
 
+/**
+ * A real import adds each row one at a time on the server, so a big batch outruns the request's time and the app
+ * would give up on rows the server then adds anyway. Small batches finish well inside it; a check is quick, so it stays large.
+ */
+const REAL_BATCH = 200;
+/** A check writes nothing, so this many batches are asked about at once. */
+const CHECKS_ALONGSIDE = 4;
+
+/** What the core reader lets through that Smart then refuses, said now so the check and the import agree. */
+function partyProblems(p: { name: string; displayName?: string; code?: string; email?: string; phone?: string; taxId?: string; creditLimit?: { minor: number }; billingAddress: { line1: string; line2?: string; city: string; state: string; stateCode?: string; postalCode: string; country: string } }): string[] {
+  const out: string[] = [];
+  const tooLong = (what: string, text: string | undefined, max: number) => {
+    if (text && text.length > max) out.push(`${what} is ${text.length} characters; keep it to ${max} or fewer`);
+  };
+  tooLong('Name', p.name, 200);
+  tooLong('Display name', p.displayName, 200);
+  tooLong('Code', p.code, 20);
+  tooLong('Email', p.email, 254);
+  tooLong('Phone', p.phone, 20);
+  tooLong('Address line 1', p.billingAddress.line1, 200);
+  tooLong('Address line 2', p.billingAddress.line2, 200);
+  tooLong('City', p.billingAddress.city, 100);
+  const a = p.billingAddress;
+  if (a.country === 'IN') {
+    if (a.postalCode && !/^[1-9][0-9]{5}$/.test(a.postalCode)) out.push(`PIN code "${a.postalCode}" should be 6 digits and not start with 0`);
+  }
+  if (p.creditLimit && p.creditLimit.minor < 0) out.push('Credit limit can’t be negative');
+  return out;
+}
+
 export const CONTACTS: Entity = {
   id: 'contacts',
   group: 'Masters',
@@ -81,7 +114,7 @@ export const CONTACTS: Entity = {
   guess: (header) => guessColumns(header) as Mapping,
   parse(rows, mapping, ctx) {
     const { rows: clean, lineOf } = withoutExamples(rows);
-    const read = partiesFromCsv(clean, mapping as Partial<Record<ImportField, number>>, { kind: 'customer', currency: ctx.currency });
+    const read = partiesFromCsv(clean, mapping as Partial<Record<ImportField, number>>, { kind: 'customer', currency: ctx.currency }).map((r) => (r.party ? { ...r, problems: partyProblems(r.party), party: partyProblems(r.party).length ? undefined : r.party } : r));
     const sheetLine = (i: number) => lineOf.get(clean[i + 1]) ?? i + 2;
     return {
       records: read.flatMap((r, i) => (r.party ? [{ line: sheetLine(i), value: r.party }] : [])),
@@ -93,8 +126,9 @@ export const CONTACTS: Entity = {
       const { data, error } = await api().POST('/companies/{companyId}/parties/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    });
+    }, dryRun ? 500 : REAL_BATCH, dryRun ? CHECKS_ALONGSIDE : 1);
   },
+  planBlocks: (r) => ((r as { kind: string }).kind === 'supplier' || (r as { kind: string }).kind === 'both' ? { module: 'purchases', what: 'Suppliers' } : undefined),
   planNeeds: (records, ctx) => needs(ctx, 'purchases', 'Suppliers', (records as { kind: string }[]).filter((r) => r.kind === 'supplier' || r.kind === 'both').length),
   preview: [
     { label: 'Name', value: (p: { name: string }) => p.name },
@@ -147,7 +181,13 @@ export const ITEMS: Entity = {
     const today = new Date().toISOString().slice(0, 10);
     // Not after today (the server refuses a later day), whatever was typed.
     const openingStockDate = options.stockDate && options.stockDate <= today ? options.stockDate : today;
-    const read = itemsFromCsv(clean, mapping as Partial<Record<ItemImportField, number>>, { currency: ctx.currency, taxCategories: ctx.taxCategories, trackInventory: ctx.trackInventory, openingStockDate });
+    const read = itemsFromCsv(clean, mapping as Partial<Record<ItemImportField, number>>, { currency: ctx.currency, taxCategories: ctx.taxCategories, trackInventory: ctx.trackInventory, openingStockDate }).map((r) => {
+      // A minus sign is not an unreadable amount: say what is wrong. Texts longer than Smart keeps are said now, not at the save.
+      const problems = r.problems.map((m) => m.replace(/ "(-[\d.,]+)" is not an amount/, ' "$1" can’t be negative'));
+      if (r.item && r.item.name.length > 200) problems.push(`Name is ${r.item.name.length} characters; keep it to 200 or fewer`);
+      if (r.item && r.item.sku && r.item.sku.length > 40) problems.push(`SKU is ${r.item.sku.length} characters; keep it to 40 or fewer`);
+      return { ...r, problems, ...(problems.length && { item: undefined }) };
+    });
     const sheetLine = (i: number) => lineOf.get(clean[i + 1]) ?? i + 2;
     return {
       // A stock-keeping item with no quantity still needs its date: left out, the server counts its stock from
@@ -157,11 +197,35 @@ export const ITEMS: Entity = {
     };
   },
   async send(values, dryRun, env) {
-    return inChunks(values, async (rows) => {
+    // An item that uses a rate this same file adds names it by a stand-in until the import has added the rate.
+    const pending = (r: unknown) => String((r as { taxCategoryId?: string }).taxCategoryId ?? '').startsWith(PENDING_RATE);
+    const results: Outcome[] = [];
+    let todo = values.map((row, index) => ({ row, index }));
+    if (values.some(pending)) {
+      if (dryRun) {
+        for (const t of todo.filter((x) => pending(x.row))) results[t.index] = { index: t.index, status: 'created' };
+        todo = todo.filter((x) => !pending(x.row));
+      } else {
+        todo = todo.map(({ row, index }) => {
+          if (!pending(row)) return { row, index };
+          const rate = Number(String((row as { taxCategoryId: string }).taxCategoryId).slice(PENDING_RATE.length));
+          const real = env.ctx.taxCategories.find((c) => Number(c.rate) === rate);
+          return { row: real ? { ...(row as object), taxCategoryId: real.id } : row, index };
+        });
+      }
+    }
+    const sent = await inChunks(todo.map((t) => t.row), async (rows) => {
       const { data, error } = await api().POST('/companies/{companyId}/items/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    });
+    }, dryRun ? 500 : REAL_BATCH, dryRun ? CHECKS_ALONGSIDE : 1);
+    for (const r of sent.results) {
+      const at = todo[r.index]?.index;
+      if (at !== undefined) results[at] = { ...r, index: at };
+    }
+    const out = tally(results);
+    out.warnings = sent.warnings;
+    return out;
   },
   preview: [
     { label: 'SKU', value: (i: { sku: string }) => i.sku },
@@ -176,7 +240,7 @@ export const ITEMS: Entity = {
  * Import order. Contacts and items stand alone; whatever refers to them (opening balances, invoices,
  * payments) comes after, so a file that holds all of it works top to bottom.
  */
-export const ENTITIES: Entity[] = [CONTACTS, ITEMS, OPENINGS, JOURNALS, SALES, PURCHASES, PAYMENTS, EXPENSES];
+export const ENTITIES: Entity[] = [TAX_RATES, CONTACTS, ITEM_CATEGORIES, BRANDS, ITEMS, BRANCHES, ACCOUNTS, LEDGER_ACCOUNTS, COST_CENTRES, FIXED_ASSETS, BUDGETS, TRANSPORTERS, VEHICLES, OPENINGS, JOURNALS, SALES, QUOTES, SALES_ORDERS, PROFORMAS, DELIVERIES, SALES_RETURNS, DEBIT_NOTES, PURCHASES, PURCHASE_ORDERS, GOODS_RECEIPTS, PURCHASE_RETURNS, SUPPLIER_DEBIT_NOTES, SUPPLIER_CREDIT_NOTES, PAYMENTS, EXPENSES];
 
 /** What the sheet most looks like, by the columns it has and what it is called. Undefined when it looks like none. */
 export function detectEntity(sheet: { name: string; rows: string[][] }): Entity | undefined {

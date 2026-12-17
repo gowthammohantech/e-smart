@@ -24,10 +24,30 @@ async fn save_file(app: tauri::AppHandle, name: String, data: Vec<u8>) -> Result
     Ok(Some(path.display().to_string()))
 }
 
+/// Opens a web page in the person's browser (Elixir Books Smart, the terms). Only https addresses,
+/// and the address is passed as one argument, never through a shell.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Only https web addresses can be opened.".into());
+    }
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![save_file])
+        .invoke_handler(tauri::generate_handler![save_file, open_url])
         .run(tauri::generate_context!())
         .expect("error while running the Elixir Books Smart Migrator");
 }

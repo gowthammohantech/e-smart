@@ -3,7 +3,7 @@ import { vehicleIssues } from '../settings/vehicles';
 import { partyTcsSection, tcsAskedOn, tcsRateFor } from '@esmart/core/data/tcsSections';
 import { OPENING_KINDS } from '@esmart/core/domain/documentStates';
 import type { CustomValues } from '@esmart/core/domain/customFields';
-import { cleanCustomValues } from '../settings/customFields';
+import { cleanCustomValues, cleanCustomValuesWith, loadCustomFields } from '../settings/customFields';
 import { bankDetailsOf } from '../companies/wire';
 import { buysFrom, sellsTo } from '@esmart/core/domain/partyKinds';
 import { NOTE_KINDS, PURCHASE_KINDS, initialStatus, isPayableDocument } from '@esmart/core/domain/documentStates';
@@ -428,6 +428,35 @@ export type Prepared = {
 };
 
 /**
+ * What a batch of documents asks of the database again and again: the same few parties, the same tax categories,
+ * branches, currencies and items. Read once for the batch and handed to every `prepareDocument`, they cost a few
+ * queries in all instead of several for each document. Nothing in it is written back.
+ */
+export type PrepareShared = {
+  parties: Map<string, PartyRow | undefined>;
+  items: Map<string, typeof schema.items.$inferSelect>;
+  currencies: Map<string, boolean>;
+  histories: Map<string, Awaited<ReturnType<typeof taxHistories>>>;
+  branches?: (typeof schema.branches.$inferSelect)[];
+  categories?: ReturnType<typeof taxCategoryCore>[];
+  customFields?: Awaited<ReturnType<typeof loadCustomFields>>;
+};
+
+/** The parties and items a batch names, read together, ready to be shared by its documents. */
+export async function sharedFor(db: DbOrTx, companyId: string, partyIds: string[], itemIds: string[]): Promise<PrepareShared> {
+  const parties = new Map<string, PartyRow | undefined>();
+  const wantedParties = [...new Set(partyIds)];
+  if (wantedParties.length) {
+    for (const id of wantedParties) parties.set(id, undefined);
+    for (const row of await db.select().from(schema.parties).where(and(eq(schema.parties.companyId, companyId), inArray(schema.parties.id, wantedParties)))) parties.set(row.id, row);
+  }
+  const items = new Map<string, typeof schema.items.$inferSelect>();
+  const wantedItems = [...new Set(itemIds)];
+  if (wantedItems.length) for (const row of await db.select().from(schema.items).where(and(eq(schema.items.companyId, companyId), inArray(schema.items.id, wantedItems)))) items.set(row.id, row);
+  return { parties, items, currencies: new Map(), histories: new Map() };
+}
+
+/**
  * Validates a document against the company's records and computes its
  * totals with `@esmart/core` (lineCalc + taxEngine): the party must be the
  * right kind, lines must use the company's tax categories and items, and
@@ -442,7 +471,7 @@ export async function prepareDocument(
   company: CompanyRow,
   fields: DocFields,
   sentLines: LineInput[],
-  opts: { snapshotRates: boolean; documentId?: string },
+  opts: { snapshotRates: boolean; documentId?: string; shared?: PrepareShared },
 ): Promise<Prepared> {
   const issues: Issue[] = [];
   const blocking = (field: string, message: string) => issues.push({ field, message, severity: 'blocking' });
@@ -466,7 +495,8 @@ export async function prepareDocument(
     else if (!STOCK_CONDITIONS.includes(l.stockCondition)) blocking(`lines[${i}].stockCondition`, 'Good, damaged or rejected');
   });
 
-  const [party] = await db.select().from(schema.parties).where(and(eq(schema.parties.companyId, company.id), eq(schema.parties.id, f.partyId)));
+  const shared = opts.shared;
+  const party = shared?.parties.has(f.partyId) ? shared.parties.get(f.partyId) : (await db.select().from(schema.parties).where(and(eq(schema.parties.companyId, company.id), eq(schema.parties.id, f.partyId))))[0];
   if (!party) blocking('partyId', 'No such party in this company');
   else {
     // A party that is both is on either side; a general contact on neither.
@@ -480,14 +510,19 @@ export async function prepareDocument(
     [branch] = await db.select().from(schema.branches).where(and(eq(schema.branches.companyId, company.id), eq(schema.branches.id, branchId)));
     if (!branch) blocking('branchId', 'No such branch in this company');
   } else {
-    const branches = await db.select().from(schema.branches).where(eq(schema.branches.companyId, company.id));
+    const branches = shared?.branches ?? (await db.select().from(schema.branches).where(eq(schema.branches.companyId, company.id)));
+    if (shared) shared.branches = branches;
     branch = branches.find((b) => b.isPrimary) ?? branches[0];
     branchId = branch?.id ?? null;
     if (!branchId) blocking('branchId', 'The company has no branch');
   }
 
-  const [cur] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, f.currency));
-  if (!cur) blocking('currency', 'Choose a currency from the list');
+  let curKnown = shared?.currencies.get(f.currency);
+  if (curKnown === undefined) {
+    curKnown = !!(await db.select().from(schema.currencies).where(eq(schema.currencies.code, f.currency)))[0];
+    shared?.currencies.set(f.currency, curKnown);
+  }
+  if (!curKnown) blocking('currency', 'Choose a currency from the list');
   if (f.chargesCurrency && f.chargesCurrency !== f.currency) blocking('charges.currency', `Must be in the document's currency (${f.currency})`);
 
   // A document falls due, or a quote lapses, on or after the day it is dated.
@@ -627,11 +662,14 @@ export async function prepareDocument(
   if (f.noteGst === 'noGst' && f.sourceDocumentId) blocking('noteGst', 'A note against an invoice or bill adjusts its GST; only a direct note can be without GST');
 
   const noGst = NOTE_KINDS.includes(f.kind) && !f.sourceDocumentId && f.noteGst === 'noGst';
-  const categories = (await db.select().from(schema.taxCategories).where(eq(schema.taxCategories.companyId, company.id))).map(taxCategoryCore);
+  const categories = shared?.categories ?? (await db.select().from(schema.taxCategories).where(eq(schema.taxCategories.companyId, company.id))).map(taxCategoryCore);
+  if (shared) shared.categories = categories;
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((x): x is string => !!x))];
-  const items = itemIds.length
-    ? await db.select().from(schema.items).where(and(eq(schema.items.companyId, company.id), inArray(schema.items.id, itemIds)))
-    : [];
+  const items = !itemIds.length
+    ? []
+    : shared
+      ? itemIds.flatMap((id) => (shared.items.has(id) ? [shared.items.get(id)!] : []))
+      : await db.select().from(schema.items).where(and(eq(schema.items.companyId, company.id), inArray(schema.items.id, itemIds)));
 
   // A return, or a note against an invoice or bill, reverses exactly what was charged, whatever the
   // category says now: the note's line takes its source line's rate when it names the same item.
@@ -649,7 +687,10 @@ export async function prepareDocument(
     for (const s of stored) sourceRate.set(s.itemId ?? s.name, Math.max(sourceRate.get(s.itemId ?? s.name) ?? 0, s.unitPriceMinor));
   }
   // A category changed since the document's date charged its earlier rate then.
-  const histories = await taxHistories(db, categories.filter((c) => c.effectiveFrom > f.date).map((c) => c.id));
+  const historyIds = categories.filter((c) => c.effectiveFrom > f.date).map((c) => c.id);
+  const historyKey = historyIds.join(',');
+  const histories = shared?.histories.get(historyKey) ?? (await taxHistories(db, historyIds));
+  shared?.histories.set(historyKey, histories);
   const rateOn = (c: (typeof categories)[number]) => taxRateOn({ ...c, history: histories.get(c.id) }, f.date);
 
   const noCredit = isPurchaseKind(f.kind) && (!company.taxRegistered || !!company.compositionScheme);
@@ -932,7 +973,11 @@ export async function prepareDocument(
       tdsAmountMinor,
       costCentreId: f.costCentreId,
       // A balance brought in from before the books began isn't filled in like a new document.
-      customFields: OPENING_KINDS.includes(f.kind) ? {} : await cleanCustomValues(db, company.id, 'document', f.customFields as CustomValues | undefined),
+      customFields: OPENING_KINDS.includes(f.kind)
+        ? {}
+        : shared
+          ? cleanCustomValuesWith((shared.customFields ??= await loadCustomFields(db, company.id, 'document')), 'document', f.customFields as CustomValues | undefined)
+          : await cleanCustomValues(db, company.id, 'document', f.customFields as CustomValues | undefined),
       notes: f.notes,
       terms: f.terms,
       sourceDocumentId: f.sourceDocumentId,

@@ -4,7 +4,7 @@ import type { Schema } from '@esmart/api-contract';
 import { RawBody, defineHandlers, type Ctx } from '../../context';
 import { money } from '../../lib/wire';
 import { checkIfMatch, setEtag } from '../../http/etag';
-import { invalid, notFound } from '../../http/errors';
+import { ApiError, invalid, notFound, type Issue } from '../../http/errors';
 import { keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import type { DbOrTx } from '../../lib/audit';
@@ -118,6 +118,49 @@ export const paymentsHandlers = defineHandlers({
     track(ctx, 'payment_recorded', { direction: row.direction, mode: row.method, fromBankLine: false, allocations: ctx.body.allocations?.length ?? 0 });
     setEtag(ctx.reply, row.version);
     return toWire(ctx, row);
+  },
+
+  /**
+   * Many payments at once, as a migration brings them. Each goes through the same steps as `createPayment`
+   * (direction allowed by the plan, period open, the account that cannot go below zero, numbering, approval rule),
+   * in one transaction with a savepoint for each, so one refused payment costs only itself. Money in is written before
+   * money out, so an account holds what it needs by the time it is paid from. A payment the approval rule holds is
+   * reported as refused, with why.
+   */
+  async importPayments(ctx) {
+    const { payments, dryRun } = ctx.body;
+    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
+    const results: Result[] = [];
+    const issuesOf = (err: unknown): Issue[] =>
+      err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This payment couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
+    class DryRun extends Error {}
+    const order = payments.map((body, index) => ({ body, index })).sort((a, b) => Number(a.body.direction === 'paid') - Number(b.body.direction === 'paid') || a.index - b.index);
+    try {
+      await ctx.db.transaction(async (tx) => {
+        for (const { body, index } of order) {
+          try {
+            assertDirectionAllowed(ctx.company, body.direction, !!body.refundOf);
+            assertReceiptApplied(inputOf(body));
+            await holdIfOverLimit(tx, ctx.deps, ctx.company, ctx.user, body, ctx.now);
+            const row = await tx.transaction(async (sp) => {
+              const created = await writePayment(sp, ctx.deps, ctx.company, ctx.user, inputOf(body), { now: ctx.now });
+              await linkPaymentAttachments(sp, ctx.company.id, created.id, body.attachmentIds);
+              return created;
+            });
+            results.push({ index, status: 'created', id: row.id, number: row.number });
+          } catch (err) {
+            results.push({ index, status: 'invalid', issues: issuesOf(err) });
+          }
+        }
+        // A dry run did all of it, to be told what would happen, and takes none of it back.
+        if (dryRun) throw new DryRun();
+      });
+    } catch (err) {
+      if (!(err instanceof DryRun)) throw err;
+    }
+    results.sort((a, b) => a.index - b.index);
+    const created = results.filter((r) => r.status === 'created').length;
+    return { created, invalid: results.length - created, results };
   },
 
   async getPayment(ctx) {

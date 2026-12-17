@@ -76,6 +76,20 @@ describe('documents: totals', () => {
 });
 
 describe('documents: numbering and lifecycle', () => {
+  it('refuses to convert an invoice issued before GST registration, but not one with no tax on purpose', async () => {
+    const m = await moneySetup(t);
+    const inv = await issueInvoice(t, m);
+    // As issued before registering: its line carries a rate, but no tax was charged.
+    await t.deps.db.update(schema.documents).set({ totalTaxMinor: 0 }).where(eq(schema.documents.id, inv.id));
+    const refused = await t.post(`${m.c}/documents/${inv.id}/convert`, { targetKind: 'creditNote' }, { token: m.token });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('ISSUED_BEFORE_GST');
+    // An exempt supply charges none on purpose.
+    await t.deps.db.update(schema.documentLines).set({ supplyType: 'exempt' }).where(eq(schema.documentLines.documentId, inv.id));
+    const allowed = await t.post(`${m.c}/documents/${inv.id}/convert`, { targetKind: 'creditNote' }, { token: m.token });
+    expect(allowed.status, allowed.raw).toBe(201);
+  });
+
   it('numbers invoices INV/26-27/0001, /0002 on finalisation and restarts in the next fiscal year', async () => {
     const m = await moneySetup(t);
     t.setNow('2026-09-29T10:00:00Z');

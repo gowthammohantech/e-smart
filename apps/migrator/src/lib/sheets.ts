@@ -1,5 +1,55 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+
+/** The Excel library is big, so it loads the first time a file is read or made, not when the app opens. */
+const newWorkbook = async () => new (await import('exceljs')).default.Workbook();
 import { parseCsv } from '@esmart/core/lib/csv';
+
+/**
+ * Which character separates a CSV's columns, read from its first lines: a comma, or a semicolon (Excel in many
+ * regions saves that way), a tab or a bar. Whatever is inside quotes does not count.
+ */
+export function delimiterOf(text: string): ',' | ';' | '\t' | '|' {
+  const sample = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim()).slice(0, 5);
+  const counts = new Map<string, number>();
+  for (const line of sample) {
+    let quoted = false;
+    for (const c of line) {
+      if (c === '"') quoted = !quoted;
+      else if (!quoted && (c === ',' || c === ';' || c === '\t' || c === '|')) counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+  }
+  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+  return (best?.[0] as ',' | ';' | '\t' | '|' | undefined) ?? ',';
+}
+
+/** CSV text as rows, whatever its separator. */
+export function parseDelimited(text: string): string[][] {
+  const sep = delimiterOf(text);
+  if (sep === ',') return parseCsv(text);
+  // The reader knows commas: a comma outside quotes is protected, and the separator becomes the comma.
+  let out = '';
+  let quoted = false;
+  for (const c of text) {
+    if (c === '"') quoted = !quoted;
+    if (!quoted && c === ',') out += '\u0001';
+    else if (!quoted && c === sep) out += ',';
+    else out += c;
+  }
+  return parseCsv(out).map((r) => r.map((cell) => cell.replace(/\u0001/g, ',')));
+}
+
+/**
+ * Many files start with a title or a few blank lines above the header. The header is the first row that has about as
+ * many filled cells as the widest of the first rows; what is above it is dropped.
+ */
+export function withoutTitleRows(rows: string[][]): string[][] {
+  const head = rows.slice(0, 15);
+  const filled = (r: string[]) => r.filter((c) => c.trim() !== '').length;
+  const widest = Math.max(0, ...head.map(filled));
+  if (widest < 2) return rows;
+  const at = head.findIndex((r) => filled(r) >= Math.max(2, Math.ceil(widest * 0.6)));
+  return at > 0 ? rows.slice(at) : rows;
+}
 
 /** One sheet of a file, as rows of text. The first row is the header. */
 export type Sheet = { name: string; rows: string[][] };
@@ -31,14 +81,14 @@ function sheetRows(ws: ExcelJS.Worksheet): string[][] {
     rows.push(cells);
   });
   const width = Math.max(0, ...rows.map((r) => r.length));
-  return rows.map((r) => [...r, ...Array(width - r.length).fill('')]).filter((r) => r.some((c) => c !== ''));
+  return withoutTitleRows(rows.map((r) => [...r, ...Array(width - r.length).fill('')]).filter((r) => r.some((c) => c !== '')));
 }
 
 /** Reads an .xlsx or .csv into its sheets. Throws a sentence a person can act on. */
 export async function readFile(file: File): Promise<Sheet[]> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
-    const rows = parseCsv(await file.text());
+    const rows = withoutTitleRows(parseDelimited(await file.text()).filter((r) => r.some((c) => c.trim() !== '')));
     if (!rows.length) throw new Error('That file is empty.');
     return [{ name: file.name.replace(/\.[^.]+$/, ''), rows }];
   }
@@ -48,7 +98,7 @@ export async function readFile(file: File): Promise<Sheet[]> {
 }
 
 export async function readWorkbook(data: ArrayBuffer | Uint8Array): Promise<Sheet[]> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   try {
     await wb.xlsx.load(data as ArrayBuffer);
   } catch {
@@ -70,7 +120,7 @@ const REQUIRED = 'FFFDECC8';
 
 /** One workbook: an Instructions sheet, then a sheet for each thing to import, with drop-downs where a value has a fixed set. */
 export async function buildTemplate(sheets: TemplateSheet[], version: string): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   wb.creator = 'Elixir Books Smart Migrator';
   wb.created = new Date();
 
@@ -126,7 +176,7 @@ export async function buildTemplate(sheets: TemplateSheet[], version: string): P
 
 /** Rows as an .xlsx: the list of problems a person fixes and imports again. */
 export async function buildProblemsFile(sheets: { name: string; header: string[]; rows: string[][] }[]): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
+  const wb = await newWorkbook();
   for (const s of sheets) {
     const ws = wb.addWorksheet(s.name.slice(0, 31));
     ws.addRow(s.header).font = { bold: true };

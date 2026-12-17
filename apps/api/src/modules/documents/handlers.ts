@@ -9,10 +9,10 @@ import type { Schema } from '@esmart/api-contract';
 import { RawBody, defineHandlers, type AuthUser, type Ctx } from '../../context';
 import { checkIfMatch, setEtag } from '../../http/etag';
 import { kindName, statusName } from '../../lib/names';
-import { conflict, forbidden, invalid, notFound, preconditionFailed, unprocessable, upstream } from '../../http/errors';
+import { ApiError, conflict, forbidden, invalid, notFound, preconditionFailed, unprocessable, upstream } from '../../http/errors';
 import { expressionKeyset, keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
-import { recordChange, type DbOrTx } from '../../lib/audit';
+import { recordChange, recordChanges, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { notify } from '../../lib/notify';
 import { money } from '../../lib/wire';
@@ -33,7 +33,9 @@ import {
   linesFromWire,
   prepareDocument,
   requestedStatus,
+  sharedFor,
   writeLines,
+  type Prepared,
   type DocFields,
   type DocRow,
   type LineInput,
@@ -692,6 +694,128 @@ export const documentsHandlers = defineHandlers({
     await trackCreated(ctx, row);
     setEtag(ctx.reply, row.version);
     return toWire(ctx, row);
+  },
+
+  /**
+   * Many documents at once, as a migration brings them. Each one is checked and totalled by the same code as
+   * `createDocument`; what differs is the writing. Drafts of the whole batch go in through a handful of
+   * statements in one transaction, where one at a time they cost a request and a transaction each. A finalised
+   * document, or one made from another, is made by `createDocument`'s own path, one after another.
+   */
+  async importDocuments(ctx) {
+    const { documents, dryRun } = ctx.body;
+    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Schema<'ComplianceIssue'>[] };
+    const results: Result[] = [];
+    const issuesOf = (err: unknown): Schema<'ComplianceIssue'>[] =>
+      err instanceof ApiError ? ((err.extra.issues as Schema<'ComplianceIssue'>[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This document couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
+
+    // 1. The same checks and totals as a single create, with nothing written.
+    type Ready = { index: number; f: DocFields; lines: LineInput[]; status: DocStatus; prepared: Prepared; body: Schema<'NewDocumentInput'> };
+    const ready: Ready[] = [];
+    // The parties and items the batch names are read once, not once for each document.
+    const shared = await sharedFor(
+      ctx.db,
+      ctx.company.id,
+      documents.map((d) => d.partyId),
+      documents.flatMap((d) => d.lines.map((l) => l.itemId).filter((x): x is string => !!x)),
+    );
+    for (const [index, body] of documents.entries()) {
+      try {
+        assertKindAllowed(ctx.company, body.kind);
+        const status = checkRequestedStatus(body.kind, body.status);
+        const f = fieldsFromWire(body);
+        const lines = linesFromWire(body.lines);
+        const prepared = await prepareDocument(ctx.db, ctx.company, f, lines, { snapshotRates: true, shared });
+        if (!branchVisible(ctx.user, prepared.columns.branchId)) throw invalid('branchId', 'You cannot create documents in this branch');
+        ready.push({ index, f, lines, status, prepared, body });
+      } catch (err) {
+        results.push({ index, status: 'invalid', issues: issuesOf(err) });
+      }
+    }
+    if (dryRun) {
+      for (const r of ready) results.push({ index: r.index, status: 'created' });
+      results.sort((a, b) => a.index - b.index);
+      return { created: ready.length, invalid: results.length - ready.length, results };
+    }
+
+    // 2. Drafts with nothing special about them are written together; the rest the way a single create writes them.
+    const together = (r: Ready) => r.status === (requestedStatus(r.f.kind, 'draft') as DocStatus) && !r.f.sourceDocumentId && r.body.attachmentIds === undefined;
+    const batch = ready.filter(together);
+    const alone = ready.filter((r) => !together(r));
+
+    const one = async (r: Ready) => {
+      try {
+        const row = await insertDocument(ctx, r.f, r.lines, r.status, { attachmentIds: r.body.attachmentIds, overrideCreditLimit: r.body.overrideCreditLimit });
+        results.push({ index: r.index, status: 'created', id: row.id, number: row.number });
+      } catch (err) {
+        results.push({ index: r.index, status: 'invalid', issues: issuesOf(err) });
+      }
+    };
+
+    if (batch.length) {
+      const writeTogether = async (rows: Ready[]) =>
+        ctx.db.transaction(async (tx) => {
+          // A customer on credit hold is given nothing new, not even a draft: asked once for each customer and kind.
+          const asked = new Set<string>();
+          for (const r of rows) {
+            const key = `${r.f.kind}|${r.prepared.columns.partyId}`;
+            if (asked.has(key)) continue;
+            asked.add(key);
+            await checkCreditHold(tx, { companyId: ctx.company.id, kind: r.f.kind, partyId: r.prepared.columns.partyId }, ctx.now);
+          }
+          const made = await tx
+            .insert(D)
+            .values(
+              rows.map((r) => ({
+                id: newId('doc'),
+                companyId: ctx.company.id,
+                number: draftNumber(r.f.kind),
+                status: requestedStatus(r.f.kind, 'draft') as DocStatus,
+                createdBy: ctx.user.id,
+                ...r.prepared.columns,
+                mergedSourceIds: [] as string[],
+                createdAt: ctx.now,
+                updatedAt: ctx.now,
+              })),
+            )
+            .returning();
+          const lineRows = made.flatMap((d, i) => rows[i].prepared.lines.map((l) => ({ ...l, id: newId('dln'), documentId: d.id })));
+          if (lineRows.length) await tx.insert(schema.documentLines).values(lineRows);
+          const taxRows: (typeof schema.documentTaxLines.$inferInsert)[] = [];
+          const components: (typeof schema.documentTaxComponents.$inferInsert)[] = [];
+          made.forEach((d, i) => {
+            for (const tl of rows[i].prepared.totals.taxLines) {
+              const taxLineId = newId('dtl');
+              taxRows.push({ id: taxLineId, documentId: d.id, taxCategoryId: tl.categoryId, categoryName: tl.categoryName.slice(0, 100), rate: String(tl.rate), taxableAmountMinor: tl.taxableAmount.minor, totalTaxMinor: tl.totalTax.minor, reverseCharge: !!tl.reverseCharge });
+              for (const c of tl.components) components.push({ id: newId('dtc'), taxLineId, type: c.type, label: c.label.slice(0, 20), rate: String(c.rate), amountMinor: c.amount.minor });
+            }
+          });
+          if (taxRows.length) await tx.insert(schema.documentTaxLines).values(taxRows);
+          if (components.length) await tx.insert(schema.documentTaxComponents).values(components);
+          await recordChanges(
+            tx,
+            ctx.user,
+            made.map((d) => ({ companyId: ctx.company.id, action: 'created', entityType: 'document', entityId: d.id, entityLabel: d.number, version: d.version })),
+          );
+          return made;
+        });
+      // Written in steps, each in one transaction; a step the database refuses is tried again one document at a time.
+      const STEP = 100;
+      for (let at = 0; at < batch.length; at += STEP) {
+        const step = batch.slice(at, at + STEP);
+        try {
+          const made = await writeTogether(step);
+          made.forEach((d, i) => results.push({ index: step[i].index, status: 'created', id: d.id, number: d.number }));
+        } catch {
+          for (const r of step) await one(r);
+        }
+      }
+    }
+    for (const r of alone) await one(r);
+
+    results.sort((a, b) => a.index - b.index);
+    const created = results.filter((r) => r.status === 'created').length;
+    return { created, invalid: results.length - created, results };
   },
 
   async setDocumentRecurrence(ctx) {

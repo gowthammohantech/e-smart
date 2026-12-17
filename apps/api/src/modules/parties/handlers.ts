@@ -1,6 +1,6 @@
 import { and, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { CustomValues } from '@esmart/core/domain/customFields';
-import { cleanCustomValues } from '../settings/customFields';
+import { cleanCustomValues, cleanCustomValuesWith, loadCustomFields } from '../settings/customFields';
 import { buysFrom, hasLedger, sellsTo } from '@esmart/core/domain/partyKinds';
 import { tcsSection } from '@esmart/core/data/tcsSections';
 import { FULL_PLAN, hasModule, tcsOnPlan } from '@esmart/core/domain/plan';
@@ -11,7 +11,7 @@ import { RawBody, defineHandlers, type Ctx } from '../../context';
 import { checkIfMatch, setEtag } from '../../http/etag';
 import { ApiError, conflict, notFound, planUpgradeRequired, preconditionFailed, unprocessable, type Issue } from '../../http/errors';
 import { nameSearchKeyset } from '../../http/pagination';
-import { recordChange, type DbOrTx } from '../../lib/audit';
+import { recordChange, recordChanges, type DbOrTx } from '../../lib/audit';
 import { partyBalances } from '../../lib/balances';
 import { newId } from '../../lib/ids';
 import { partyStatement, statementHtml } from './statement';
@@ -45,8 +45,30 @@ function dropTcsOnFree(ctx: { company: { plan: Schema<'PlanTier'> } }, body: Sch
   body.tcsSection = undefined;
 }
 
-async function validate(db: DbOrTx, body: Schema<'Party'>, today: string) {
+/** The longest each text may be, as the database keeps it: a longer one is turned away here, not met as a crash on save. */
+const MAX_TEXT: [string, (b: Schema<'Party'>) => string | undefined, number][] = [
+  ['name', (b) => b.name, 200],
+  ['displayName', (b) => b.displayName, 200],
+  ['code', (b) => b.code, 20],
+  ['email', (b) => b.email, 254],
+  ['phone', (b) => b.phone, 20],
+  ['taxId', (b) => b.taxId, 20],
+  ['billingAddress.line1', (b) => b.billingAddress?.line1, 200],
+  ['billingAddress.line2', (b) => b.billingAddress?.line2, 200],
+  ['billingAddress.city', (b) => b.billingAddress?.city, 100],
+  ['billingAddress.state', (b) => b.billingAddress?.state, 100],
+  ['shippingAddress.line1', (b) => b.shippingAddress?.line1, 200],
+  ['shippingAddress.line2', (b) => b.shippingAddress?.line2, 200],
+  ['shippingAddress.city', (b) => b.shippingAddress?.city, 100],
+  ['shippingAddress.state', (b) => b.shippingAddress?.state, 100],
+];
+
+async function validate(db: DbOrTx, body: Schema<'Party'>, today: string, knownCurrencies?: Map<string, boolean>) {
   const issues: Issue[] = [];
+  for (const [field, read, max] of MAX_TEXT) {
+    const text = read(body);
+    if (text && text.length > max) issues.push({ field, message: `Keep this to ${max} characters or fewer (it is ${text.length})`, severity: 'blocking' });
+  }
   if (body.taxId && body.billingAddress.country === 'IN' && !isValidGstin(body.taxId)) {
     issues.push({ field: 'taxId', message: 'This GSTIN doesn’t look right. Check each character for a typing mistake.', severity: 'blocking' });
   }
@@ -70,8 +92,13 @@ async function validate(db: DbOrTx, body: Schema<'Party'>, today: string) {
     if (!body.tcsSection) issues.push({ field: 'tcsSection', message: 'Choose the TCS section their sales fall under', severity: 'blocking' });
   }
   if (body.tcsSection && !tcsSection(body.tcsSection)) issues.push({ field: 'tcsSection', message: `Unknown TCS section ${body.tcsSection}`, severity: 'blocking' });
-  const [cur] = await db.select().from(schema.currencies).where(eq(schema.currencies.code, body.currency));
-  if (!cur) issues.push({ field: 'currency', message: 'Choose a currency from the list', severity: 'blocking' });
+  // An import checks many rows in one currency: ask once per code, not once a row.
+  let known = knownCurrencies?.get(body.currency);
+  if (known === undefined) {
+    known = !!(await db.select({ code: schema.currencies.code }).from(schema.currencies).where(eq(schema.currencies.code, body.currency)))[0];
+    knownCurrencies?.set(body.currency, known);
+  }
+  if (!known) issues.push({ field: 'currency', message: 'Choose a currency from the list', severity: 'blocking' });
   if (issues.length) throw unprocessable(issues);
 }
 
@@ -275,6 +302,8 @@ export const partiesHandlers = defineHandlers({
     type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; issues?: Issue[] };
     const results: Result[] = [];
     const good: { index: number; body: Schema<'Party'> }[] = [];
+    const knownCurrencies = new Map<string, boolean>();
+    const customFieldDefs = await loadCustomFields(ctx.db, ctx.company.id, 'party');
     for (const [index, body] of rows.entries()) {
       let customFields: CustomValues = {};
       try {
@@ -284,8 +313,10 @@ export const partiesHandlers = defineHandlers({
         if (ctx.company.plan === 'free' && body.kind !== 'customer') {
           throw new ApiError(422, 'validation_failed', 'The Free plan imports customers only', { issues: [{ field: 'kind', message: 'The Free plan imports customers only', severity: 'blocking' }] });
         }
-        await validate(ctx.db, body, day);
-        customFields = await cleanCustomValues(ctx.db, ctx.company.id, 'party', body.customFields as CustomValues | undefined);
+        await validate(ctx.db, body, day, knownCurrencies);
+        customFields = cleanCustomValuesWith(customFieldDefs, 'party', body.customFields as CustomValues | undefined);
+        // Building what is saved is where a bad PIN code is refused: do it now, so the check and the import agree.
+        partyColumns(body);
       } catch (err) {
         const issues = err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: 'kind', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This row couldn’t be read. Check its values and try again.', severity: 'blocking' as const }];
         results.push({ index, status: 'invalid', issues });
@@ -310,6 +341,7 @@ export const partiesHandlers = defineHandlers({
       await ctx.db.transaction(async (tx) => {
         // Codes follow each kind's series, counted on within the batch.
         const next = new Map<string, number>();
+        const prepared: { index: number; body: Schema<'Party'>; code: string }[] = [];
         for (const { index, body } of good) {
           let code = body.code?.trim();
           if (!code) {
@@ -319,9 +351,32 @@ export const partiesHandlers = defineHandlers({
             code = `${CODE_PREFIX[body.kind]}${String(n).padStart(3, '0')}`;
             next.set(body.kind, n + 1);
           }
-          const [created] = await tx.insert(P).values({ id: newId('pty'), companyId: ctx.company.id, code, ...partyColumns(body), customFields: (body.customFields as CustomValues) ?? {} }).returning();
-          await recordChange(tx, ctx.user, { companyId: ctx.company.id, action: 'created', entityType: 'party', entityId: created.id, entityLabel: created.name, version: created.version, after: partyToWire(created) });
-          results.push({ index, status: 'created', id: created.id });
+          prepared.push({ index, body, code });
+        }
+        const save = async (db: DbOrTx, rows: typeof prepared) => {
+          const made = await db.insert(P).values(rows.map((r) => ({ id: newId('pty'), companyId: ctx.company.id, code: r.code, ...partyColumns(r.body), customFields: (r.body.customFields as CustomValues) ?? {} }))).returning();
+          await recordChanges(
+            db,
+            ctx.user,
+            made.map((m) => ({ companyId: ctx.company.id, action: 'created' as const, entityType: 'party', entityId: m.id, entityLabel: m.name, version: m.version, after: partyToWire(m) })),
+          );
+          return made;
+        };
+        // The usual case: the whole batch in one go. If the database refuses any row, the batch is undone and each row is
+        // saved on its own, so one bad row costs only itself.
+        try {
+          const made = await tx.transaction((sp) => save(sp, prepared));
+          made.forEach((m, i) => results.push({ index: prepared[i].index, status: 'created', id: m.id }));
+        } catch {
+          for (const row of prepared) {
+            try {
+              const [m] = await tx.transaction((sp) => save(sp, [row]));
+              results.push({ index: row.index, status: 'created', id: m.id });
+            } catch (err) {
+              const issues = err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This row couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
+              results.push({ index: row.index, status: 'invalid', issues });
+            }
+          }
         }
       });
     } else for (const { index } of good) results.push({ index, status: 'created' });

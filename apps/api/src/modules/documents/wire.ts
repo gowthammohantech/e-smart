@@ -256,6 +256,7 @@ export async function summariesToWire(db: DbOrTx, rows: SummaryRow[], now: Date)
       branchId: row.branchId,
       date: row.date,
       dueDate: row.dueDate,
+      reference: row.reference,
       supplierDocNumber: row.supplierDocNumber,
       itcClaimPeriod: row.itcClaimPeriod,
       grandTotal: money(row.grandTotalMinor, currency),

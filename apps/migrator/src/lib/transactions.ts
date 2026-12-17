@@ -4,8 +4,9 @@ import { unitCodeOf } from '@esmart/core/domain/itemImport';
 import { isValidGstin, normalizeGstin } from '@esmart/core/domain/gstin';
 import { fromMajor, money, toMajor, type Money } from '@esmart/core/lib/money';
 import { api, errorMessage } from './api';
-import { findParty, missingParty, loadAccounts, loadCategories, loadItems, loadParties, documentChecker, loadExpenseCounts, loadPaymentCounts, partyKey, takeMatch, type AccountRef, type ItemRef } from './lookups';
-import { col, emptyResult, inChunks, norm, pool, shape, tally, toIsoDate, withoutExamples, type Ctx, type Entity, type Env, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
+import { chartNow, isPendingRate } from './masters';
+import { findParty, missingParty, loadAccounts, loadCategories, loadItems, loadParties, loadOpenDocuments, documentChecker, loadExpenseCounts, loadPaymentCounts, partyKey, takeMatch, type AccountRef, type ItemRef } from './lookups';
+import { col, emptyResult, inChunks, norm, pool, shape, STOPPED_MESSAGE, stopped, tally, tick, toIsoDate, withoutExamples, type Ctx, type Entity, type Env, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
 
 const get = (row: string[], mapping: Mapping, key: string) => (mapping[key] !== undefined ? (row[mapping[key]!] ?? '').trim() : '');
 const inr = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -65,11 +66,19 @@ function pickAccount(accounts: AccountRef[], named: string | undefined, method: 
  * ---------------------------------------------------------------------------------------------- */
 
 type DocLine = { name: string; item: string; description?: string; quantity: number; unit?: string; rate: Money; discount: number; taxRate?: number; hsn?: string };
-type DocRecord = { kind: 'invoice' | 'purchaseBill'; number: string; date: string; dueDate?: string; party: string; gstin?: string; notes?: string; lines: DocLine[] };
+/** A line beyond these cannot be held by Smart's totals (and is surely a slip). */
+const MAX_QUANTITY = 100_000_000;
+const MAX_AMOUNT = 10_000_000_000_000;
+type DocKind = 'invoice' | 'purchaseBill' | 'quote' | 'creditNote' | 'purchaseOrder' | 'salesOrder' | 'proforma' | 'delivery' | 'goodsReceipt' | 'purchaseReturn' | 'debitNote' | 'supplierDebitNote' | 'supplierCreditNote';
+/** A credit or debit note, to a customer or from a supplier: with GST and no invoice linked, it names the invoice or bill it adjusts. */
+const isNoteKind = (k: DocKind) => k === 'creditNote' || k === 'debitNote' || k === 'supplierDebitNote' || k === 'supplierCreditNote';
+/** The kinds made with a supplier: they take a supplier, and a Smart plan with Purchases. */
+const isBuyingKind = (k: DocKind) => k === 'purchaseBill' || k === 'purchaseOrder' || k === 'goodsReceipt' || k === 'purchaseReturn' || k === 'supplierDebitNote' || k === 'supplierCreditNote';
+type DocRecord = { kind: DocKind; number: string; date: string; dueDate?: string; party: string; gstin?: string; notes?: string; originalNumber?: string; originalDate?: string; reverseCharge?: boolean; lines: DocLine[] };
 
-function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; title: string; blurb: string; sheetName: string; who: 'Customer' | 'Supplier'; partyAliases: string[]; numberLabel: string; nameHint: RegExp; sample: { number: string; party: string; gstin: string } }): Entity {
+function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' | 'purchaseOrders' | 'salesOrders' | 'proformas' | 'deliveries' | 'goodsReceipts' | 'purchaseReturns' | 'debitNotes' | 'supplierDebitNotes' | 'supplierCreditNotes'; kind: DocRecord['kind']; title: string; blurb: string; sheetName: string; who: 'Customer' | 'Supplier'; partyAliases: string[]; numberLabel: string; nameHint: RegExp; sample: { number: string; party: string; gstin: string } }): Entity {
   const aliases: Record<string, string[]> = {
-    number: ['invoiceno', 'invoicenumber', 'invno', 'billno', 'billnumber', 'voucherno', 'vouchernumber', 'documentno', 'number', 'refno', 'supplierinvoiceno', 'supplierbillno', 'invoice', 'bill'],
+    number: ['invoiceno', 'invoicenumber', 'invno', 'billno', 'billnumber', 'voucherno', 'vouchernumber', 'documentno', 'number', 'refno', 'supplierinvoiceno', 'supplierbillno', 'invoice', 'bill', cfg.numberLabel.toLowerCase().replace(/[^a-z0-9]/g, ''), 'quotationno', 'quoteno', 'quotationnumber', 'creditnoteno', 'creditnotenumber', 'returnno', 'salesreturnno', 'orderno', 'ordernumber', 'pono', 'ponumber'],
     date: ['date', 'invoicedate', 'billdate', 'voucherdate', 'docdate', 'txndate', 'transactiondate'],
     dueDate: ['duedate', 'paymentdue', 'duedt', 'payby'],
     party: cfg.partyAliases,
@@ -83,7 +92,12 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
     taxRate: ['gst', 'gstrate', 'taxrate', 'tax', 'gstpercent', 'taxpercent', 'igstrate'],
     hsnCode: ['hsn', 'hsncode', 'sac', 'hsnsac', 'saccode'],
     notes: ['notes', 'remarks', 'narration', 'comments', 'terms'],
+    originalNumber: ['originalinvoiceno', 'originalinvoicenumber', 'originalinvoice', 'originalnumber', 'againstinvoice', 'againstinvoiceno', 'invoiceref', 'refinvoiceno', 'originalbillno'],
+    originalDate: ['originalinvoicedate', 'originaldate', 'againstinvoicedate', 'originalbilldate'],
+    reverseCharge: ['reversecharge', 'rcm', 'revcharge', 'reversechargeapplicable'],
   };
+  // Only a sale, a bill or a return can be under reverse charge (GST paid by the buyer, not added to the total).
+  const taxable = cfg.kind === 'invoice' || cfg.kind === 'purchaseBill' || cfg.kind === 'purchaseReturn' || isNoteKind(cfg.kind);
   const fields = [
     { key: 'number', label: cfg.numberLabel, required: true },
     { key: 'date', label: 'Date', required: true },
@@ -99,8 +113,12 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
     { key: 'taxRate', label: 'GST %' },
     { key: 'hsnCode', label: 'HSN / SAC' },
     { key: 'notes', label: 'Notes' },
+    ...(isNoteKind(cfg.kind) ? [{ key: 'originalNumber', label: 'Original invoice no' }, { key: 'originalDate', label: 'Original invoice date' }] : []),
+    ...(taxable ? [{ key: 'reverseCharge', label: 'Reverse charge' }] : []),
   ];
-  const issuedWord = cfg.kind === 'invoice' ? 'invoices' : 'bills';
+  const issuedWord = cfg.kind === 'purchaseBill' ? 'bills' : isNoteKind(cfg.kind) || cfg.kind === 'purchaseReturn' ? 'notes' : 'invoices';
+  // A quotation or an order has no issued state to post from: it is only ever saved as a draft to look over.
+  const draftOnly = ['quote', 'purchaseOrder', 'salesOrder', 'proforma', 'delivery', 'goodsReceipt'].includes(cfg.kind);
 
   return {
     id: cfg.id,
@@ -111,7 +129,7 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
     fields,
     nameHint: cfg.nameHint,
     signature: ['number', 'party', 'quantity'],
-    options: [
+    options: draftOnly ? [] : [
       {
         key: 'save',
         label: 'Save them as',
@@ -139,20 +157,27 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
         col('Discount %', '0', 'Percent off the line.'),
         col('GST %', '18', 'Left blank, the item’s GST rate.', { options: ['0', '5', '12', '18', '28'] }),
         col('HSN', '84821011', 'Left blank, the item’s.'),
+        ...(isNoteKind(cfg.kind)
+          ? [
+              col('Original Invoice No', 'INV-1001', 'The invoice this return is against. Required when the goods carry GST.', { width: 20 }),
+              col('Original Invoice Date', '15/03/2026', 'Its date, day/month/year. Required when the goods carry GST.'),
+            ]
+          : []),
+        ...(taxable ? [col('Reverse Charge', '', 'Yes when the buyer pays the GST (reverse charge), so none is added to the total. Left blank, GST is added as usual.')] : []),
         col('Notes', '', 'Printed on the document.', { width: 24 }),
       ],
     },
     guess: (header) => matchColumns(header, aliases) as Mapping,
     parse(rows, mapping, ctx): Parsed {
       const { rows: clean, lineOf } = withoutExamples(rows);
-      type Draft = { key: string; lines: number[]; number: string; date?: string; dueDate?: string; party: string; gstin: string; notes: string; items: DocLine[]; problems: string[] };
+      type Draft = { key: string; lines: number[]; number: string; date?: string; dueDate?: string; party: string; gstin: string; notes: string; originalNumber?: string; originalDate?: string; reverseCharge?: boolean; items: DocLine[]; problems: string[] };
       const drafts = new Map<string, Draft>();
-      let current: { number: string; date: string; dueDate: string; party: string; gstin: string; notes: string } | undefined;
+      let current: { number: string; date: string; dueDate: string; party: string; gstin: string; notes: string; originalNumber: string; originalDate: string; reverseCharge: string } | undefined;
       clean.slice(1).forEach((row, i) => {
         const line = lineOf.get(row) ?? i + 2;
         const number = get(row, mapping, 'number');
         // A row with no number carries on the document above it (many exports write the heading once).
-        if (number) current = { number, date: get(row, mapping, 'date'), dueDate: get(row, mapping, 'dueDate'), party: get(row, mapping, 'party'), gstin: get(row, mapping, 'partyGstin'), notes: get(row, mapping, 'notes') };
+        if (number) current = { number, date: get(row, mapping, 'date'), dueDate: get(row, mapping, 'dueDate'), party: get(row, mapping, 'party'), gstin: get(row, mapping, 'partyGstin'), notes: get(row, mapping, 'notes'), originalNumber: get(row, mapping, 'originalNumber'), originalDate: get(row, mapping, 'originalDate'), reverseCharge: get(row, mapping, 'reverseCharge') };
         else if (current) {
           current = { ...current, date: get(row, mapping, 'date') || current.date, dueDate: get(row, mapping, 'dueDate') || current.dueDate, party: get(row, mapping, 'party') || current.party, gstin: get(row, mapping, 'partyGstin') || current.gstin };
         }
@@ -162,7 +187,7 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
           return;
         }
         const key = `${norm(head.number)}|${partyKey(head.party || head.gstin)}`;
-        const d = drafts.get(key) ?? { key, lines: [], number: head.number, party: head.party, gstin: head.gstin, notes: head.notes, items: [], problems: [] as string[] };
+        const d = drafts.get(key) ?? { key, lines: [], number: head.number, party: head.party, gstin: head.gstin, notes: head.notes, originalNumber: head.originalNumber.slice(0, 40), reverseCharge: /^(y|yes|true|1)$/i.test(head.reverseCharge.trim()), items: [], problems: [] as string[] };
         drafts.set(key, d);
         d.lines.push(line);
         const problems = d.problems;
@@ -170,12 +195,18 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
         if (!d.date) {
           const date = toIsoDate(head.date);
           if (!date) here(`"${head.date}" ${DATE_HELP}`);
+          else if (date > new Date().toISOString().slice(0, 10)) here(`${head.date} is in the future. Use the day it was raised`);
           else d.date = date;
         }
         if (head.dueDate && !d.dueDate) {
           const due = toIsoDate(head.dueDate);
           if (!due) here(`Due date "${head.dueDate}" ${DATE_HELP}`);
           else d.dueDate = due;
+        }
+        if (head.originalDate && !d.originalDate) {
+          const original = toIsoDate(head.originalDate);
+          if (!original) here(`Original invoice date "${head.originalDate}" ${DATE_HELP}`);
+          else d.originalDate = original;
         }
         if (!head.party && !head.gstin) here(`No ${cfg.who.toLowerCase()}`);
         if (head.gstin && !isValidGstin(normalizeGstin(head.gstin))) here(`GSTIN ${head.gstin} isn’t valid`);
@@ -186,14 +217,17 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
         if (!name) here('No item or description');
         const q = cleanAmount(get(row, mapping, 'quantity'));
         if (q === undefined || q === null || Number(q) <= 0) here(`Quantity "${get(row, mapping, 'quantity')}" is not a number above zero`);
+        else if (Number(q) > MAX_QUANTITY) here(`Quantity "${get(row, mapping, 'quantity')}" is more than ${MAX_QUANTITY.toLocaleString('en-IN')}, which is surely a slip`);
         const price = cleanAmount(get(row, mapping, 'rate'));
-        if (price === undefined || price === null || Number(price) < 0) here(`Rate "${get(row, mapping, 'rate')}" is not an amount`);
+        if (price === undefined || price === null) here(`Rate "${get(row, mapping, 'rate')}" is not an amount`);
+        else if (Number(price) < 0) here(`Rate "${get(row, mapping, 'rate')}" can’t be negative`);
+        else if (Number(price) > MAX_AMOUNT || (q && Number(q) * Number(price) > MAX_AMOUNT)) here(`Rate "${get(row, mapping, 'rate')}" makes a line larger than ${MAX_AMOUNT.toLocaleString('en-IN')}, which Smart cannot hold`);
         const discountRaw = cleanAmount(get(row, mapping, 'discount').replace(/%/g, ''));
         if (discountRaw === null || (discountRaw !== undefined && (Number(discountRaw) < 0 || Number(discountRaw) > 100))) here(`Discount "${get(row, mapping, 'discount')}" should be between 0 and 100`);
         const taxRaw = get(row, mapping, 'taxRate');
         const tax = rateOf(taxRaw);
         if (tax === null) here(`GST "${taxRaw}" is not a rate`);
-        else if (tax !== undefined && !taxByRate(ctx, tax)) here(`GST ${tax}% isn’t set up. Use one of: ${ctx.taxCategories.map((c) => `${c.rate}%`).join(', ')}`);
+        else if (tax !== undefined && !taxByRate(ctx, tax)) here(`GST ${tax}% isn’t set up. Use one of: ${ctx.taxCategories.map((c) => `${c.rate}%`).join(', ')}, or add ${tax}% in Smart under Settings, Tax rates, and import again`);
         const unitRaw = get(row, mapping, 'unit');
         const unit = unitRaw ? unitCodeOf(unitRaw) : undefined;
         if (unitRaw && !unit) here(`Unit "${unitRaw}" isn’t recognised. Use a unit like NOS, KGS, LTR or MTR`);
@@ -223,7 +257,7 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
             line: d.lines[0],
             // The rows of a document travel together: the file of rows to fix lists them all.
             rows: d.lines,
-            value: { kind: cfg.kind, number: d.number, date: d.date, ...((d.dueDate ?? dueDate) && { dueDate: d.dueDate ?? dueDate }), party: d.party, ...(d.gstin && { gstin: d.gstin }), ...(d.notes && { notes: d.notes }), lines: d.items } satisfies DocRecord,
+            value: { kind: cfg.kind, number: d.number, date: d.date, ...((d.dueDate ?? dueDate) && { dueDate: d.dueDate ?? dueDate }), party: d.party, ...(d.gstin && { gstin: d.gstin }), ...(d.notes && { notes: d.notes }), ...(d.originalNumber && { originalNumber: d.originalNumber }), ...(d.originalDate && { originalDate: d.originalDate }), ...(d.reverseCharge && { reverseCharge: true }), lines: d.items } satisfies DocRecord,
           });
         } else {
           const why = d.problems.length ? d.problems : ['Nothing to import on these rows'];
@@ -236,8 +270,8 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
     async send(values, dryRun, env): Promise<SendResult> {
       const recs = values as DocRecord[];
       const [parties, items] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId)]);
-      const inBooks = await documentChecker(env.companyId, cfg.kind as 'invoice' | 'purchaseBill');
-      const status = env.options.save === 'issue' ? 'issued' : 'draft';
+      const inBooks = await documentChecker(env.companyId, cfg.kind);
+      const status = !draftOnly && env.options.save === 'issue' ? 'issued' : 'draft';
       const itemBy = new Map<string, ItemRef>();
       for (const i of items) {
         itemBy.set(`sku:${norm(i.sku)}`, i);
@@ -269,8 +303,13 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
         for (const l of rec.lines) {
           const item = l.item ? (itemBy.get(`sku:${norm(l.item)}`) ?? itemBy.get(`name:${norm(l.item)}`)) : undefined;
           const pendingItem = !!l.item && env.pending.items.has(norm(l.item));
+          // Smart refuses a document dated before the day an item's stock was counted from; the check says so too.
+          if (item?.trackInventory && item.openingStockDate && rec.date < item.openingStockDate) {
+            problem = `${l.name}'s stock is counted from ${item.openingStockDate}, and ${rec.number} is dated ${rec.date}. Date the item's opening stock earlier, or leave this one out`;
+            break;
+          }
           const category = l.taxRate !== undefined ? taxByRate(env.ctx, l.taxRate)?.id : item?.taxCategoryId;
-          if (!category && !(dryRun && pendingItem)) {
+          if (!category && !(dryRun && (pendingItem || isPendingRate(l.taxRate)))) {
             problem = `Add a GST % for “${l.name}”, it is not an item you keep`;
             break;
           }
@@ -292,6 +331,11 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
           plans.push(fail(problem));
           continue;
         }
+        // A return with GST and no invoice linked must name the invoice it adjusts: the server refuses it otherwise.
+        if (isNoteKind(cfg.kind) && (!rec.originalNumber || !rec.originalDate) && lines.some((l, i) => (rec.lines[i]?.taxRate ?? env.ctx.taxCategories.find((c) => c.id === l.taxCategoryId)?.rate ?? 0) > 0)) {
+          plans.push(fail(`${rec.number}: a return with GST needs the original invoice number and date. Add the Original Invoice No and Original Invoice Date columns`));
+          continue;
+        }
         seen.add(key);
         plans.push({
           index,
@@ -304,8 +348,11 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
             currency: env.ctx.currency,
             lines,
             // The number it had where it came from, kept on the document.
+            ...(rec.reverseCharge && { reverseCharge: true }),
             reference: rec.number,
             ...(cfg.kind === 'purchaseBill' && { supplierDocNumber: rec.number }),
+            // A return that is not matched to one invoice is a direct credit note: Smart asks why it was raised.
+            ...(isNoteKind(cfg.kind) && { noteReason: 'other', ...(rec.originalNumber && { originalNumber: rec.originalNumber }), ...(rec.originalDate && { originalDate: rec.originalDate }) }),
             ...(rec.notes && { notes: rec.notes }),
             status,
           },
@@ -315,17 +362,12 @@ function docEntity(cfg: { id: 'sales' | 'purchases'; kind: DocRecord['kind']; ti
       const results: Outcome[] = plans.map((p) => p.outcome ?? { index: p.index, status: 'created' });
       if (!dryRun) {
         const todo = plans.filter((p) => p.body);
-        await pool(todo, 4, async (p) => {
-          try {
-            await api().POST('/companies/{companyId}/documents', { params: { path: { companyId: env.companyId } }, body: p.body as never });
-          } catch (err) {
-            results[p.index] = { index: p.index, status: 'invalid', message: errorMessage(err) };
-          }
-        });
+        await saveMany('documents', env.companyId, todo.map((p) => ({ index: p.index, body: p.body })), results);
       }
       return tally(results);
     },
-    planNeeds: (records, ctx) => (cfg.kind === 'purchaseBill' ? needs(ctx, 'purchases', 'Purchase invoices', records.length) : undefined),
+    planBlocks: () => (isBuyingKind(cfg.kind) ? { module: 'purchases', what: cfg.title } : undefined),
+    planNeeds: (records, ctx) => (isBuyingKind(cfg.kind) ? needs(ctx, 'purchases', cfg.title, records.length) : undefined),
     preview: [
       { label: cfg.numberLabel, value: (d: DocRecord) => d.number },
       { label: 'Date', value: (d: DocRecord) => d.date },
@@ -345,8 +387,47 @@ export const SALES = docEntity({
   who: 'Customer',
   partyAliases: ['customer', 'customername', 'party', 'partyname', 'buyer', 'billto', 'client', 'clientname', 'ledgername', 'soldto'],
   numberLabel: 'Invoice No',
-  nameHint: /sale|invoice|receivable|outward/i,
+  nameHint: /^(?!.*(return|quot|order|proforma|delivery|challan|debit|credit|note)).*(sale|invoice|receivable|outward)/i,
   sample: { number: '(example) INV-1001', party: 'Sharma Traders', gstin: '27AABCV1234F1ZO' },
+});
+
+export const QUOTES = docEntity({
+  id: 'quotes',
+  kind: 'quote',
+  title: 'Quotations',
+  blurb: 'Quotes you sent to customers, one row per line, saved as drafts.',
+  sheetName: 'Quotations',
+  who: 'Customer',
+  partyAliases: ['customer', 'customername', 'party', 'partyname', 'client', 'clientname', 'quotedto'],
+  numberLabel: 'Quotation No',
+  nameHint: /quot|estimate|proposal/i,
+  sample: { number: '(example) QT-1001', party: 'Sharma Traders', gstin: '27AABCV1234F1ZO' },
+});
+
+export const SALES_RETURNS = docEntity({
+  id: 'salesReturns',
+  kind: 'creditNote',
+  title: 'Sales returns',
+  blurb: 'Goods and credit given back to customers, saved as credit notes.',
+  sheetName: 'Sales Returns',
+  who: 'Customer',
+  partyAliases: ['customer', 'customername', 'party', 'partyname', 'client', 'clientname'],
+  numberLabel: 'Credit Note No',
+  nameHint: /^(?!.*(purchase|supplier|vendor)).*(sales ?return|credit ?note|^returns?$)/i,
+  sample: { number: '(example) CN-1001', party: 'Sharma Traders', gstin: '27AABCV1234F1ZO' },
+});
+
+export const PURCHASE_ORDERS = docEntity({
+  id: 'purchaseOrders',
+  kind: 'purchaseOrder',
+  title: 'Purchase orders',
+  blurb: 'Orders you placed with suppliers, one row per line, saved as drafts.',
+  sheetName: 'Purchase Orders',
+  who: 'Supplier',
+  partyAliases: ['supplier', 'suppliername', 'party', 'partyname', 'vendor', 'vendorname'],
+  numberLabel: 'PO No',
+  nameHint: /purchase ?order|\bpo\b/i,
+  sample: { number: '(example) PO-2001', party: 'Kumar Supplies', gstin: '33AAAAA0000A1Z5' },
 });
 
 export const PURCHASES = docEntity({
@@ -358,16 +439,29 @@ export const PURCHASES = docEntity({
   who: 'Supplier',
   partyAliases: ['supplier', 'suppliername', 'party', 'partyname', 'vendor', 'vendorname', 'seller', 'ledgername', 'soldby'],
   numberLabel: 'Bill No',
-  nameHint: /purchase|bill|payable|inward|vendor|supplier/i,
+  nameHint: /^(?!.*(order|return|debit|credit|receipt|note)).*(purchase|bill|payable|inward|vendor|supplier)/i,
   sample: { number: '(example) BILL-2001', party: 'Kumar Supplies', gstin: '33AAAAA0000A1Z5' },
 });
+
+const sampleOf = (number: string, party = 'Sharma Traders', gstin = '27AABCV1234F1ZO') => ({ number: `(example) ${number}`, party, gstin });
+const SELL_ALIASES = ['customer', 'customername', 'party', 'partyname', 'client', 'clientname'];
+const BUY_ALIASES = ['supplier', 'suppliername', 'party', 'partyname', 'vendor', 'vendorname'];
+
+export const SALES_ORDERS = docEntity({ id: 'salesOrders', kind: 'salesOrder', title: 'Sales orders', blurb: 'Orders customers placed with you, one row per line, saved as drafts.', sheetName: 'Sales Orders', who: 'Customer', partyAliases: SELL_ALIASES, numberLabel: 'Order No', nameHint: /sales ?order|customer ?order|^so$/i, sample: sampleOf('SO-1001') });
+export const PROFORMAS = docEntity({ id: 'proformas', kind: 'proforma', title: 'Proforma invoices', blurb: 'Advance invoices you sent before the sale, one row per line, saved as drafts.', sheetName: 'Proforma Invoices', who: 'Customer', partyAliases: SELL_ALIASES, numberLabel: 'Proforma No', nameHint: /pro ?forma|advance invoice/i, sample: sampleOf('PI-1001') });
+export const DELIVERIES = docEntity({ id: 'deliveries', kind: 'delivery', title: 'Delivery challans', blurb: 'Goods sent to customers before or without an invoice, one row per line, saved as drafts.', sheetName: 'Delivery Challans', who: 'Customer', partyAliases: SELL_ALIASES, numberLabel: 'Challan No', nameHint: /deliver|challan|dispatch/i, sample: sampleOf('DC-1001') });
+export const DEBIT_NOTES = docEntity({ id: 'debitNotes', kind: 'debitNote', title: 'Debit notes', blurb: 'Extra charged to customers on an invoice already raised, one row per line.', sheetName: 'Debit Notes', who: 'Customer', partyAliases: SELL_ALIASES, numberLabel: 'Debit Note No', nameHint: /^(?!.*(supplier|vendor|purchase)).*debit ?note/i, sample: sampleOf('DN-1001') });
+export const GOODS_RECEIPTS = docEntity({ id: 'goodsReceipts', kind: 'goodsReceipt', title: 'Goods receipt notes', blurb: 'Goods received from suppliers, one row per line, saved as drafts.', sheetName: 'Goods Receipts', who: 'Supplier', partyAliases: BUY_ALIASES, numberLabel: 'GRN No', nameHint: /goods ?receipt|\bgrn\b|receipt ?note/i, sample: sampleOf('GRN-2001', 'Kumar Supplies', '33AAAAA0000A1Z5') });
+export const PURCHASE_RETURNS = docEntity({ id: 'purchaseReturns', kind: 'purchaseReturn', title: 'Purchase returns', blurb: 'Goods sent back to suppliers, one row per line.', sheetName: 'Purchase Returns', who: 'Supplier', partyAliases: BUY_ALIASES, numberLabel: 'Return No', nameHint: /purchase ?return|return(ed)? to (supplier|vendor)|debit ?note ?out/i, sample: sampleOf('PR-2001', 'Kumar Supplies', '33AAAAA0000A1Z5') });
+export const SUPPLIER_DEBIT_NOTES = docEntity({ id: 'supplierDebitNotes', kind: 'supplierDebitNote', title: 'Supplier debit notes', blurb: 'Debit notes you raised on a supplier\'s bill, one row per line.', sheetName: 'Supplier Debit Notes', who: 'Supplier', partyAliases: BUY_ALIASES, numberLabel: 'Debit Note No', nameHint: /(supplier|vendor|purchase) ?debit ?note/i, sample: sampleOf('SDN-2001', 'Kumar Supplies', '33AAAAA0000A1Z5') });
+export const SUPPLIER_CREDIT_NOTES = docEntity({ id: 'supplierCreditNotes', kind: 'supplierCreditNote', title: 'Supplier credit notes', blurb: 'Credit notes a supplier gave you on a bill, one row per line.', sheetName: 'Supplier Credit Notes', who: 'Supplier', partyAliases: BUY_ALIASES, numberLabel: 'Credit Note No', nameHint: /(supplier|vendor|purchase) ?credit ?note/i, sample: sampleOf('SCN-2001', 'Kumar Supplies', '33AAAAA0000A1Z5') });
 
 /* ------------------------------------------------------------------------------------------------
  * Payments and receipts: money in or out, with the contact it was for. Saved on account (not matched
  * to an invoice), so each shows as an advance the person matches in Elixir Books.
  * ---------------------------------------------------------------------------------------------- */
 
-type PaymentRecord = { direction: 'received' | 'paid'; party: string; gstin?: string; date: string; amount: Money; method?: string; account?: string; reference?: string; notes?: string };
+type PaymentRecord = { direction: 'received' | 'paid'; party: string; gstin?: string; date: string; amount: Money; method?: string; account?: string; reference?: string; notes?: string, against?: { number: string; minor: number }[] };
 
 const METHOD_WORDS: [RegExp, string][] = [
   [/^cash$/, 'cash'],
@@ -378,6 +472,137 @@ const METHOD_WORDS: [RegExp, string][] = [
   [/^(wallet)$/, 'wallet'],
 ];
 const methodOf = (raw: string) => (raw ? (METHOD_WORDS.find(([re]) => re.test(norm(raw)))?.[1] ?? 'other') : undefined);
+
+/** How many records go to the server in one call. */
+const PER_CALL = 100;
+type Kind = 'documents' | 'payments' | 'expenses';
+const ROUTES: Record<Kind, { bulk: string; one: string; alongside: number }> = {
+  documents: { bulk: '/companies/{companyId}/documents/import', one: '/companies/{companyId}/documents', alongside: 8 },
+  payments: { bulk: '/companies/{companyId}/payments/import', one: '/companies/{companyId}/payments', alongside: 4 },
+  expenses: { bulk: '/companies/{companyId}/expenses/import', one: '/companies/{companyId}/expenses', alongside: 4 },
+};
+/** Set once a server turns out not to know a bulk call (an older one), so the rest go one at a time without asking again. */
+const bulkKnown: Partial<Record<Kind, boolean>> = {};
+
+/**
+ * Saves documents, payments or expenses. A server that has the bulk call takes them a hundred at a time, written
+ * together; one that has not (an older server), or a call that fails as a whole, gets them one at a time as before.
+ * Whatever the way, each record's outcome lands in `results` at its own index, so one refused record costs only itself.
+ * The order given is kept: money in goes before money out.
+ */
+async function saveMany(kind: Kind, companyId: string, todo: { index: number; body: unknown }[], results: Outcome[]): Promise<void> {
+  const route = ROUTES[kind];
+  const oneByOne = (items: { index: number; body: unknown }[]) =>
+    pool(
+      items,
+      route.alongside,
+      async (p) => {
+        try {
+          await api().POST(route.one as never, { params: { path: { companyId } }, body: p.body } as never);
+        } catch (err) {
+          results[p.index] = { index: p.index, status: 'invalid', message: errorMessage(err) };
+        }
+        tick(1);
+      },
+      (p) => void (results[p.index] = { index: p.index, status: 'invalid', message: STOPPED_MESSAGE }),
+    );
+  const steps: { index: number; body: unknown }[][] = [];
+  for (let at = 0; at < todo.length; at += PER_CALL) steps.push(todo.slice(at, at + PER_CALL));
+  for (const step of steps) {
+    if (stopped()) {
+      for (const p of step) results[p.index] = { index: p.index, status: 'invalid', message: STOPPED_MESSAGE };
+      continue;
+    }
+    if (bulkKnown[kind] === false) {
+      await oneByOne(step);
+      continue;
+    }
+    try {
+      const res = (await api().POST(route.bulk as never, { params: { path: { companyId } }, body: { [kind]: step.map((p) => p.body) } } as never)) as { data?: unknown; error?: unknown; response?: Response };
+      if (!res.data) {
+        if (res.response?.status === 404) bulkKnown[kind] = false;
+        throw res.error ?? new Error('No answer from the server');
+      }
+      bulkKnown[kind] = true;
+      const answers = (res.data as { results?: { index: number; status: string; issues?: { message?: string }[] }[] }).results ?? [];
+      for (const a of answers) {
+        const mine = step[a.index];
+        if (!mine) continue;
+        if (a.status !== 'created') results[mine.index] = { index: mine.index, status: 'invalid', message: (a.issues ?? []).map((i) => i.message).filter(Boolean).join(' · ') || 'The server could not accept this one.' };
+      }
+      tick(step.length);
+    } catch {
+      await oneByOne(step);
+    }
+  }
+}
+
+/**
+ * A cash or bank account cannot go below zero, and the server finds that out only as each payment is saved. The
+ * check works it out ahead: money in first, then money out oldest first, against what the account holds now.
+ * Returns the rows (by index) that would take an account below zero, with why.
+ */
+export function overdrawn(env: Env, flows: { index: number; account: AccountRef; out: boolean; minor: number; date: string }[]): Map<number, string> {
+  const balances = (env.balances ??= new Map<string, number>());
+  const hold = (a: AccountRef) => balances.get(a.id) ?? a.balanceMinor ?? 0;
+  const bad = new Map<number, string>();
+  for (const f of flows.filter((x) => !x.out)) balances.set(f.account.id, hold(f.account) + f.minor);
+  for (const f of flows.filter((x) => x.out).sort((a, b) => a.date.localeCompare(b.date))) {
+    const now = hold(f.account);
+    if (now < f.minor) bad.set(f.index, `${f.account.name} would hold ${inr(now / 100)}, and this needs ${inr(f.minor / 100)}. Give the account an opening balance, or a receipt, before it`);
+    else balances.set(f.account.id, now - f.minor);
+  }
+  return bad;
+}
+
+/** "INV-1:5000; INV-2:2000" as the documents a payment settled, with the amounts. */
+function againstOf(text: string, currency: string): { number: string; minor: number }[] {
+  return text
+    .split(/[;\n]/)
+    .map((part) => /^(.*):\s*([\d,.]+)\s*$/.exec(part.trim()))
+    .flatMap((m) => {
+      const amount = m ? cleanAmount(m[2]) : undefined;
+      return m && amount ? [{ number: m[1].trim(), minor: fromMajor(amount, currency).minor }] : [];
+    })
+    .filter((a) => a.number && a.minor > 0);
+}
+
+/**
+ * Applies each payment to the invoices or bills it settled, where those are already issued in Smart (a draft can't be
+ * settled). A receipt goes in full to its invoices or not at all, as Smart requires; money paid may settle only part.
+ * What cannot be applied stays an unapplied payment (an advance), which is still the right money in the right account.
+ */
+async function applyToDocuments(companyId: string, live: { index: number; body: Record<string, unknown> }[], against: Map<number, { number: string; minor: number }[] | undefined>): Promise<void> {
+  const wanted = live.filter((t) => against.get(t.index)?.length);
+  if (!wanted.length) return;
+  // Only the side a payment is on: a business without Purchases cannot list bills, and has no payments made to settle them.
+  const empty = new Map<string, { id: string; outstandingMinor: number }>();
+  const sides = new Set(wanted.map((t) => (t.body.direction === 'paid' ? 'paid' : 'received')));
+  const open = {
+    received: sides.has('received') ? await loadOpenDocuments(companyId, 'invoice') : empty,
+    paid: sides.has('paid') ? await loadOpenDocuments(companyId, 'purchaseBill') : empty,
+  };
+  const left = new Map<string, number>();
+  for (const t of wanted) {
+    const direction = t.body.direction === 'paid' ? 'paid' : 'received';
+    const docs = open[direction];
+    const allocations: { documentId: string; amount: Money }[] = [];
+    let total = 0;
+    for (const a of against.get(t.index) ?? []) {
+      const doc = docs.get(`${t.body.partyId as string}|${norm(a.number)}`);
+      if (!doc) continue;
+      const room = left.get(doc.id) ?? doc.outstandingMinor;
+      const minor = Math.min(a.minor, room);
+      if (minor <= 0) continue;
+      left.set(doc.id, room - minor);
+      allocations.push({ documentId: doc.id, amount: { minor, currency: (t.body.currency as string) ?? 'INR' } });
+      total += minor;
+    }
+    const paying = (t.body.amount as Money).minor;
+    if (allocations.length && (direction === 'paid' ? total <= paying : total === paying)) t.body.allocations = allocations;
+    else for (const a of allocations) left.set(a.documentId, (left.get(a.documentId) ?? 0) + a.amount.minor);
+  }
+}
 
 export const PAYMENTS: Entity = {
   id: 'payments',
@@ -397,6 +622,7 @@ export const PAYMENTS: Entity = {
     { key: 'account', label: 'Cash / bank account' },
     { key: 'reference', label: 'Reference' },
     { key: 'notes', label: 'Notes' },
+    { key: 'against', label: 'Settles (number:amount; …)' },
   ],
   template: {
     name: 'Payments',
@@ -410,6 +636,7 @@ export const PAYMENTS: Entity = {
       col('Account', '', 'The cash or bank account in Elixir Books. Left blank, the first that fits the method.', { width: 22 }),
       col('Reference', 'UTR 1234567', 'A cheque number, UTR or note to find it by.'),
       col('Notes', '', 'Anything else.', { width: 24 }),
+      col('Against', '', 'The invoices or bills it settled, like INV-1:5000; INV-2:2000. They must already be issued in Smart; otherwise the money is recorded without being applied.', { width: 28 }),
     ],
   },
   guess: (header) =>
@@ -423,6 +650,7 @@ export const PAYMENTS: Entity = {
       account: ['account', 'paymentaccount', 'bank', 'bankaccount', 'depositto', 'paidfrom', 'cashbank'],
       reference: ['reference', 'refno', 'referenceno', 'chequeno', 'transactionid', 'utr', 'txnid', 'ref'],
       notes: ['notes', 'remarks', 'narration', 'description', 'memo'],
+      against: ['against', 'settles', 'settled', 'allocations', 'adjusted', 'appliedto'],
     }) as Mapping,
   parse(rows, mapping, ctx) {
     const { rows: clean, lineOf } = withoutExamples(rows);
@@ -444,7 +672,7 @@ export const PAYMENTS: Entity = {
       const method = methodOf(get(row, mapping, 'method'));
       out.records.push({
         line,
-        value: { direction, party, ...(gstin && { gstin }), date, amount, ...(method && { method }), ...(get(row, mapping, 'account') && { account: get(row, mapping, 'account') }), ...(get(row, mapping, 'reference') && { reference: get(row, mapping, 'reference') }), ...(get(row, mapping, 'notes') && { notes: get(row, mapping, 'notes') }) } satisfies PaymentRecord,
+        value: { direction, party, ...(gstin && { gstin }), date, amount, ...(method && { method }), ...(get(row, mapping, 'account') && { account: get(row, mapping, 'account') }), ...(get(row, mapping, 'reference') && { reference: get(row, mapping, 'reference') }), ...(get(row, mapping, 'notes') && { notes: get(row, mapping, 'notes') }), ...(againstOf(get(row, mapping, 'against'), ctx.currency).length && { against: againstOf(get(row, mapping, 'against'), ctx.currency) }) } satisfies PaymentRecord,
       });
     });
     return out;
@@ -455,6 +683,7 @@ export const PAYMENTS: Entity = {
     const dates = recs.map((r) => r.date).sort();
     const inBooks = dates.length ? await loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : new Map<string, number>();
     const results: Outcome[] = [];
+    const against = new Map<number, PaymentRecord['against']>();
     const todo: { index: number; body: Record<string, unknown> }[] = [];
     for (const [index, rec] of recs.entries()) {
       const found = findParty(parties, rec.party, rec.gstin);
@@ -469,6 +698,11 @@ export const PAYMENTS: Entity = {
         continue;
       }
       const chosen = pickAccount(accounts, rec.account, rec.method);
+      if (!chosen.account && dryRun && (rec.account ? env.pending.accounts.has(norm(rec.account)) : env.pending.accounts.size > 0)) {
+        // The accounts this same file adds are not there yet to be found; the import finds them.
+        results[index] = { index, status: 'created' };
+        continue;
+      }
       if (!chosen.account) {
         results[index] = { index, status: 'invalid', message: chosen.problem };
         continue;
@@ -489,18 +723,23 @@ export const PAYMENTS: Entity = {
           allocations: [],
         },
       });
+      against.set(index, rec.against);
+    }
+    // What the accounts can bear, worked out ahead so the check says what the import will find.
+    const spent = overdrawn(env, todo.map((t) => ({ index: t.index, account: accounts.find((a) => a.id === t.body.accountId)!, out: t.body.direction === 'paid', minor: (t.body.amount as Money).minor, date: String(t.body.date) })));
+    for (const t of todo) {
+      const why = spent.get(t.index);
+      if (why) results[t.index] = { index: t.index, status: 'invalid', message: why };
     }
     if (!dryRun) {
-      await pool(todo, 4, async (t) => {
-        try {
-          await api().POST('/companies/{companyId}/payments', { params: { path: { companyId: env.companyId } }, body: t.body as never });
-        } catch (err) {
-          results[t.index] = { index: t.index, status: 'invalid', message: errorMessage(err) };
-        }
-      });
+      // Money in is saved before money out, so an account holds what it needs by the time it is paid from.
+      const live = todo.filter((t) => results[t.index].status === 'created').sort((a, b) => Number(a.body.direction === 'paid') - Number(b.body.direction === 'paid'));
+      await applyToDocuments(env.companyId, live, against);
+      await saveMany('payments', env.companyId, live.map((x) => ({ index: x.index, body: x.body })), results);
     }
     return tally(results);
   },
+  planBlocks: (r) => ((r as PaymentRecord).direction === 'paid' ? { module: 'payables', what: 'Payments made to suppliers' } : undefined),
   planNeeds: (records, ctx) => needs(ctx, 'payables', 'Payments made to suppliers', (records as PaymentRecord[]).filter((r) => r.direction === 'paid').length),
   preview: [
     { label: 'Date', value: (p: PaymentRecord) => p.date },
@@ -577,7 +816,7 @@ export const EXPENSES: Entity = {
       const taxRaw = get(row, mapping, 'taxRate');
       const tax = rateOf(taxRaw);
       if (tax === null) problems.push(`GST "${taxRaw}" is not a rate`);
-      else if (tax !== undefined && !taxByRate(ctx, tax)) problems.push(`GST ${tax}% isn’t set up. Use one of: ${ctx.taxCategories.map((c) => `${c.rate}%`).join(', ')}`);
+      else if (tax !== undefined && !taxByRate(ctx, tax)) problems.push(`GST ${tax}% isn’t set up. Use one of: ${ctx.taxCategories.map((c) => `${c.rate}%`).join(', ')}, or add ${tax}% in Smart under Settings, Tax rates, and import again`);
       if (problems.length || !date || !amount) return void out.errors.push({ line, message: problems.join(' · ') });
       const method = methodOf(get(row, mapping, 'method'));
       out.records.push({
@@ -615,6 +854,11 @@ export const EXPENSES: Entity = {
         continue;
       }
       const chosen = pickAccount(accounts, rec.account, rec.method);
+      if (!chosen.account && dryRun && (rec.account ? env.pending.accounts.has(norm(rec.account)) : env.pending.accounts.size > 0)) {
+        // The accounts this same file adds are not there yet to be found; the import finds them.
+        results[index] = { index, status: 'created' };
+        continue;
+      }
       if (!chosen.account || !chosen.method) {
         results[index] = { index, status: 'invalid', message: chosen.problem };
         continue;
@@ -622,6 +866,7 @@ export const EXPENSES: Entity = {
       results[index] = { index, status: 'created' };
       todo.push({ index, rec, account: chosen.account, method: chosen.method });
     }
+    for (const [index, why] of overdrawn(env, todo.map((t) => ({ index: t.index, account: t.account, out: true, minor: t.rec.amount.minor, date: t.rec.date })))) results[index] = { index, status: 'invalid', message: why };
     if (!dryRun) {
       // Categories the business does not have yet, added once each before the expenses that use them.
       for (const name of new Set(todo.filter((t) => !categoryId.has(norm(t.rec.category))).map((t) => t.rec.category.trim()))) {
@@ -634,38 +879,37 @@ export const EXPENSES: Entity = {
           for (const t of todo.filter((x) => norm(x.rec.category) === norm(name))) results[t.index] = { index: t.index, status: 'invalid', message: `The category ${name} could not be added: ${errorMessage(err)}` };
         }
       }
-      await pool(
-        todo.filter((t) => results[t.index].status === 'created'),
-        4,
-        async (t) => {
+      const live = todo.filter((t) => results[t.index].status === 'created');
+      await saveMany(
+        'expenses',
+        env.companyId,
+        live.map((t) => {
           const { rec, account, method } = t;
           const supplier = rec.supplier ? findParty(parties, rec.supplier).party : undefined;
           const tax = rec.taxRate !== undefined ? taxByRate(env.ctx, rec.taxRate) : undefined;
           const notes = [rec.notes, rec.supplier && !supplier ? `Supplier: ${rec.supplier}` : ''].filter(Boolean).join(' · ');
-          try {
-            await api().POST('/companies/{companyId}/expenses', {
-              params: { path: { companyId: env.companyId } },
-              body: {
-                categoryId: categoryId.get(norm(rec.category)),
-                ...(supplier && { supplierId: supplier.id }),
-                date: rec.date,
-                amount: rec.amount,
-                currency: env.ctx.currency,
-                method,
-                accountId: account.id,
-                ...(tax && { taxCategoryId: tax.id, taxInclusive: true }),
-                ...(rec.reference && { reference: rec.reference }),
-                ...(notes && { notes }),
-              } as never,
-            });
-          } catch (err) {
-            results[t.index] = { index: t.index, status: 'invalid', message: errorMessage(err) };
-          }
-        },
+          return {
+            index: t.index,
+            body: {
+              categoryId: categoryId.get(norm(rec.category)),
+              ...(supplier && { supplierId: supplier.id }),
+              date: rec.date,
+              amount: rec.amount,
+              currency: env.ctx.currency,
+              method,
+              accountId: account.id,
+              ...(tax && { taxCategoryId: tax.id, taxInclusive: true }),
+              ...(rec.reference && { reference: rec.reference }),
+              ...(notes && { notes }),
+            },
+          };
+        }),
+        results,
       );
     }
     return tally(results);
   },
+  planBlocks: () => ({ module: 'expenses', what: 'Expenses' }),
   planNeeds: (records, ctx) => needs(ctx, 'expenses', 'Expenses', records.length),
   preview: [
     { label: 'Date', value: (e: ExpenseRecord) => e.date },
@@ -755,16 +999,18 @@ export const OPENINGS: Entity = {
       const { data, error } = await api().POST('/companies/{companyId}/documents/openings/import', { params: { path: { companyId: env.companyId } }, body: { rows: chunk as never, dryRun } });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
-    }, 500);
+    }, dryRun ? 500 : 50, dryRun ? 4 : 1);
     const results = res.results.map((r) => {
       const rec = recs[r.index];
       if (r.status !== 'invalid' || !/^No contact /.test(r.message ?? '')) return r;
       // In the check, a contact this same file is about to add does not exist yet: that is not a problem.
-      if (dryRun && env.pending.parties.has(partyKey(rec.party))) return { ...r, status: 'created' as const, message: undefined };
+      // The party is a GSTIN when the row has a valid one, so a contact this file adds is known by that as well as by its name.
+      if (dryRun && (env.pending.parties.has(partyKey(rec.party)) || env.pending.parties.has(normalizeGstin(rec.party)))) return { ...r, status: 'created' as const, message: undefined };
       return { ...r, message: missingParty(env, rec.party, undefined, r.message) };
     });
     return tally(results);
   },
+  planBlocks: (r) => ((r as OpeningRecord).kind === 'openingBill' ? { module: 'purchases', what: 'Bills you owe suppliers' } : undefined),
   planNeeds: (records, ctx) => needs(ctx, 'purchases', 'Bills you owe suppliers', (records as OpeningRecord[]).filter((r) => r.kind === 'openingBill').length),
   preview: [
     { label: 'Type', value: (o: OpeningRecord) => (o.kind === 'openingBill' ? 'Supplier bill' : 'Customer invoice') },
@@ -780,7 +1026,11 @@ export const OPENINGS: Entity = {
  * opening balances of accounts, adjustments, anything that is not an invoice or a payment.
  * ---------------------------------------------------------------------------------------------- */
 
-type JournalRecord = { reference: string; date: string; narration?: string; lines: { account: string; debitMinor: number; creditMinor: number; narration?: string }[] };
+type VoucherKind = 'journal' | 'contra' | 'gstJournal' | 'gstChallan' | 'tdsChallan';
+const voucherKindOf = (raw: string): VoucherKind => (/contra|transfer/i.test(raw) ? 'contra' : /gst.*journal/i.test(raw) ? 'gstJournal' : /gst.*challan|gst.*payment/i.test(raw) ? 'gstChallan' : /tds|tcs/i.test(raw) ? 'tdsChallan' : 'journal');
+/** An account the same file adds is not in Smart's chart yet: its key is its name until the import has added it. */
+export const PENDING = 'pending:';
+type JournalRecord = { kind?: VoucherKind; reference: string; date: string; narration?: string; lines: { account: string; debitMinor: number; creditMinor: number; narration?: string }[] };
 
 export const JOURNALS: Entity = {
   id: 'journals',
@@ -809,6 +1059,7 @@ export const JOURNALS: Entity = {
     { key: 'debit', label: 'Debit' },
     { key: 'credit', label: 'Credit' },
     { key: 'narration', label: 'Narration' },
+    { key: 'kind', label: 'Type (Journal / Contra / GST journal / GST challan / TDS challan)' },
   ],
   template: {
     name: 'Journals',
@@ -819,14 +1070,20 @@ export const JOURNALS: Entity = {
       col('Debit', '25000', 'Each line is a debit or a credit.'),
       col('Credit', '', 'Each line is a debit or a credit.'),
       col('Narration', 'March rent', 'What it was for.', { width: 28 }),
+      col('Type', 'Journal', 'Journal, Contra (between your cash and bank accounts), GST journal, GST challan or TDS challan. Left blank, Journal.', { width: 16, options: ['Journal', 'Contra', 'GST journal', 'GST challan', 'TDS challan'] }),
     ],
   },
-  guess: (header) => guessJournalColumns(header) as Mapping,
+  guess: (header) => {
+    const kind = header.findIndex((h) => /^(voucher ?type|type|kind)$/i.test(h.trim()));
+    return { ...(guessJournalColumns(header) as Mapping), ...(kind >= 0 && { kind }) };
+  },
   parse(rows, mapping, ctx) {
     const { rows: clean } = withoutExamples(rows);
     const out: Parsed = { records: [], errors: [] };
     if (!ctx.accounts.length) {
-      out.errors.push({ line: 2, message: 'Journals need the Books feature, which this business does not have yet.' });
+      const lacks = !!ctx.modules && !ctx.modules.includes('books');
+      out.errors.push({ line: 2, message: lacks ? `Journal entries need the Books feature, which ${ctx.planName ?? 'this plan'} does not include. Upgrade the plan to bring them.` : 'Journals need the Books feature, which this business does not have yet.', ...(lacks && { kind: 'plan' as const }) });
+      if (lacks) out.blocked = { count: rows.length - 1, message: `Journal entries can’t be added: ${ctx.planName ?? 'this plan'} does not include books. The rest carries on; upgrade the plan to bring these.` };
       return out;
     }
     const names = ctx.accounts.map((a) => ({ key: a.key, name: a.name }));
@@ -835,15 +1092,28 @@ export const JOURNALS: Entity = {
     const normalised = dateAt === undefined ? clean : clean.map((r, i) => (i === 0 ? r : r.map((c, ci) => (ci === dateAt ? (toIsoDate(c) ?? c) : c))));
     for (const j of journalsFromCsv(normalised, mapping as Partial<Record<JournalField, number>>, names, ctx.currency)) {
       if (j.problems.length || !j.lines.length) out.errors.push({ line: j.line, message: `${j.reference ? `${j.reference}: ` : ''}${j.problems.join(' · ') || 'Nothing to import'}` });
-      else out.records.push({ line: j.line, value: { reference: j.reference, date: j.date, ...(j.narration && { narration: j.narration }), lines: j.lines } satisfies JournalRecord });
+      else out.records.push({ line: j.line, value: { kind: voucherKindOf(mapping.kind === undefined ? '' : (normalised[j.line - 1]?.[mapping.kind] ?? '')), reference: j.reference, date: j.date, ...(j.narration && { narration: j.narration }), lines: j.lines } satisfies JournalRecord });
     }
     return out;
   },
   async send(values, dryRun, env): Promise<SendResult> {
-    const journals = values as JournalRecord[];
+    const all = values as JournalRecord[];
     const asDrafts = env.options.save === 'draft';
-    return inChunks(
-      journals,
+    const waiting = (j: JournalRecord) => j.lines.some((l) => l.account.startsWith(PENDING));
+    const results: Outcome[] = [];
+    let todo = all.map((j, index) => ({ j, index }));
+    if (all.some(waiting)) {
+      if (dryRun) {
+        // The accounts this same file adds are not in Smart yet to be checked against; the import finds them.
+        for (const t of todo.filter((x) => waiting(x.j))) results[t.index] = { index: t.index, status: 'created' };
+        todo = todo.filter((x) => !waiting(x.j));
+      } else {
+        const keys = await chartNow(env.companyId);
+        todo = todo.map(({ j, index }) => ({ index, j: { ...j, lines: j.lines.map((l) => ({ ...l, account: l.account.startsWith(PENDING) ? (keys.get(l.account.slice(PENDING.length)) ?? l.account) : l.account })) } }));
+      }
+    }
+    const sent = await inChunks(
+      todo.map((t) => t.j),
       async (chunk) => {
         const { data, error } = await api().POST('/companies/{companyId}/vouchers/import', {
           params: { path: { companyId: env.companyId } },
@@ -851,7 +1121,7 @@ export const JOURNALS: Entity = {
             dryRun,
             asDrafts,
             vouchers: (chunk as JournalRecord[]).map((j) => ({
-              kind: 'journal',
+              kind: j.kind ?? 'journal',
               date: j.date,
               ...(j.reference && { reference: j.reference }),
               ...(j.narration && { narration: j.narration }),
@@ -864,7 +1134,15 @@ export const JOURNALS: Entity = {
       },
       500,
     );
+    for (const r of sent.results) {
+      const at = todo[r.index]?.index;
+      if (at !== undefined) results[at] = { ...r, index: at };
+    }
+    const out = tally(results);
+    out.warnings = sent.warnings;
+    return out;
   },
+  planBlocks: () => ({ module: 'books', what: 'Journal entries' }),
   planNeeds: (records, ctx) => needs(ctx, 'books', 'Journal entries', records.length),
   preview: [
     { label: 'Date', value: (j: JournalRecord) => j.date },

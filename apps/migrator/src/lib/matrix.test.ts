@@ -52,7 +52,7 @@ async function makeBusiness(label: string, plan: 'free' | 'business'): Promise<B
   }
   await api().POST('/companies/{companyId}/payment-accounts', {
     params: { path: { companyId: id } },
-    body: { name: 'Matrix Bank', type: 'bank', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
+    body: { name: 'Matrix Bank', type: 'bank', accountHolderName: 'Test Holder', bankName: 'HDFC Bank', branchName: 'Andheri', accountNumber: '50200012345678', ifsc: 'HDFC0001234', currency: 'INR', openingBalance: { minor: 0, currency: 'INR' } } as never,
   });
   return loadBusiness(id);
 }
@@ -243,7 +243,7 @@ describe.skipIf(!API)('many ways of bringing data in', () => {
     ], b);
     const parsed = parsePlans(plans, b);
     const warnings = Object.fromEntries(
-      activeOf(plans, parsed).map((a) => [a.entity.id, a.entity.planNeeds?.(a.parsed.records.map((r) => r.value), b.ctx)]),
+      activeOf(plans, parsed).map((a) => [a.entity.id, a.parsed.blocked?.message]),
     );
     expect(warnings.contacts, 'a supplier needs Purchases').toMatch(/Purchases feature/);
     expect(warnings.purchases).toMatch(/Purchases feature/);
@@ -258,7 +258,7 @@ describe.skipIf(!API)('many ways of bringing data in', () => {
     expect(r.done.items.created).toBe(1);
     expect(r.done.sales.created, why(r.done.sales)).toBe(1);
     expect(r.done.purchases.created).toBe(0);
-    expect(why(r.done.purchases), 'says why the supplier is missing').toMatch(/was not added from the Contacts sheet/);
+    expect(why(r.done.purchases), 'says why the supplier is missing').toMatch(/Purchases feature|was not added from the Contacts sheet/);
     expect(r.done.payments.created, why(r.done.payments)).toBe(1); // the receipt; the payment to the supplier is refused
     expect(r.done.expenses.created).toBe(0);
     expect(why(r.done.expenses)).toMatch(/pro plan|Expenses/);

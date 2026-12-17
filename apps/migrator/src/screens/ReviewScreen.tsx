@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ENTITY_ICON, Icon } from '../components/Icon';
 import { Confirm, RunPanel } from '../components/Motion';
 import { errorMessage, serverUrl } from '../lib/api';
+import { ensureChart } from '../lib/business';
 import { ENTITIES, type Parsed, type SendResult } from '../lib/entities';
 import { defaultOptions } from '../lib/options';
 import { activeOf, parsePlans, runPlans } from '../lib/run';
@@ -10,14 +11,14 @@ import type { Business, PlanResult, SheetPlan } from '../types';
 const entityOf = (id: SheetPlan['entity']) => ENTITIES.find((e) => e.id === id);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-type Problem = { line: number; message: string; kind: 'fix' | 'duplicate' | 'invalid' };
+type Problem = { line: number; message: string; kind: 'fix' | 'duplicate' | 'invalid' | 'plan' };
 
 /**
  * Problems with a sheet's rows: the ones we found reading it, then the ones the server found checking
  * it. With `expand`, a document made of several rows lists each of them (for the file of rows to fix).
  */
 export function problemsOf(parsed: Parsed, sent?: SendResult, expand = false): Problem[] {
-  const out: Problem[] = parsed.errors.map((e) => ({ ...e, kind: 'fix' as const }));
+  const out: Problem[] = parsed.errors.map((e) => ({ line: e.line, message: e.message, kind: e.kind ?? ('fix' as const) }));
   for (const r of sent?.results ?? []) {
     const record = parsed.records[r.index];
     if (!record) continue;
@@ -38,12 +39,15 @@ export function ReviewScreen({
   business,
   plans,
   setPlans,
+  from,
   onBack,
   onDone,
 }: {
   business: Business;
   plans: SheetPlan[];
   setPlans: (plans: SheetPlan[]) => void;
+  /** The platform the data was read from, when it was not a file the person brought. */
+  from?: string;
   onBack: () => void;
   onDone: (results: PlanResult[]) => void;
 }) {
@@ -51,11 +55,28 @@ export function ReviewScreen({
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState<{ mode: 'check' | 'import'; index: number } | null>(null);
+  const [rows, setRows] = useState<{ done: number; total: number } | undefined>();
+  const [stopping, setStopping] = useState(false);
+  const stop = useRef<AbortController | null>(null);
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [allProblems, setAllProblems] = useState(false);
 
-  const parsed = useMemo(() => parsePlans(plans, business), [plans, business]);
+  // The chart of accounts is read only when a journals sheet needs it (it is slow on a business with many contacts).
+  const needsChart = plans.some((p) => p.entity === 'journals' || p.entity === 'budgets');
+  const [chartTick, setChartTick] = useState(0);
+  const waitingForChart = needsChart && !business.ctx.chartLoaded;
+  useEffect(() => {
+    if (!waitingForChart) return;
+    let live = true;
+    void ensureChart(business).then(() => live && setChartTick((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [waitingForChart, business]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const parsed = useMemo(() => parsePlans(plans, business), [plans, business, chartTick]);
   const active = useMemo(() => activeOf(plans, parsed), [plans, parsed]);
   const sendable = active.filter((a) => a.parsed.records.length > 0);
   const isChecked = sendable.length > 0 && sendable.every((a) => checked[a.plan.id]);
@@ -68,11 +89,15 @@ export function ReviewScreen({
     const p = parsed[i];
     const sent = checked[plan.id];
     const missing = entity ? entity.fields.filter((f) => f.required && plan.mapping[f.key] === undefined) : [];
-    const needs = entity && p ? entity.planNeeds?.(p.records.map((r) => r.value), business.ctx) : undefined;
+    // Rows the plan can't hold were set aside when the file was read; this is the one sentence about them.
+    const needs = p?.blocked?.message;
     const problems = p ? problemsOf(p, sent) : [];
     const rows = Math.max(0, plan.sheet.rows.length - 1);
-    const attention = !!entity && !!p && (missing.length > 0 || p.errors.length > 0 || !!needs || (!!sent && (sent.invalid > 0 || sent.skipped > 0)));
-    return { plan, entity, p, sent, missing, needs, problems, rows, attention };
+    // Only what the person can act on asks for a look: a row the plan cannot hold, or one already there, is not a mistake.
+    const fixes = p ? p.errors.filter((e) => e.kind !== 'plan').length : 0;
+    const notInPlan = p ? p.errors.filter((e) => e.kind === 'plan').length : 0;
+    const attention = !!entity && !!p && (missing.length > 0 || fixes > 0 || (!!sent && sent.invalid > 0));
+    return { plan, entity, p, sent, missing, needs, problems, rows, attention, fixes, notInPlan };
   });
   const leftOut = sheets.reduce((n, s) => n + s.problems.length, 0);
   const attentionSheets = sheets.filter((s) => s.attention).length;
@@ -89,12 +114,18 @@ export function ReviewScreen({
     setError('');
     setAsking(false);
     setProgress({ mode: dryRun ? 'check' : 'import', index: -1 });
+    setRows(undefined);
+    setStopping(false);
+    stop.current = new AbortController();
     try {
       // Each sheet announces itself as it starts, so the number of announcements is how far along it is.
       const { results, answers } = await runPlans({
         business,
         active,
         dryRun,
+        prior: dryRun ? undefined : checked,
+        signal: stop.current.signal,
+        onProgress: (p) => setRows({ done: p.done, total: p.total }),
         onStep: (message) => {
           setBusy(message);
           setProgress((p) => (p ? { ...p, index: p.index + 1 } : p));
@@ -112,24 +143,87 @@ export function ReviewScreen({
     } finally {
       setBusy('');
       setProgress(null);
+      setRows(undefined);
+      stop.current = null;
     }
   };
+
+  // Every row left out is one that is already there: nothing is wrong, there is just nothing new.
+  const onlyThere = everyProblem.length > 0 && everyProblem.every((x) => x.kind === 'duplicate');
 
   // The one answer after the check, in plain words.
   const verdict =
     isChecked &&
     (willCreate === 0
-      ? { tone: 'bad', title: leftOut > 0 ? 'Nothing can be added yet' : 'Everything is already in your business', text: leftOut > 0 ? 'Every row needs a fix first. The reasons are listed below.' : 'There is nothing new to add, so you are done.' }
+      ? onlyThere
+        ? { tone: 'good', title: 'Everything is already in your business', text: 'There is nothing new to add, so you are done.' }
+        : { tone: 'bad', title: leftOut > 0 ? 'Nothing can be added yet' : 'Everything is already in your business', text: leftOut > 0 ? 'No row can go in as it is. The reasons are listed below.' : 'There is nothing new to add, so you are done.' }
       : leftOut > 0
         ? { tone: 'warn', title: `${count(willCreate, 'record')} will be added`, text: `${count(leftOut, 'row')} will be left out. You can add the rest now and fix those later.` }
-        : { tone: 'good', title: `All good. ${count(willCreate, 'record')} will be added`, text: 'Everything in your file passed the check.' });
+        : { tone: 'good', title: `All good. ${count(willCreate, 'record')} will be added`, text: from ? `Everything from ${from} passed the check.` : 'Everything in your file passed the check.' });
 
   return (
     <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <h1>{isChecked ? 'Here is the result' : 'Review your data'}</h1>
-        <p className="lead">{isChecked ? 'Nothing is imported until you press Import.' : 'Nothing is imported yet. First we check your data with the server. It only takes a few seconds.'}</p>
-      </div>
+      <header className="data-head">
+        <div className="stack tight">
+          <h1>{isChecked ? 'Here is the result' : 'Review your data'}</h1>
+          <p className="lead">{isChecked ? 'Nothing is imported until you press Import.' : 'Nothing is imported yet. First we check your data with the server. It only takes a few seconds.'}</p>
+        </div>
+        <div className="bizchip">
+          <span className="bsec-ico">
+            <Icon name="building" size={18} />
+          </span>
+          <span className="who">
+            <small>Importing into</small>
+            <strong title={business.name}>{business.name}</strong>
+          </span>
+        </div>
+      </header>
+
+      {active.length > 0 && (
+        <div className="kpis" aria-label="Summary">
+          <div className="kpi">
+            <span className="kico">
+              <Icon name="layers" size={18} />
+            </span>
+            <strong>{active.length}</strong>
+            <small>{active.length === 1 ? 'Sheet' : 'Sheets'}</small>
+          </div>
+          <div className="kpi">
+            <span className="kico">
+              <Icon name="file" size={18} />
+            </span>
+            <strong>{totalRows}</strong>
+            <small>Rows found</small>
+          </div>
+          {isChecked ? (
+            <>
+              <div className="kpi good">
+                <span className="kico">
+                  <Icon name="checkcircle" size={18} />
+                </span>
+                <strong>{willCreate}</strong>
+                <small>Will be added</small>
+              </div>
+              <div className={`kpi ${leftOut > 0 ? 'warn' : ''}`}>
+                <span className="kico">
+                  <Icon name="alert" size={18} />
+                </span>
+                <strong>{leftOut}</strong>
+                <small>Left out</small>
+              </div>
+            </>
+          ) : (
+            <div className={`kpi ${attentionSheets > 0 ? 'warn' : 'good'}`}>
+              <span className="kico">
+                <Icon name={attentionSheets > 0 ? 'alert' : 'checkcircle'} size={18} />
+              </span>
+              <strong>{attentionSheets}</strong>
+              <small>{attentionSheets === 1 ? 'Sheet to look at' : 'Sheets to look at'}</small>
+            </div>
+          )}
+        </div>
+      )}
 
       {plans.some((p) => p.demo) && (
         <div className="notice warn">
@@ -167,12 +261,22 @@ export function ReviewScreen({
       )}
 
       {isChecked && everyProblem.length > 0 && (
-        <section className="card stack">
-          <h2>What was left out</h2>
+        <section className="card stack leftout">
+          <div className="steptitle">
+            <span className="bsec-ico warn">
+              <Icon name="alert" size={18} />
+            </span>
+            <div>
+              <h2>What was left out</h2>
+              <p className="muted small" style={{ margin: '2px 0 0' }}>
+                {count(everyProblem.length, 'row')}. You can import the rest now and fix these later.
+              </p>
+            </div>
+          </div>
           <ul className="issues">
             {everyProblem.slice(0, allProblems ? 200 : 5).map((x, i) => (
               <li key={`${x.sheet}-${x.line}-${i}`}>
-                <span className={`badge ${x.kind === 'duplicate' ? 'warn' : 'bad'}`}>{x.kind === 'duplicate' ? 'Already there' : 'Needs a fix'}</span>
+                <span className={`badge ${x.kind === 'duplicate' || x.kind === 'plan' ? 'warn' : 'bad'}`}>{x.kind === 'duplicate' ? 'Already there' : x.kind === 'plan' ? 'Not in your plan' : 'Needs a fix'}</span>
                 <span>
                   <strong>
                     {x.sheet}, row {x.line}
@@ -191,22 +295,28 @@ export function ReviewScreen({
       )}
 
       <div className="sheetlist">
-        {sheets.map(({ plan, entity, p, sent, missing, needs, problems, rows, attention }) => {
+        <h3 className="listhead">{from ? `What we found in ${from}` : 'Sheets in your file'}</h3>
+        {sheets.map(({ plan, entity, p, sent, missing, needs, problems, rows, attention, fixes, notInPlan }) => {
           const header = plan.sheet.rows[0] ?? [];
           const isOpen = !!open[plan.id];
           const mapped = entity ? entity.fields.filter((f) => plan.mapping[f.key] !== undefined).length : 0;
-          const state = !entity ? 'skip' : attention ? 'check' : 'good';
+          const nothingToImport = !!entity && rows === 0;
+          const allThere = !!sent && sent.created === 0 && sent.skipped > 0 && !attention;
+          const state = !entity || nothingToImport ? 'skip' : attention ? 'check' : notInPlan > 0 && !(p?.records.length) ? 'skip' : 'good';
+          const stateText = !entity ? 'Skipped' : nothingToImport ? 'Empty' : state === 'check' ? '! Check' : state === 'skip' ? 'Not in plan' : allThere ? '✓ Already there' : '✓ Good';
           const line = !entity
             ? 'Skipped. Open the details to choose what it holds.'
             : missing.length > 0
               ? `Choose the column for ${missing.map((f) => f.label).join(', ')}.`
               : sent
-                ? [`${count(sent.created, 'record')} will be added`, sent.skipped > 0 && `${sent.skipped} already there`, sent.invalid > 0 && `${sent.invalid} can’t be added`, (p?.errors.length ?? 0) > 0 && `${count(p?.errors.length ?? 0, 'row')} need a fix`].filter(Boolean).join(' · ')
-                : (p?.errors.length ?? 0) > 0
-                  ? `${count(p?.errors.length ?? 0, 'row')} ${p?.errors.length === 1 ? 'needs' : 'need'} a fix and will be left out`
-                  : needs
-                    ? needs
-                    : `All ${count(rows, 'row')} read correctly`;
+                ? [`${count(sent.created, 'record')} will be added`, sent.skipped > 0 && `${sent.skipped} already there`, sent.invalid > 0 && `${sent.invalid} can’t be added`, fixes > 0 && `${count(fixes, 'row')} ${fixes === 1 ? 'needs' : 'need'} a fix`, notInPlan > 0 && `${count(notInPlan, 'row')} not in your plan`].filter(Boolean).join(' · ')
+                : nothingToImport
+                  ? 'This sheet has no rows to import.'
+                  : fixes > 0
+                    ? `${count(fixes, 'row')} ${fixes === 1 ? 'needs' : 'need'} a fix and will be left out${notInPlan > 0 ? ` · ${count(notInPlan, 'row')} not in your plan` : ''}`
+                    : needs
+                      ? needs
+                      : `All ${count(rows, 'row')} read correctly`;
           return (
             <section key={plan.id} className={`srow ${state}`}>
               <div className="srow-main">
@@ -214,12 +324,19 @@ export function ReviewScreen({
                   <Icon name={ENTITY_ICON[plan.entity] ?? 'file'} size={20} />
                 </span>
                 <div className="stitle">
-                  <strong>{plan.sheet.name}</strong>
+                  <span className="sname">
+                    <strong>{plan.sheet.name}</strong>
+                    {entity && entity.title.toLowerCase() !== plan.sheet.name.trim().toLowerCase() && <span className="kindtag">{entity.title}</span>}
+                    <span className="rowchip">{count(rows, 'row')}</span>
+                  </span>
                   <span className="muted small">{line}</span>
                 </div>
-                <span className={`state ${state}`}>{state === 'good' ? '✓ Good' : state === 'check' ? '! Check' : 'Skipped'}</span>
+                <span className={`state ${state}`}>{stateText}</span>
                 <button type="button" className={`btn sm ${missing.length > 0 ? 'primary' : ''}`} aria-expanded={isOpen} onClick={() => setOpen({ ...open, [plan.id]: !isOpen })}>
                   {isOpen ? 'Hide details' : missing.length > 0 ? 'Choose columns' : 'Details'}
+                  <span className={`chev2 ${isOpen ? 'up' : ''}`} aria-hidden>
+                    <Icon name="next" size={14} />
+                  </span>
                 </button>
               </div>
 
@@ -338,6 +455,9 @@ export function ReviewScreen({
                         </details>
                       )}
 
+                      {plan.entity === 'accounts' && p && p.errors.some((e) => e.kind !== 'plan') && (
+                        <AccountFixer plan={plan} errors={p.errors.filter((e) => e.kind !== 'plan')} onChange={(rows) => change(plan.id, { sheet: { ...plan.sheet, rows } })} />
+                      )}
                       {problems.length > 0 && <ProblemList problems={problems} />}
                     </>
                   )}
@@ -355,7 +475,24 @@ export function ReviewScreen({
         </div>
       )}
 
-      {progress && <RunPanel mode={progress.mode} steps={steps} index={Math.max(0, progress.index)} modal />}
+      {progress && (
+        <RunPanel
+          mode={progress.mode}
+          steps={steps}
+          index={Math.max(0, progress.index)}
+          rows={rows}
+          stopping={stopping}
+          onStop={
+            progress.mode === 'import'
+              ? () => {
+                  setStopping(true);
+                  stop.current?.abort();
+                }
+              : undefined
+          }
+          modal
+        />
+      )}
       {asking && (
         <Confirm title={`Add ${willCreate} ${plans.some((p) => p.demo) ? 'sample ' : ''}${willCreate === 1 ? 'record' : 'records'}?`} confirm={`Import ${willCreate} ${willCreate === 1 ? 'record' : 'records'}`} onConfirm={() => void run(false)} onCancel={() => setAsking(false)}>
           <p>
@@ -366,12 +503,12 @@ export function ReviewScreen({
 
       <div className="sticky-actions">
         <button className="btn" onClick={onBack} disabled={!!busy}>
-          <Icon name="back" size={16} /> Choose another file
+          <Icon name="back" size={16} /> {from ? 'Back to what we found' : 'Choose another file'}
         </button>
         {!isChecked ? (
-          <button className="btn primary big" disabled={!sendable.length || !!busy} onClick={() => void run(true)}>
-            {busy ? <span className="spinner" /> : <Icon name="check" size={18} />}
-            {busy ? 'Checking…' : 'Check my data'}
+          <button className="btn primary big" disabled={!sendable.length || !!busy || waitingForChart} onClick={() => void run(true)}>
+            {busy || waitingForChart ? <span className="spinner" /> : <Icon name="check" size={18} />}
+            {busy ? 'Checking…' : waitingForChart ? 'Reading your accounts…' : 'Check my data'}
           </button>
         ) : (
           <>
@@ -403,7 +540,7 @@ export function ReviewScreen({
 /** The rows to look at, with a filter by kind once there is more than one kind. */
 function ProblemList({ problems }: { problems: Problem[] }) {
   const [kind, setKind] = useState<Problem['kind'] | 'all'>('all');
-  const label = { fix: 'Fix', duplicate: 'Exists', invalid: 'Rejected' } as const;
+  const label = { fix: 'Fix', duplicate: 'Exists', invalid: 'Rejected', plan: 'Not in plan' } as const;
   const kinds = (Object.keys(label) as Problem['kind'][]).filter((k) => problems.some((x) => x.kind === k));
   const shown = problems.filter((x) => kind === 'all' || x.kind === kind);
   return (
@@ -426,7 +563,7 @@ function ProblemList({ problems }: { problems: Problem[] }) {
           <thead>
             <tr>
               <th>Row</th>
-              <th>What to fix</th>
+              <th>What to look at</th>
             </tr>
           </thead>
           <tbody>
@@ -434,7 +571,7 @@ function ProblemList({ problems }: { problems: Problem[] }) {
               <tr key={`${x.line}-${i}`}>
                 <td>{x.line}</td>
                 <td>
-                  <span className={`badge ${x.kind === 'invalid' ? 'bad' : 'warn'}`}>{label[x.kind]}</span> {x.message}
+                  <span className={`badge ${x.kind === 'invalid' || x.kind === 'fix' ? 'bad' : 'warn'}`}>{label[x.kind]}</span> {x.message}
                 </td>
               </tr>
             ))}
@@ -474,5 +611,50 @@ function FieldRow({ label, required, header, value, sample, onChange }: { label:
         )}
       </span>
     </>
+  );
+}
+
+/**
+ * A bank account is printed on invoices, so Smart needs its holder, bank, branch, number and IFSC. Elixir Books keeps
+ * some of these only for some accounts: they are asked for here, for each account that lacks them, and the account is
+ * read again as they are typed. What is typed goes into the account's row; nothing else is changed.
+ */
+function AccountFixer({ plan, errors, onChange }: { plan: SheetPlan; errors: { line: number; message: string }[]; onChange: (rows: string[][]) => void }) {
+  const fields = [
+    { key: 'holder', label: 'Account holder' },
+    { key: 'bank', label: 'Bank name' },
+    { key: 'branch', label: 'Branch' },
+    { key: 'number', label: 'Account number' },
+    { key: 'ifsc', label: 'IFSC' },
+  ].filter((f) => plan.mapping[f.key] !== undefined);
+  const nameAt = plan.mapping.name;
+  const lines = [...new Set(errors.map((e) => e.line))].filter((n) => n > 1 && plan.sheet.rows[n - 1]);
+  if (!fields.length || !lines.length) return null;
+  const set = (line: number, key: string, value: string) => {
+    const rows = plan.sheet.rows.map((r) => [...r]);
+    rows[line - 1][plan.mapping[key] as number] = value;
+    onChange(rows);
+  };
+  return (
+    <div className="card stack tight" style={{ padding: 12 }}>
+      <strong>Complete these bank accounts</strong>
+      <span className="muted small">Smart prints a bank account on invoices, so it needs all of these. Fill in what you know, or leave an account out. Cash boxes need nothing.</span>
+      {lines.slice(0, 40).map((line) => {
+        const row = plan.sheet.rows[line - 1];
+        return (
+          <div key={line} className="stack tight" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+            <strong>{nameAt !== undefined ? row[nameAt] : `Row ${line}`}</strong>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+              {fields.map((f) => (
+                <label key={f.key} className="field">
+                  {f.label}
+                  <input type="text" defaultValue={row[plan.mapping[f.key] as number] ?? ''} onBlur={(e) => e.target.value !== (row[plan.mapping[f.key] as number] ?? '') && set(line, f.key, e.target.value)} />
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
