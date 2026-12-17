@@ -827,8 +827,9 @@ ${url}`;
   // The invoice's own part of the outstanding, red once overdue.
   const outstandingColor = overdueDays > 0 ? t.c.bad : t.c.warn;
   // An issued invoice from before the business registered for GST is only cancelled (and previewed): no edit,
-  // payment, note, e-invoice, e-way bill or copy. A new invoice then charges GST.
-  const preGst = isFinalized(doc.status) && doc.status !== 'cancelled' && issuedBeforeGst(doc, company);
+  // payment, note, e-invoice, e-way bill or copy. A new invoice then charges GST. A business still unregistered
+  // charges none on any invoice: those are ordinary, with every action.
+  const preGst = isFinalized(doc.status) && doc.status !== 'cancelled' && !!company?.taxRegistration?.registered && issuedBeforeGst(doc, company);
   const payButtons = preGst
     ? null
     : (!recordPending && totalDue.minor > 0) || (canAdjust && !recordPending) ? (
