@@ -220,7 +220,8 @@
       "importWithoutTaxHint": "No GST on the supplier's bill: IGST on imported goods is paid at customs — record it on the bill of entry below.",
       "fromSource": "Follows the document it was made from, so it reverses exactly what was charged.",
       "lutUntil": "Exported under your LUT {{lut}}: no tax on any line until {{date}} (zero-rated, no IGST). The e-invoice goes as EXPWOP.",
-      "lutOpen": "Exported under your LUT {{lut}}: no tax on any line (zero-rated, no IGST). The e-invoice goes as EXPWOP."
+      "lutOpen": "Exported under your LUT {{lut}}: no tax on any line (zero-rated, no IGST). The e-invoice goes as EXPWOP.",
+      "underLut": "Under LUT"
     },
     "saveChanges": "Save Changes",
     "finaliseAction": {

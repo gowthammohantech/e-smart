@@ -18,6 +18,7 @@ import { Sheet } from '@esmart/ui/components/Sheet';
 import { Menu, MenuItem, useMenuAnchor } from '@esmart/ui/components/Menu';
 import { useToast, useToastClearance } from '@esmart/ui/components/Toast';
 import { AmountField, PickerField, QuantityStepper, Segmented, SwitchField, TextField } from '@esmart/ui/components/Field';
+import { InfoTip } from '@esmart/ui/components/InfoTip';
 import { useDecimalText } from '../../components/useDecimalText';
 import { DateField } from '@esmart/ui/components/pickers/DateField';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
@@ -1227,36 +1228,43 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   // An export's (or SEZ, or import) tax treatment: with or without tax, or the LUT that settles it. Shown
   // above the items, as it decides the tax every line charges.
-  const crossBorderBlock = crossBorder ? (
+  const lutText = lutExport
+    ? company?.taxRegistration?.lutValidTill
+      ? tr('sales:editor.crossBorder.lutUntil', { lut: company.taxRegistration.lutNumber, date: formatDate(company.taxRegistration.lutValidTill) })
+      : tr('sales:editor.crossBorder.lutOpen', { lut: company?.taxRegistration?.lutNumber })
+    : '';
+  const crossBorderBlock = !crossBorder ? null : lutExport ? (
+    // Under the LUT there is no choice to make: one line, the LUT and what it means in its (i), to save room.
+    // Above the rows under it, so its bubble shows over them.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 5 }}>
+      <Text variant="small" tone="muted" weight="500">
+        {tr('sales:editor.crossBorder.labelExport')}
+      </Text>
+      <Text variant="small" tone="muted">
+        ·
+      </Text>
+      <Text variant="small">{tr('sales:editor.crossBorder.underLut')}</Text>
+      <InfoTip text={lutText} />
+    </View>
+  ) : (
     <View style={{ gap: t.spacing.sm }}>
       <Text variant="small" tone="muted" weight="500">
         {tr(crossBorder === 'export' ? 'sales:editor.crossBorder.labelExport' : crossBorder === 'import' ? 'sales:editor.crossBorder.labelImport' : 'sales:editor.crossBorder.labelSez')}
       </Text>
-      {lutExport ? (
-        // Under the LUT: no choice to make, said plainly with the LUT and the day it runs to.
-        <Text variant="small">
-          {company?.taxRegistration?.lutValidTill
-            ? tr('sales:editor.crossBorder.lutUntil', { lut: company.taxRegistration.lutNumber, date: formatDate(company.taxRegistration.lutValidTill) })
-            : tr('sales:editor.crossBorder.lutOpen', { lut: company?.taxRegistration?.lutNumber })}
-        </Text>
-      ) : (
-        <>
-          <Segmented
-            options={[
-              { value: 'withTax', label: tr('sales:editor.crossBorder.withTax') },
-              { value: 'withoutTax', label: tr('sales:editor.crossBorder.withoutTax') },
-            ]}
-            value={crossBorderTax}
-            onChange={(v) => patch({ crossBorderTax: v as CrossBorderTax })}
-            disabled={crossBorderLocked}
-          />
-          <Text variant="caption" tone="muted">
-            {tr(crossBorderHint)}
-          </Text>
-        </>
-      )}
+      <Segmented
+        options={[
+          { value: 'withTax', label: tr('sales:editor.crossBorder.withTax') },
+          { value: 'withoutTax', label: tr('sales:editor.crossBorder.withoutTax') },
+        ]}
+        value={crossBorderTax}
+        onChange={(v) => patch({ crossBorderTax: v as CrossBorderTax })}
+        disabled={crossBorderLocked}
+      />
+      <Text variant="caption" tone="muted">
+        {tr(crossBorderHint)}
+      </Text>
     </View>
-  ) : null;
+  );
   const renderParty = () => {
     const partyA11y = party
       ? tr(isPurchase ? 'sales:editor.changeSupplier' : 'sales:editor.changeCustomer')
