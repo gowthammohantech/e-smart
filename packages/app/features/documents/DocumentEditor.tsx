@@ -58,6 +58,7 @@ import {
   useDocument,
   useTaxCategories,
   usePlan,
+  useVehicles,
 } from '../../store/selectors';
 import { hasVehicles, saleTdsOnPlan, tcsOnPlan } from '@esmart/core/domain/plan';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
@@ -233,6 +234,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const hasInventory = useHasModule('inventory');
   const hasPos = useHasModule('pos');
   const branches = useBranches();
+  const vehicles = useVehicles();
   // Every category with its rates over time; the form charges them as of the draft's date (below).
   const allTaxCategories = useTaxCategories();
   const exchangeRates = useExchangeRates();
@@ -2166,9 +2168,18 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const tdsOn = (billTds || saleTds) && !!tdsCode && tdsCode !== 'none';
     const tcsApplies = kind === 'invoice' && hasTcs && tcsAskedOn(draft.date);
     const tcsOn = tcsApplies && !!draft.tcsSection && draft.tcsSection !== 'none';
+    // The rate as the totals use it: the bill's from what it keeps back, the invoice's as typed or expected.
+    const tdsRate = billTds ? draftTds?.rate : (expectedTds?.rate ?? draft.tdsRate);
+    const tdsName = tdsOn ? (tdsSection(tdsCode!)?.label ?? tdsCode) : undefined;
     const taxSummary = [
       rcApplies ? tr(draft.reverseCharge ? 'sales:editor.fold.reverseCharge' : 'sales:editor.fold.noReverseCharge') : undefined,
-      billTds || saleTds ? (tdsOn ? tr('sales:editor.fold.tds', { section: tdsSection(tdsCode!)?.label ?? tdsCode }) : tr('sales:editor.fold.noTds')) : undefined,
+      billTds || saleTds
+        ? tdsOn
+          ? tdsRate !== undefined
+            ? tr('sales:editor.fold.tdsRate', { section: tdsName, rate: formatPercent(tdsRate) })
+            : tr('sales:editor.fold.tds', { section: tdsName })
+          : tr('sales:editor.fold.noTds')
+        : undefined,
       tcsApplies ? (tcsOn ? tr('sales:editor.fold.tcs', { section: tcsSection(draft.tcsSection!)?.label ?? draft.tcsSection }) : tr('sales:editor.fold.noTcs')) : undefined,
     ]
       .filter(Boolean)
@@ -2188,8 +2199,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const filled = (v: unknown) => v !== undefined && v !== null && v !== '' && v !== false;
     const filledCount = (draft.costCentreId ? 1 : 0) + (transportField && draft.vehicleId ? 1 : 0) + documentFields.filter((f) => filled(draft.customFields?.[f.id])).length;
     const moreToFix = showFieldErrors ? Object.keys(fieldErrors).length : 0;
+    // The vehicle picked, by its number, so the closed line says which.
+    const vehicleNumber = transportField && draft.vehicleId ? vehicles.find((v) => v.id === draft.vehicleId)?.registration : undefined;
     const moreSummary = [
-      [showCentre ? tr('sales:editor.fold.costCentre') : undefined, transportField ? tr('sales:editor.fold.vehicle') : undefined, documentFields.length ? tr('sales:editor.fold.customFields') : undefined]
+      [
+        showCentre ? tr('sales:editor.fold.costCentre') : undefined,
+        transportField ? (vehicleNumber ? tr('sales:editor.fold.vehicleNumber', { number: vehicleNumber }) : tr('sales:editor.fold.vehicle')) : undefined,
+        documentFields.length ? tr('sales:editor.fold.customFields') : undefined,
+      ]
         .filter(Boolean)
         .join(', '),
       filledCount ? tr('sales:editor.fold.filled', { count: filledCount }) : tr('sales:editor.fold.nothingFilled'),
