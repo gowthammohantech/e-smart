@@ -166,6 +166,7 @@
     "kinds": "Takes {{kinds}} files.",
     "choose": "Choose a File",
     "sampleTitle": "Your file should look like this",
+    "downloadSample": "Download Excel",
     "sampleHint": "The first row holds the column names, and each row under it is one record. Only Name is required; leave out the columns you don't need.",
     "reading": "Reading {{name}}…",
     "wrongType": "That kind of file can't be imported here. Use {{kinds}}.",

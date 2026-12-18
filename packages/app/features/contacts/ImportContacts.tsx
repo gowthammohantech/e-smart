@@ -25,6 +25,7 @@ import { useCustomFields } from '../customFields/CustomFieldsSection';
 import { CAN_PICK_FILES, pickFile } from '../import/pickFile';
 import { ImportFlow, type ColumnMapping, type ImportColumn } from '../import/ImportFlow';
 import { SampleSheet, type ImportSample } from '../import/SampleSheet';
+import { readXlsx } from '../import/readXlsx';
 
 type Outcome = { index: number; status: 'created' | 'duplicate' | 'invalid'; issues?: { message?: string }[] };
 const KINDS: ImportKind[] = ['customer', 'supplier', 'both', 'general'];
@@ -53,16 +54,51 @@ function useImportKinds() {
       }),
     [hasPurchases, customersOnly, tr],
   );
-  return { kinds, check };
+  return { kinds, check, sample: useMemo(() => sampleFor(kinds), [kinds]) };
 }
-/** A sample of the sheet: every column it reads, named as spreadsheets have them (in English in every language), and one record. */
+
+/**
+ * The import named for who comes in, as the section is (navigation/sectionLabel): Customers on a plan
+ * that only sells (Free, Basic), Customers / Suppliers once it buys too.
+ */
+export function useImportLabels() {
+  const { t: tr } = useTranslation(['contacts']);
+  const customersOnly = !useHasModule('purchases');
+  return useMemo(
+    () => ({
+      title: customersOnly ? tr('contacts:import.titleCustomers') : tr('contacts:import.title'),
+      done: (count: number) => (customersOnly ? tr('contacts:import.doneCustomers', { count }) : tr('contacts:import.done', { count })),
+    }),
+    [customersOnly, tr],
+  );
+}
+/**
+ * A sample of the sheet: every column it reads, named as spreadsheets have them (in English in every
+ * language), and records of each type the plan imports: customers on every plan, then a supplier, a
+ * party that is both and another contact where the plan takes them. Every row imports as it stands
+ * (real GSTIN checksums), so the downloaded sheet can be tried before it is filled in.
+ */
 // Opening Balance and Dr/Cr left out for now, as on the contact form; to bring back later.
 // columns: [..., 'Country', 'Opening Balance', 'Dr/Cr', 'Credit Limit', ...], row: [..., 'India', '12500', 'Dr', '50000', ...]
-const SAMPLE: ImportSample = {
-  columns: ['Name', 'Display Name', 'Code', 'Type', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'Address 2', 'City', 'State', 'PIN Code', 'Country', 'Credit Limit', 'Credit Days', 'Notes'],
-  row: ['Murugan Traders', 'Murugan', 'CUS-001', 'Customer', '33AAACM1234A1ZF', 'AAACM1234A', 'accounts@murugan.in', '9840012345', '12 Anna Salai', 'Teynampet', 'Chennai', 'Tamil Nadu', '600018', 'India', '50000', '30', 'Pays by cheque'],
+const SAMPLE_COLUMNS = ['Name', 'Display Name', 'Code', 'Type', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'Address 2', 'City', 'State', 'PIN Code', 'Country', 'Credit Limit', 'Credit Days', 'Notes'];
+const SAMPLE_ROWS: Record<ImportKind, string[][]> = {
+  customer: [
+    ['Murugan Traders', 'Murugan', 'CUS-001', 'Customer', '33AAACM1234A1ZF', 'AAACM1234A', 'accounts@murugan.in', '9840012345', '12 Anna Salai', 'Teynampet', 'Chennai', 'Tamil Nadu', '600018', 'India', '50000', '30', 'Pays by cheque'],
+    ['Kaveri Agencies', 'Kaveri', 'CUS-002', 'Customer', '29AAKCK4321P1ZZ', 'AAKCK4321P', 'billing@kaveriagencies.in', '9845067890', '88 MG Road', '', 'Bengaluru', 'Karnataka', '560001', 'India', '100000', '45', ''],
+    ['Lakshmi Stores', '', 'CUS-003', 'Customer', '', '', '', '9443012345', '5 Gandhi Road', '', 'Madurai', 'Tamil Nadu', '625001', 'India', '', '0', 'Not registered for GST'],
+  ],
+  supplier: [['Sri Balaji Textiles', 'Balaji', 'SUP-001', 'Supplier', '33AAGFS5678K1ZO', 'AAGFS5678K', 'sales@balajitextiles.in', '9894054321', '45 Mill Road', '', 'Tiruppur', 'Tamil Nadu', '641604', 'India', '', '60', '']],
+  both: [['Ravi Kumar Enterprises', 'RK Enterprises', 'RKE-001', 'Both', '33AABPR9876L1ZZ', 'AABPR9876L', 'ravi@rkenterprises.in', '9787011223', '7 Omalur Main Road', '', 'Salem', 'Tamil Nadu', '636001', 'India', '25000', '30', 'Buys and sells']],
+  general: [['Senthil Properties', '', '', 'Other', '', '', '', '9884055667', '21 TTK Road', 'Alwarpet', 'Chennai', 'Tamil Nadu', '600018', 'India', '', '', 'Office landlord']],
 };
-const SAMPLE_CSV = [SAMPLE.columns.join(','), SAMPLE.row.join(',')].join('\n');
+const sampleFor = (kinds: ImportKind[]): ImportSample => ({
+  columns: SAMPLE_COLUMNS,
+  rows: kinds.flatMap((k) => SAMPLE_ROWS[k]),
+  file: kinds.some(buysFrom) ? 'customers-suppliers-sample' : 'customers-sample',
+});
+const sampleCsv = (sample: ImportSample) => [sample.columns, ...sample.rows].map((r) => r.join(',')).join('\n');
+/** An Excel sheet's first worksheet, read on the device: the template downloaded from the sample comes back as one. */
+const readSheet = async (_fileName: string, base64: string) => readXlsx(base64);
 
 // 'openingBalance', 'openingSide' left out for now (after 'country'); to bring back later.
 const PARTY_FIELDS: ImportField[] = ['name', 'displayName', 'code', 'kind', 'taxId', 'pan', 'email', 'phone', 'line1', 'line2', 'city', 'state', 'postalCode', 'country', 'creditLimit', 'paymentTermsDays', 'notes'];
@@ -90,7 +126,8 @@ function ImportContactsFlow() {
   const currency = useBaseCurrency();
   const contactFields = useCustomFields('party');
   const [kind, setKind] = useState<ImportKind>('customer');
-  const { kinds, check } = useImportKinds();
+  const { kinds, check, sample } = useImportKinds();
+  const labels = useImportLabels();
 
   const fields = useMemo(() => PARTY_FIELDS.map((key) => ({ key, label: tr(`contacts:import.field.${key}`), required: key === 'name' })), [tr]);
   const detect = useCallback((rows: string[][]) => ({ headerRow: 0, mapping: guessColumns(rows[0] ?? []) }), []);
@@ -127,15 +164,15 @@ function ImportContactsFlow() {
 
   return (
     <ImportFlow<PartyRecord>
-      title={tr('contacts:import.title')}
       hint={tr('contacts:import.fileHint')}
-      accept={['.csv']}
+      accept={['.xlsx', '.csv']}
+      parseRemote={readSheet}
       fields={fields}
       detect={detect}
       toRecords={toRecords}
       columns={columns}
       maxRecords={1000}
-      sample={SAMPLE}
+      sample={sample}
       // One type to choose from (Free: customers only) is no choice: not asked, every row is that type.
       options={
         kinds.length > 1 ? (
@@ -162,7 +199,7 @@ function ImportContactsFlow() {
         const res = await send(records, false);
         refreshSoon();
         partiesChanged();
-        toast.show(tr('contacts:import.done', { count: res.created ?? 0 }), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: records.length - (res.created ?? 0) }) });
+        toast.show(labels.done(res.created ?? 0), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: records.length - (res.created ?? 0) }) });
         router.replace('/(app)/(tabs)/parties');
       }}
       confirmLabel={(count) => tr('contacts:import.import', { count })}
@@ -188,7 +225,10 @@ function ImportContactsPaste() {
   const [busy, setBusy] = useState(false);
   // The company's contact fields: columns named after them fill them in.
   const contactFields = useCustomFields('party');
-  const { kinds, check } = useImportKinds();
+  const { kinds, check, sample } = useImportKinds();
+  const labels = useImportLabels();
+  // The paste screen takes CSV only, so its sample has no Excel download.
+  const shown = useMemo(() => ({ ...sample, file: undefined }), [sample]);
 
   // Read on every change: the preview shows what the sheet holds before anything is sent.
   const parsed = useMemo(() => {
@@ -212,7 +252,7 @@ function ImportContactsPaste() {
       if (!dryRun) {
         refreshSoon();
         partiesChanged();
-        toast.show(tr('contacts:import.done', { count: data.created ?? 0 }), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: parsed.rows.length - (data.created ?? 0) }) });
+        toast.show(labels.done(data.created ?? 0), 'success', { icon: 'account-check-outline', detail: tr('contacts:import.skipped', { count: parsed.rows.length - (data.created ?? 0) }) });
         router.replace('/(app)/(tabs)/parties');
       }
     } catch (err) {
@@ -239,7 +279,7 @@ function ImportContactsPaste() {
             <Segmented options={kinds.map((k) => ({ value: k, label: tr(`contacts:kind.${k}`) }))} value={kind} onChange={(v) => { setKind(v as ImportKind); setOutcomes(null); }} />
           </View>
         ) : null}
-        <SampleSheet sample={SAMPLE} />
+        <SampleSheet sample={shown} />
         {CAN_PICK_FILES ? (
           <Button
             title={tr('contacts:import.chooseFile')}
@@ -258,7 +298,7 @@ function ImportContactsPaste() {
           label={tr('contacts:import.paste')}
           value={text}
           onChangeText={(v) => { setText(v); setOutcomes(null); }}
-          placeholder={SAMPLE_CSV}
+          placeholder={sampleCsv(sample)}
           multiline
           autoCapitalize="none"
         />

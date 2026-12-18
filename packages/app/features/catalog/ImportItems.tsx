@@ -17,6 +17,7 @@ import { customFieldColumns, guessItemColumns, itemsFromCsv, type ImportedItem, 
 import type { CustomField } from '@esmart/core/domain/customFields';
 import { ImportFlow, type ColumnMapping, type ImportColumn } from '../import/ImportFlow';
 import { SampleSheet, type ImportSample } from '../import/SampleSheet';
+import { readXlsx } from '../import/readXlsx';
 import { formatMoney, formatPercent } from '@esmart/core/lib/format';
 import { today } from '@esmart/core/lib/date';
 import { api } from '../../remote/api';
@@ -29,20 +30,30 @@ import { useAppStore } from '../../store/appStore';
 import { useCustomFields } from '../customFields/CustomFieldsSection';
 
 type Outcome = { index: number; status: 'created' | 'duplicate' | 'invalid'; issues?: { message?: string }[] };
-/** Every column the sheet reads, in order: its field, its header as spreadsheets have it (in English in every language), and a sample value. */
-const ITEM_COLUMNS: [field: ItemImportField, header: string, sample: string][] = [
-  ['name', 'Name', 'Ball Bearing 6203'],
-  ['sku', 'SKU', 'BRG-6203'],
-  ['type', 'Type', 'Goods'],
-  ['unit', 'Unit', 'Nos'],
-  ['salePrice', 'Sale Price', '250'],
-  ['purchasePrice', 'Purchase Price', '180'],
-  ['taxRate', 'GST %', '18'],
-  ['hsnCode', 'HSN', '84821011'],
-  ['barcode', 'Barcode', '8901234567890'],
-  ['openingStock', 'Opening Stock', '40'],
-  ['reorderLevel', 'Reorder Level', '10'],
-  ['description', 'Description', 'Deep groove ball bearing'],
+/** Every column the sheet reads, in order: its field and its header as spreadsheets have it (in English in every language). */
+const ITEM_COLUMNS: [field: ItemImportField, header: string][] = [
+  ['name', 'Name'],
+  ['sku', 'SKU'],
+  ['type', 'Type'],
+  ['unit', 'Unit'],
+  ['salePrice', 'Sale Price'],
+  ['purchasePrice', 'Purchase Price'],
+  ['taxRate', 'GST %'],
+  ['hsnCode', 'HSN'],
+  ['barcode', 'Barcode'],
+  ['openingStock', 'Opening Stock'],
+  ['reorderLevel', 'Reorder Level'],
+  ['description', 'Description'],
+];
+/**
+ * The sample's records: goods in the units most sheets use (Nos, Kgs, Ltrs) at different GST rates,
+ * and a service under its SAC, with no stock (a service always bills in Nos). Each imports as it stands.
+ */
+const SAMPLE_ITEMS: Partial<Record<ItemImportField, string>>[] = [
+  { name: 'Ball Bearing 6203', sku: 'BRG-6203', type: 'Goods', unit: 'Nos', salePrice: '250', purchasePrice: '180', taxRate: '18', hsnCode: '84821011', barcode: '8901234567890', openingStock: '40', reorderLevel: '10', description: 'Deep groove ball bearing' },
+  { name: 'Basmati Rice', sku: 'RICE-BAS', type: 'Goods', unit: 'Kgs', salePrice: '95', purchasePrice: '78', taxRate: '5', hsnCode: '10063020', barcode: '8901234567906', openingStock: '250', reorderLevel: '50', description: 'Long grain, loose' },
+  { name: 'Engine Oil 20W-40', sku: 'OIL-2040', type: 'Goods', unit: 'Ltrs', salePrice: '420', purchasePrice: '340', taxRate: '18', hsnCode: '27101980', barcode: '', openingStock: '24', reorderLevel: '6', description: '' },
+  { name: 'Machine Servicing', sku: 'SRV-001', type: 'Service', unit: 'Nos', salePrice: '800', purchasePrice: '', taxRate: '18', hsnCode: '998719', barcode: '', openingStock: '', reorderLevel: '', description: 'Labour, per visit' },
 ];
 /**
  * Stock columns, read only where the plan keeps stock (the inventory module: Smart Pro and Business).
@@ -53,14 +64,20 @@ const STOCK_FIELDS: readonly ItemImportField[] = ['openingStock', 'reorderLevel'
 const columnsFor = (tracksStock: boolean) => ITEM_COLUMNS.filter(([field]) => tracksStock || !STOCK_FIELDS.includes(field));
 const itemFields = (tracksStock: boolean): ItemImportField[] => columnsFor(tracksStock).map(([field]) => field);
 
-/** A sample of the sheet: every column it reads and one record; the business's own item fields after them. */
-const itemSample = (custom: CustomField[], tracksStock: boolean): ImportSample => ({
+/**
+ * A sample of the sheet: every column it reads and the sample records; the business's own item fields
+ * after them. `download` offers it as an Excel sheet to fill in (the web flow, which takes .xlsx back).
+ */
+const itemSample = (custom: CustomField[], tracksStock: boolean, download = false): ImportSample => ({
   columns: [...columnsFor(tracksStock).map(([, header]) => header), ...custom.map((f) => f.label)],
-  row: [...columnsFor(tracksStock).map(([, , sample]) => sample), ...custom.map(() => '')],
+  rows: SAMPLE_ITEMS.map((item) => [...columnsFor(tracksStock).map(([field]) => item[field] ?? ''), ...custom.map(() => '')]),
+  ...(download && { file: 'items-sample' }),
 });
+/** An Excel sheet's first worksheet, read on the device: the template downloaded from the sample comes back as one. */
+const readSheet = async (_fileName: string, base64: string) => readXlsx(base64);
 const sampleCsv = (custom: CustomField[], tracksStock: boolean) => {
   const s = itemSample(custom, tracksStock);
-  return [s.columns.join(','), s.row.join(',')].join('\n');
+  return [s.columns, ...s.rows].map((r) => r.join(',')).join('\n');
 };
 /** The hint, with the columns the business's own fields are read from. */
 const withCustomHint = (hint: string, custom: CustomField[], line: (labels: string) => string) => (custom.length ? `${hint} ${line(custom.map((f) => f.label).join(', '))}` : hint);
@@ -119,7 +136,7 @@ function ImportItemsFlow() {
     ],
     [tr, taxRate, tracksStock],
   );
-  const hint = tr(tracksStock ? 'inventory:import.hint' : 'inventory:import.hintNoStock');
+  const hint = tr('inventory:import.fileHint');
 
   const send = async (records: ItemRecord[], dryRun: boolean) => {
     const { data, error } = await api.POST('/companies/{companyId}/items/import', {
@@ -132,15 +149,15 @@ function ImportItemsFlow() {
 
   return (
     <ImportFlow<ItemRecord>
-      title={tr('inventory:import.title')}
       hint={withCustomHint(hint, customFields, (labels) => tr('inventory:import.customColumns', { labels }))}
-      accept={['.csv']}
+      accept={['.xlsx', '.csv']}
+      parseRemote={readSheet}
       fields={fields}
       detect={detect}
       toRecords={toRecords}
       columns={columns}
       maxRecords={1000}
-      sample={itemSample(customFields, tracksStock)}
+      sample={itemSample(customFields, tracksStock, true)}
       onDryRun={async (records) => {
         const res = await send(records, true);
         return {

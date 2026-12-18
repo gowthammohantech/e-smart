@@ -4,7 +4,8 @@
  * record type `T` it builds; bank statements use it, and items can.
  *
  * Props
- * - `title`: the import's name, at the top ("Import a bank statement").
+ * - `title?`: the import's name, at the top ("Import a bank statement"). Left out where the screen's
+ *   own header already says it, so it isn't said twice.
  * - `hint?`: a line under it saying what the file should hold.
  * - `accept`: the file kinds taken, as extensions: ['.csv', '.xlsx'].
  * - `parseRemote?(fileName, base64)`: turns a non-CSV file into rows of text (the
@@ -42,12 +43,13 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
-import { SHOW_SCROLLBAR, WIDE_FORM_MAX_WIDTH, useIsDesktop } from '@esmart/ui/theme/breakpoints';
+import { SHOW_SCROLLBAR, WIDE_FORM_MAX_WIDTH, useBreakpoint } from '@esmart/ui/theme/breakpoints';
 import { Badge } from '@esmart/ui/components/Badge';
 import { Button } from '@esmart/ui/components/Button';
 import { Card } from '@esmart/ui/components/Card';
 import { Cell, DataTable } from '@esmart/ui/components/DataTable';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
+import { Icon } from '@esmart/ui/components/Icon';
 import { PickerField } from '@esmart/ui/components/Field';
 import { FormContainer } from '@esmart/ui/components/Layout';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
@@ -73,7 +75,7 @@ export type ImportColumn<T> = {
 export type DryRunResult = { summary: string; rowFlags?: (string | undefined)[] };
 
 export type ImportFlowProps<T> = {
-  title: string;
+  title?: string;
   hint?: string;
   accept: string[];
   parseRemote?: (fileName: string, base64: string) => Promise<string[][]>;
@@ -114,9 +116,14 @@ export function ImportFlow<T>({
   sample,
 }: ImportFlowProps<T>) {
   const t = useTheme();
-  const desktop = useIsDesktop();
-  // The steps' cards and buttons keep a form's width on a desktop; only the preview table spreads.
+  const breakpoint = useBreakpoint();
+  const desktop = breakpoint !== 'phone';
+  // On a desktop the heading keeps a form's width; the steps take the page's whole width, on a laptop
+  // and a big monitor alike, so the wide sample, the column pickers and the preview fill the screen.
   const narrow = desktop ? { maxWidth: WIDE_FORM_MAX_WIDTH, width: '100%' as const } : undefined;
+  const page = desktop ? { width: '100%' as const } : undefined;
+  // Column pickers: three to a row with the full sidebar's room, two on a tablet.
+  const pickerBasis = breakpoint === 'tablet' ? '45%' : '30%';
   const toast = useToast();
   const { t: tr } = useTranslation(['banking', 'common']);
   const [step, setStep] = useState<0 | 1 | 2>(0);
@@ -204,6 +211,30 @@ export function ImportFlow<T>({
     );
   }
 
+  // Back, Check and Import: on the summary card on a desktop, under the preview on a phone.
+  const actions = (
+    <View style={[{ flexDirection: 'row', gap: t.spacing.md, flexWrap: 'wrap' }, desktop && { justifyContent: 'flex-end' }]}>
+      <Button title={tr('banking:importFlow.back')} variant="ghost" onPress={() => setStep(1)} disabled={!!busy} style={desktop ? undefined : { flex: 1, minWidth: 120 }} />
+      {onDryRun ? (
+        <Button
+          title={tr('banking:importFlow.check')}
+          variant="secondary"
+          onPress={() => void check()}
+          loading={busy === 'check'}
+          disabled={!!busy || !parsed.records.length || tooMany}
+          style={desktop ? undefined : { flex: 1, minWidth: 120 }}
+        />
+      ) : null}
+      <Button
+        title={confirmLabel ? confirmLabel(parsed.records.length) : tr('banking:importFlow.import', { count: parsed.records.length })}
+        onPress={() => void confirm()}
+        loading={busy === 'import'}
+        disabled={!!busy || !parsed.records.length || tooMany || (!!onDryRun && !dry)}
+        style={desktop ? undefined : { flex: 1, minWidth: 120 }}
+      />
+    </View>
+  );
+
   const previewTable = desktop ? (
     <DataTable
       scroll={false}
@@ -271,9 +302,11 @@ export function ImportFlow<T>({
       <ScrollView contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg, paddingBottom: t.spacing.xxxl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={SHOW_SCROLLBAR}>
         <View style={[{ gap: t.spacing.lg }, narrow]}>
           <View style={{ gap: t.spacing.xs }}>
-            <Text variant="h3" weight="700">
-              {title}
-            </Text>
+            {title ? (
+              <Text variant="h3" weight="700">
+                {title}
+              </Text>
+            ) : null}
             {hint ? (
               <Text variant="small" tone="muted">
                 {hint}
@@ -283,34 +316,46 @@ export function ImportFlow<T>({
           <Stepper steps={steps} current={step} />
         </View>
 
+        {/* The file on the left, the sample beside it taking the rest of the row; stacked on a phone. */}
         {step === 0 ? (
-          <Card style={[{ gap: t.spacing.md }, narrow]}>
-            {options}
-            {sample ? <SampleSheet sample={sample} /> : null}
-            <Text variant="small" tone="muted">
-              {tr('banking:importFlow.kinds', { kinds })}
-            </Text>
-            <Button title={picking ? tr('banking:importFlow.reading', { name: picking }) : tr('banking:importFlow.choose')} icon="upload" onPress={() => void choose()} loading={!!picking} disabled={!!picking} fullWidth={!desktop} />
-            {problem ? (
-              <Text variant="caption" tone="bad" role="alert">
-                {problem}
-              </Text>
+          <View style={[desktop ? { flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.lg } : { gap: t.spacing.lg }, page]}>
+            <Card style={[{ gap: t.spacing.md }, desktop && (sample ? { width: 360, flexShrink: 0 } : { flex: 1, maxWidth: WIDE_FORM_MAX_WIDTH })]}>
+              {options}
+              <View style={{ alignItems: 'center', gap: t.spacing.sm, paddingVertical: t.spacing.xl, paddingHorizontal: t.spacing.md, borderWidth: 1, borderStyle: 'dashed', borderColor: t.c.lineStrong, borderRadius: t.radius.md }}>
+                <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.mutedSoft }}>
+                  <Icon name="file-upload-outline" size={24} color={t.c.primary} />
+                </View>
+                <Text variant="small" tone="muted" center>
+                  {tr('banking:importFlow.kinds', { kinds })}
+                </Text>
+                <Button title={picking ? tr('banking:importFlow.reading', { name: picking }) : tr('banking:importFlow.choose')} icon="upload" onPress={() => void choose()} loading={!!picking} disabled={!!picking} fullWidth />
+              </View>
+              {problem ? (
+                <Text variant="caption" tone="bad" role="alert">
+                  {problem}
+                </Text>
+              ) : null}
+            </Card>
+            {sample ? (
+              <Card style={desktop ? { flex: 1, minWidth: 0 } : undefined}>
+                <SampleSheet sample={sample} />
+              </Card>
             ) : null}
-          </Card>
+          </View>
         ) : null}
 
         {step === 1 ? (
-          <View style={[{ gap: t.spacing.lg }, narrow]}>
+          <View style={[{ gap: t.spacing.lg }, page]}>
             <Card style={{ gap: t.spacing.md }}>
               <Text variant="small" tone="muted">
                 {headerRow >= 0 ? tr('banking:importFlow.headerAt', { name: fileName, row: headerRow + 1, count: rows.length - headerRow - 1 }) : tr('banking:importFlow.noHeader', { name: fileName, count: rows.length })}
               </Text>
-              {/* Two fields to a row on a desktop, each with a sample from the file under it. */}
+              {/* Three fields to a row on a desktop (two on a tablet), each with a sample from the file under it. */}
               <View style={desktop ? { flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.md } : { gap: t.spacing.md }}>
                 {fields.map((f) => {
                   const col = mapping[f.key];
                   return (
-                    <View key={f.key} style={desktop ? { flexBasis: '45%', flexGrow: 1 } : undefined}>
+                    <View key={f.key} style={desktop ? { flexBasis: pickerBasis, flexGrow: 1 } : undefined}>
                       <PickerField
                         label={f.label}
                         required={f.required}
@@ -339,29 +384,33 @@ export function ImportFlow<T>({
         ) : null}
 
         {step === 2 ? (
-          <>
-            <Card style={[{ gap: t.spacing.xs }, narrow]}>
-              <Text variant="body" weight="600">
-                {tr('banking:importFlow.counts', { count: parsed.records.length, problems: parsed.errors.length })}
-              </Text>
-              {dry ? (
-                <Text variant="small" tone={flagged ? 'warn' : 'good'} role="status">
-                  {dry.summary}
+          <View style={[{ gap: t.spacing.lg }, page]}>
+            {/* On a desktop the buttons sit on the summary, in reach above a long preview; on a phone they stay under it. */}
+            <Card style={desktop ? { flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg } : { gap: t.spacing.xs }}>
+              <View style={{ flex: desktop ? 1 : undefined, gap: t.spacing.xs }}>
+                <Text variant="body" weight="600">
+                  {tr('banking:importFlow.counts', { count: parsed.records.length, problems: parsed.errors.length })}
                 </Text>
-              ) : onDryRun ? (
-                <Text variant="small" tone="muted">
-                  {tr('banking:importFlow.checkFirst')}
-                </Text>
-              ) : null}
-              {tooMany ? (
-                <Text variant="caption" tone="bad" role="alert">
-                  {tr('banking:importFlow.tooMany', { max: maxRecords })}
-                </Text>
-              ) : null}
+                {dry ? (
+                  <Text variant="small" tone={flagged ? 'warn' : 'good'} role="status">
+                    {dry.summary}
+                  </Text>
+                ) : onDryRun ? (
+                  <Text variant="small" tone="muted">
+                    {tr('banking:importFlow.checkFirst')}
+                  </Text>
+                ) : null}
+                {tooMany ? (
+                  <Text variant="caption" tone="bad" role="alert">
+                    {tr('banking:importFlow.tooMany', { max: maxRecords })}
+                  </Text>
+                ) : null}
+              </View>
+              {desktop ? actions : null}
             </Card>
 
             {parsed.errors.length ? (
-              <View style={[{ gap: t.spacing.sm }, narrow]}>
+              <View style={{ gap: t.spacing.sm }}>
                 <Text variant="caption" tone="muted" weight="600">
                   {tr('banking:importFlow.skipped')}
                 </Text>
@@ -387,27 +436,8 @@ export function ImportFlow<T>({
               </Text>
             ) : null}
 
-            <View style={[{ flexDirection: 'row', gap: t.spacing.md, flexWrap: 'wrap' }, desktop && { justifyContent: 'flex-end' }]}>
-              <Button title={tr('banking:importFlow.back')} variant="ghost" onPress={() => setStep(1)} disabled={!!busy} style={desktop ? undefined : { flex: 1, minWidth: 120 }} />
-              {onDryRun ? (
-                <Button
-                  title={tr('banking:importFlow.check')}
-                  variant="secondary"
-                  onPress={() => void check()}
-                  loading={busy === 'check'}
-                  disabled={!!busy || !parsed.records.length || tooMany}
-                  style={desktop ? undefined : { flex: 1, minWidth: 120 }}
-                />
-              ) : null}
-              <Button
-                title={confirmLabel ? confirmLabel(parsed.records.length) : tr('banking:importFlow.import', { count: parsed.records.length })}
-                onPress={() => void confirm()}
-                loading={busy === 'import'}
-                disabled={!!busy || !parsed.records.length || tooMany || (!!onDryRun && !dry)}
-                style={desktop ? undefined : { flex: 1, minWidth: 120 }}
-              />
-            </View>
-          </>
+            {desktop ? null : actions}
+          </View>
         ) : null}
       </ScrollView>
 
