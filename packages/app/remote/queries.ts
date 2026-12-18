@@ -1002,6 +1002,23 @@ export function useAccountsHub(scope: HubScope, enabled = true) {
   });
 }
 
+export type FilingAnswerItem = Schema<'FilingDue'> & { gstin: string };
+
+/**
+ * Tells the filing reminder whether returns it asked about (due before the business joined, or filed
+ * only on the GST website) were filed. Only the reminder reads it: it closes nothing in the books.
+ * The calendar is asked again after, on every branch.
+ */
+export async function answerFilings(items: FilingAnswerItem[], answer: 'filed' | 'notFiled'): Promise<void> {
+  const companyId = useAppStore.getState().activeCompanyId;
+  if (!companyId || !items.length) return;
+  await api.POST('/companies/{companyId}/hubs/compliance/answers', {
+    params: { path: { companyId } },
+    body: { answer, items: items.map((d) => ({ gstin: d.gstin, kind: d.kind as 'gstr1' | 'gstr3b' | 'pmt06' | 'cmp08' | 'gstr4', period: d.period })) },
+  });
+  await queryClient.invalidateQueries({ queryKey: ['hubs', companyId, 'filings'] });
+}
+
 /** Returns and deposits falling due, GSTR-2B against the books, and TDS still to deposit. */
 export function useFilingsHub(branchId?: string, enabled = true) {
   const companyId = useAppStore((s) => s.activeCompanyId);

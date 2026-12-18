@@ -254,26 +254,117 @@ describe('dashboard', () => {
   });
 
   describe('compliance', () => {
-    it('lists what falls due, and says when 2B is not fetched', async () => {
-      const m = await moneySetup(t);
+    const GSTIN = '27AAPFU0939F1ZV';
+    type Due = { kind: string; period: string; status: string; gstin: string; onPortal?: boolean };
+    /** The calendar as `kind:period:status`, for one business's GSTIN. */
+    const calendarOf = async (m: { c: string; token: string }) => {
       const res = await t.get(`${m.c}/hubs/compliance`, { token: m.token });
       expect(res.status).toBe(200);
-      // 29 Sep 2026, monthly: August's 3B (20 Sep) is late; September's returns fall due in October.
-      const kinds = res.body.calendar.map((d: { kind: string; period: string; status: string; gstin: string }) => `${d.gstin}:${d.kind}:${d.period}:${d.status}`);
-      expect(kinds).toContain('27AAPFU0939F1ZV:gstr3b:082026:overdue');
-      expect(kinds).toContain('27AAPFU0939F1ZV:gstr1:092026:pending');
-      expect(kinds).toContain('27AAPFU0939F1ZV:gstr3b:092026:pending');
-      expect(res.body.itc).toEqual({ gstin: '27AAPFU0939F1ZV', period: '082026', fetched: false });
+      return { body: res.body, rows: (res.body.calendar as Due[]).map((d) => `${d.kind}:${d.period}:${d.status}`) };
+    };
+    const answer = (m: { c: string; token: string }, body: { answer: 'filed' | 'notFiled'; items: { gstin: string; kind: string; period: string }[] }) =>
+      t.post(`${m.c}/hubs/compliance/answers`, body, { token: m.token });
+
+    it('lists what falls due, and says when 2B is not fetched', async () => {
+      const m = await moneySetup(t);
+      // 29 Sep 2026, monthly, and the business joined today. September's returns fall due in October;
+      // August ended before it joined, so August's are asked about rather than shown late.
+      const { body, rows } = await calendarOf(m);
+      expect(rows).toContain('gstr1:092026:pending');
+      expect(rows).toContain('gstr3b:092026:pending');
+      expect(rows).toContain('gstr1:082026:ask');
+      expect(rows).toContain('gstr3b:082026:ask');
+      // July, with nothing in the books, isn't mentioned.
+      expect(rows.filter((r) => r.includes(':072026:'))).toEqual([]);
+      expect(body.canAnswer).toBe(true);
+      expect(body.itc).toEqual({ gstin: GSTIN, period: '082026', fetched: false });
 
       // A return recorded as filed shows filed.
-      await t.deps.db.insert(schema.gstReturns).values({ id: 'gsr_test1', companyId: m.companyId, gstin: '27AAPFU0939F1ZV', returnType: 'gstr3b', period: '082026', status: 'filed' });
-      const after = await t.get(`${m.c}/hubs/compliance`, { token: m.token });
-      expect(after.body.calendar).toContainEqual(expect.objectContaining({ kind: 'gstr3b', period: '082026', status: 'filed' }));
+      await t.deps.db.insert(schema.gstReturns).values({ id: 'gsr_test1', companyId: m.companyId, gstin: GSTIN, returnType: 'gstr3b', period: '082026', status: 'filed' });
+      expect((await calendarOf(m)).rows).toContain('gstr3b:082026:filed');
+
       const basic = await moneySetup(t, 'basic');
-      const sales = await t.get(`${basic.c}/hubs/compliance`, { token: basic.token });
-      expect(sales.status).toBe(200);
+      const sales = await calendarOf(basic);
       expect(sales.body.itc).toBeUndefined();
       expect(sales.body.tdsDue).toBeUndefined();
+    });
+
+    it('asks about the months before joining: only "not yet" makes one late, and "filed" closes nothing', async () => {
+      const m = await moneySetup(t);
+      await calendarOf(m);
+
+      // Not yet: GSTR-1 for August (due 11 Sep) is late.
+      expect((await answer(m, { answer: 'notFiled', items: [{ gstin: GSTIN, kind: 'gstr1', period: '082026' }] })).status).toBe(204);
+      let rows = (await calendarOf(m)).rows;
+      expect(rows).toContain('gstr1:082026:overdue');
+      expect(rows).toContain('gstr3b:082026:ask');
+
+      // A later answer replaces it: filed elsewhere takes both off the reminder.
+      const filed = await answer(m, { answer: 'filed', items: [{ gstin: GSTIN, kind: 'gstr1', period: '082026' }, { gstin: GSTIN, kind: 'gstr3b', period: '082026' }] });
+      expect(filed.status).toBe(204);
+      rows = (await calendarOf(m)).rows;
+      expect(rows).toContain('gstr1:082026:filed');
+      expect(rows).toContain('gstr3b:082026:filed');
+
+      // It records no return and leaves the books open, so old invoices can still be added.
+      const [company] = await t.deps.db.select().from(schema.companies).where(eq(schema.companies.id, m.companyId));
+      expect(company.lockedThroughDate).toBeNull();
+      expect(await t.deps.db.select().from(schema.gstReturns).where(eq(schema.gstReturns.companyId, m.companyId))).toEqual([]);
+
+      // An older month with invoices in the books is asked about too.
+      await issueInvoice(t, m, { date: '2026-06-15' });
+      rows = (await calendarOf(m)).rows;
+      expect(rows).toContain('gstr1:062026:ask');
+      expect(rows).toContain('gstr3b:062026:ask');
+      expect(rows.filter((r) => r.includes(':072026:'))).toEqual([]);
+
+      // Only the business's own GSTINs.
+      expect((await answer(m, { answer: 'filed', items: [{ gstin: '29AABCG4321K1ZM', kind: 'gstr1', period: '082026' }] })).status).toBe(422);
+    });
+
+    it('keeps a late return on the reminder until it is filed, but never calls IFF late', async () => {
+      const m = await moneySetup(t);
+      await calendarOf(m);
+      // Joined in April: June's GSTR-1 (due 11 Jul) is well past six weeks late, and still shown.
+      await t.deps.db.update(schema.gstinTracking).set({ since: '2026-04-01' }).where(eq(schema.gstinTracking.companyId, m.companyId));
+      let rows = (await calendarOf(m)).rows;
+      expect(rows).toContain('gstr1:062026:overdue');
+      expect(rows).toContain('gstr3b:042026:overdue');
+      // March, the month before joining, is asked about; nothing before it is.
+      expect(rows.filter((r) => r.endsWith(':ask')).sort()).toEqual(['gstr1:032026:ask', 'gstr3b:032026:ask']);
+
+      // Under QRMP, an IFF whose date has passed drops off; the next one is due, not late.
+      await t.deps.db.update(schema.companies).set({ returnFrequency: 'qrmp' }).where(eq(schema.companies.id, m.companyId));
+      rows = (await calendarOf(m)).rows;
+      expect(rows).toContain('iff:102026:pending');
+      expect(rows.filter((r) => r.startsWith('iff:') && !r.endsWith(':pending'))).toEqual([]);
+    });
+
+    it('shows Free its GSTR-3B to file on the GST website, and a composition dealer CMP-08', async () => {
+      const free = await moneySetup(t, 'free');
+      const { body } = await calendarOf(free);
+      expect(body.calendar).toContainEqual(expect.objectContaining({ kind: 'gstr3b', period: '092026', status: 'pending', onPortal: true }));
+      expect(body.calendar).toContainEqual(expect.objectContaining({ kind: 'gstr1', period: '092026', status: 'pending' }));
+      expect((body.calendar as Due[]).find((d) => d.kind === 'gstr1' && d.period === '092026')?.onPortal).toBeUndefined();
+
+      // Composition: CMP-08 for the quarter (due 18 Oct) in place of GSTR-1 and GSTR-3B.
+      const m = await moneySetup(t);
+      await t.deps.db.update(schema.companies).set({ compositionScheme: true }).where(eq(schema.companies.id, m.companyId));
+      const comp = await calendarOf(m);
+      expect(comp.body.calendar).toContainEqual(expect.objectContaining({ kind: 'cmp08', period: '092026', due: '2026-10-18', status: 'pending', onPortal: true }));
+      expect(comp.rows.filter((r) => /^(gstr1|gstr3b|iff|pmt06):/.test(r))).toEqual([]);
+
+      // Filed on the GST website, the business says so.
+      expect((await answer(m, { answer: 'filed', items: [{ gstin: GSTIN, kind: 'cmp08', period: '092026' }] })).status).toBe(204);
+      expect((await calendarOf(m)).rows).toContain('cmp08:092026:filed');
+    });
+
+    it('lets only those who work with GST returns answer', async () => {
+      const m = await moneySetup(t);
+      const clerk = await joinTeam(t, m.token, { role: 'sales', companyIds: [m.companyId] });
+      const seen = await calendarOf({ c: m.c, token: clerk.token });
+      expect(seen.body.canAnswer).toBe(false);
+      expect((await answer({ c: m.c, token: clerk.token }, { answer: 'filed', items: [{ gstin: GSTIN, kind: 'gstr1', period: '082026' }] })).status).toBe(403);
     });
   });
 });

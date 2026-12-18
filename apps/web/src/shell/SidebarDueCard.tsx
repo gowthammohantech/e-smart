@@ -9,8 +9,9 @@ import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
 import { businessDate, daysBetween, formatDate } from '@esmart/core/lib/date';
 import { appHref } from '@esmart/app/navigation/menu';
 import { useFilingsHub } from '@esmart/app/remote/queries';
-import { useCanOpen, useDashboardScope } from '@esmart/app/store/selectors';
-import { gstPeriodLabel } from '@esmart/app/features/dashboard/labels';
+import { useActiveCompany, useCanOpen, useDashboardScope } from '@esmart/app/store/selectors';
+import { filingPeriodLabel } from '@esmart/app/features/dashboard/labels';
+import { FilingQuestion, askedGroups } from '@esmart/app/features/dashboard/FilingQuestion';
 import { leaveGuarded } from '@esmart/app/components/useLeaveGuard';
 
 const RETURNS = '/gst/returns';
@@ -39,12 +40,36 @@ export function SidebarDueCard() {
   const target = canOpen(RETURNS) ? RETURNS : canOpen(GSTR1) ? GSTR1 : null;
   const { branchId } = useDashboardScope();
   const q = useFilingsHub(branchId, !!target);
+  const qrmp = useActiveCompany()?.taxRegistration?.returnFrequency === 'qrmp';
   if (!target || !q.data) return null;
 
+  // Returns due before the business joined are asked about first: until answered, the app can't
+  // tell whether they were filed, so they aren't counted as due or late.
+  if (q.data.canAnswer && askedGroups(q.data.calendar, qrmp).length > 0) {
+    return (
+      <View
+        style={{
+          marginTop: t.spacing.sm,
+          padding: t.spacing.md,
+          borderRadius: t.radius.md,
+          borderWidth: 1,
+          borderColor: t.c.line,
+          backgroundColor: t.c.card2,
+          gap: t.spacing.xs,
+        }}
+      >
+        <Text variant="micro" weight="600" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }} numberOfLines={1}>
+          {tr('nav:shell.dueCard.heading')}
+        </Text>
+        <FilingQuestion calendar={q.data.calendar} canAnswer compact />
+      </View>
+    );
+  }
+
   const today = businessDate();
-  // Overdue first, then the nearest date.
+  // Overdue first, then the nearest date. One asked about and not yet answered is neither.
   const open = q.data.calendar
-    .filter((d) => d.status !== 'filed')
+    .filter((d) => d.status === 'pending' || d.status === 'overdue')
     .sort((a, b) => (a.status === 'overdue' ? 0 : 1) - (b.status === 'overdue' ? 0 : 1) || a.due.localeCompare(b.due));
   const next = open[0];
   const more = open.length - 1;
@@ -62,7 +87,7 @@ export function SidebarDueCard() {
         : days === 1
           ? tr('nav:shell.dueCard.tomorrow')
           : tr('nav:shell.dueCard.inDays', { count: days });
-  const period = next ? (next.kind === 'tds' ? formatDate(`${next.period}-01`, 'MMM yyyy') : gstPeriodLabel(next.period)) : '';
+  const period = next ? filingPeriodLabel(next, qrmp) : '';
   const title = next ? tr(`reports:dash.filings.kind.${next.kind}` as 'reports:dash.filings.kind.gstr1') : tr('nav:shell.dueCard.allFiled');
   const label = next ? tr('nav:shell.dueCard.a11y', { title, period, when }) : title;
   // GSTR-1 opens on the card's month (MMYYYY), as a custom range the page reads from its address.
@@ -106,7 +131,14 @@ export function SidebarDueCard() {
         <Text variant="caption" weight={late || soon ? '600' : '500'} style={{ color: late || soon ? accent : t.c.muted }} numberOfLines={1}>
           {[tr('reports:dash.filings.due', { date: formatDate(next.due, 'd MMM') }), when].join(' · ')}
         </Text>
-      ) : (
+      ) : null}
+      {next?.onPortal ? (
+        // Filed on the GST website, not here (GSTR-3B on Free, a composition dealer's returns).
+        <Text variant="caption" tone="muted" numberOfLines={1}>
+          {tr('reports:dash.filings.onPortal')}
+        </Text>
+      ) : null}
+      {next ? null : (
         <Text variant="caption" tone="muted" numberOfLines={2}>
           {tr('nav:shell.dueCard.allFiledHint')}
         </Text>

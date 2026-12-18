@@ -6111,11 +6111,14 @@ paths:
       operationId: getComplianceHub
       summary: What's due to the tax department, and where the credit stands
       description: |
-        Returns and deposits due in the 45 days behind and 60 ahead (GSTR-1 or IFF and GSTR-3B or
-        PMT-06 for each GSTIN, by its filing frequency, and the TDS deposit for a business with a TAN),
-        with whether each was filed as recorded here; the last month's GSTR-2B against the purchase
-        register (on a plan with purchases); and the TDS still to deposit (for a user who sees the books).
-        Informational: it files nothing.
+        Returns and deposits for this and the last financial year up to 60 days ahead (GSTR-1 or IFF and
+        GSTR-3B or PMT-06 for each GSTIN, by its filing frequency, or CMP-08 and GSTR-4 under the composition
+        scheme, and the TDS deposit for a business with a TAN), with where each stands. Counted from the day
+        the business joined, or added the GSTIN: a return for a period after it stays until it is filed; one
+        for a period before it is asked about (`ask`) and is late only when answered "not yet"; one before it
+        with nothing in the books (but the month just before joining) is left out. IFF, being optional, is
+        never late. Also the last month's GSTR-2B against the purchase register (on a plan with purchases),
+        and the TDS still to deposit (for a user who sees the books). Informational: it files nothing.
       parameters:
         - { $ref: '#/components/parameters/BranchIdQuery' }
       responses:
@@ -6125,9 +6128,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [calendar]
+                required: [calendar, canAnswer]
                 properties:
                   calendar: { type: array, items: { $ref: '#/components/schemas/FilingDue' } }
+                  canAnswer: { type: boolean, description: 'Whether this user may answer for the business (answerFilings): owners, admins and accountants' }
                   itc:
                     type: object
                     description: The latest period fetched in the last three months, or last month's when none is
@@ -6160,6 +6164,41 @@ paths:
                             balance: { $ref: '#/components/schemas/Money' }
                             dueDate: { type: string, format: date }
                             overdue: { type: boolean }
+  /companies/{companyId}/hubs/compliance/answers:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    post:
+      tags: [Dashboard]
+      operationId: answerFilings
+      summary: Says whether returns the filing reminder asks about were filed elsewhere
+      description: >-
+        For returns the reminder can't know of: those due before the business joined (`ask` in the
+        calendar), and those filed only on the GST website (`onPortal`). "filed" takes them off the
+        reminder; "notFiled" shows them as due or late. Only the reminder reads it: it records no return
+        and closes nothing in the books, so invoices can still be added for the period. A later answer
+        replaces an earlier one.
+      x-roles: [owner, admin, accountant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer, items]
+              properties:
+                answer: { type: string, enum: [filed, notFiled] }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [gstin, kind, period]
+                    properties:
+                      gstin: { type: string, minLength: 15, maxLength: 15 }
+                      kind: { type: string, enum: [gstr1, gstr3b, pmt06, cmp08, gstr4] }
+                      period: { type: string, pattern: '^(0[1-9]|1[0-2])[0-9]{4}$' }
+      responses:
+        '204': { description: Recorded }
   /companies/{companyId}/search:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
     get:
@@ -10077,12 +10116,18 @@ components:
       type: object
       required: [kind, period, due, optional, status]
       properties:
-        kind: { type: string, enum: [gstr1, iff, gstr3b, pmt06, tds] }
-        period: { type: string, description: 'MMYYYY for GST; yyyy-mm (the month deducted) for TDS' }
+        kind: { type: string, enum: [gstr1, iff, gstr3b, pmt06, cmp08, gstr4, tds] }
+        period: { type: string, description: 'MMYYYY for GST (a quarter''s or year''s last month for CMP-08, a QRMP quarter''s GSTR-1 and GSTR-3B, and GSTR-4); yyyy-mm (the month deducted) for TDS' }
         gstin: { type: string, description: 'The registration it is for; absent for TDS' }
         due: { type: string, format: date }
         optional: { type: boolean, description: 'IFF is a choice under QRMP' }
-        status: { type: string, enum: [filed, pending, overdue], description: 'Filed as recorded here; TDS is filed once the month''s deductions are deposited; PMT-06 shows pending or overdue only' }
+        status:
+          type: string
+          enum: [filed, pending, overdue, ask]
+          description: >-
+            Filed as recorded here, or as the business answered; TDS is filed once the month's deductions are
+            deposited. `ask`: due for a period before the business joined, not yet answered (answerFilings).
+        onPortal: { type: boolean, description: 'Filed on the GST website, not through this app (GSTR-3B on Free, CMP-08, GSTR-4): the business says when it is filed (answerFilings)' }
 
     # ---------------------------------------------------------------- assistant
     LixiChatRequest:

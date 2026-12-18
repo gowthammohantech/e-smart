@@ -4142,15 +4142,40 @@ export interface paths {
         };
         /**
          * What's due to the tax department, and where the credit stands
-         * @description Returns and deposits due in the 45 days behind and 60 ahead (GSTR-1 or IFF and GSTR-3B or
-         *     PMT-06 for each GSTIN, by its filing frequency, and the TDS deposit for a business with a TAN),
-         *     with whether each was filed as recorded here; the last month's GSTR-2B against the purchase
-         *     register (on a plan with purchases); and the TDS still to deposit (for a user who sees the books).
-         *     Informational: it files nothing.
+         * @description Returns and deposits for this and the last financial year up to 60 days ahead (GSTR-1 or IFF and
+         *     GSTR-3B or PMT-06 for each GSTIN, by its filing frequency, or CMP-08 and GSTR-4 under the composition
+         *     scheme, and the TDS deposit for a business with a TAN), with where each stands. Counted from the day
+         *     the business joined, or added the GSTIN: a return for a period after it stays until it is filed; one
+         *     for a period before it is asked about (`ask`) and is late only when answered "not yet"; one before it
+         *     with nothing in the books (but the month just before joining) is left out. IFF, being optional, is
+         *     never late. Also the last month's GSTR-2B against the purchase register (on a plan with purchases),
+         *     and the TDS still to deposit (for a user who sees the books). Informational: it files nothing.
          */
         get: operations["getComplianceHub"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/hubs/compliance/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Says whether returns the filing reminder asks about were filed elsewhere
+         * @description For returns the reminder can't know of: those due before the business joined (`ask` in the calendar), and those filed only on the GST website (`onPortal`). "filed" takes them off the reminder; "notFiled" shows them as due or late. Only the reminder reads it: it records no return and closes nothing in the books, so invoices can still be added for the period. A later answer replaces an earlier one.
+         */
+        post: operations["answerFilings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7985,8 +8010,8 @@ export interface components {
         };
         FilingDue: {
             /** @enum {string} */
-            kind: "gstr1" | "iff" | "gstr3b" | "pmt06" | "tds";
-            /** @description MMYYYY for GST; yyyy-mm (the month deducted) for TDS */
+            kind: "gstr1" | "iff" | "gstr3b" | "pmt06" | "cmp08" | "gstr4" | "tds";
+            /** @description MMYYYY for GST (a quarter's or year's last month for CMP-08, a QRMP quarter's GSTR-1 and GSTR-3B, and GSTR-4); yyyy-mm (the month deducted) for TDS */
             period: string;
             /** @description The registration it is for; absent for TDS */
             gstin?: string;
@@ -7995,10 +8020,12 @@ export interface components {
             /** @description IFF is a choice under QRMP */
             optional: boolean;
             /**
-             * @description Filed as recorded here; TDS is filed once the month's deductions are deposited; PMT-06 shows pending or overdue only
+             * @description Filed as recorded here, or as the business answered; TDS is filed once the month's deductions are deposited. `ask`: due for a period before the business joined, not yet answered (answerFilings).
              * @enum {string}
              */
-            status: "filed" | "pending" | "overdue";
+            status: "filed" | "pending" | "overdue" | "ask";
+            /** @description Filed on the GST website, not through this app (GSTR-3B on Free, CMP-08, GSTR-4): the business says when it is filed (answerFilings) */
+            onPortal?: boolean;
         };
         LixiChatRequest: {
             /** @description The conversation so far, oldest first, ending with the user's question. */
@@ -16478,6 +16505,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         calendar: components["schemas"]["FilingDue"][];
+                        /** @description Whether this user may answer for the business (answerFilings): owners, admins and accountants */
+                        canAnswer: boolean;
                         /** @description The latest period fetched in the last three months, or last month's when none is */
                         itc?: {
                             gstin: string;
@@ -16512,6 +16541,39 @@ export interface operations {
                         };
                     };
                 };
+            };
+        };
+    };
+    answerFilings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    answer: "filed" | "notFiled";
+                    items: {
+                        gstin: string;
+                        /** @enum {string} */
+                        kind: "gstr1" | "gstr3b" | "pmt06" | "cmp08" | "gstr4";
+                        period: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

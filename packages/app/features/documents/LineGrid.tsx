@@ -804,7 +804,9 @@ function GridInput({
       autoCorrect={false}
       accessibilityLabel={label}
       aria-invalid={invalid || undefined}
-      placeholder={placeholder}
+      // A number cell is right-aligned, so an empty one's caret sits after its placeholder ("0|"):
+      // focused, the placeholder goes and the caret stands alone where the figure will be typed.
+      placeholder={numeric && draft !== null ? undefined : placeholder}
       placeholderTextColor={t.c.muted}
       selectTextOnFocus
       style={{

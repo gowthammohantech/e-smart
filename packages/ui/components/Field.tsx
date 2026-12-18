@@ -74,8 +74,11 @@ export function FieldBox({
         if (!disabled && input && !input.isFocused()) input.focus();
       }}
       // Not a control of its own: the input inside is what a keyboard or screen reader reaches.
+      // tabIndex, not only focusable: react-native-web's Pressable sets its own tab index, which
+      // overrides focusable, so the box was a Tab stop of its own and Tab took two presses per field.
       accessible={false}
       focusable={false}
+      tabIndex={-1}
       style={[style, WEB && ({ cursor: disabled ? 'default' : 'text' } as object)]}
     >
       {children}
@@ -537,7 +540,9 @@ export function AmountField({
           // Neither decimal pad has a minus key: iOS needs the punctuation
           // keyboard, Android's numeric keyboard carries the sign.
           keyboardType={allowNegative ? (Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric') : 'decimal-pad'}
-          placeholder={placeholder}
+          // Right-aligned, an empty box's caret sits after its placeholder ("0.00|"): focused, the
+          // placeholder goes and the caret stands alone where the figure will be typed.
+          placeholder={align === 'right' && focused ? undefined : placeholder}
           placeholderTextColor={t.c.muted}
           autoFocus={autoFocus}
           editable={!locked}
