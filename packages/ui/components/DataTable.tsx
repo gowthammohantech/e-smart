@@ -224,6 +224,14 @@ export function DataTable<T>({
   const controlled = onSortChange !== undefined;
   const sort = controlled ? (sortProp ?? null) : localSort;
   const selection = useMemo(() => new Set(selectedKeys ?? []), [selectedKeys]);
+  // The bulk bar sits inside the capped card: when it comes or goes the cap is
+  // let go and measured again, or the bar would take the rows' room and hide them.
+  const barShown = canSelect && selection.size > 0;
+  const [cappedWithBar, setCappedWithBar] = useState(barShown);
+  if (barShown !== cappedWithBar) {
+    setCappedWithBar(barShown);
+    setHeightCap(undefined);
+  }
 
   const [size, setSize] = useState<number | undefined>(
     () => storedPageSize(tableKey, pageSizeOptions) ?? pageSize ?? pageSizeOptions?.[0],

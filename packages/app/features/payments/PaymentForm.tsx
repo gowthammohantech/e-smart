@@ -11,6 +11,7 @@ import { Text } from '@esmart/ui/components/Text';
 import { Card } from '@esmart/ui/components/Card';
 import { Badge } from '@esmart/ui/components/Badge';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
+import { partyLine } from '../contacts/partyLine';
 import { Button } from '@esmart/ui/components/Button';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
@@ -200,7 +201,8 @@ export function PaymentForm({
   // On Receipts the Received for sheet does its own searching.
   const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts, 'active');
   // The services an advance receipt can be for: active items of type service, searched by name, SKU or SAC.
-  const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service');
+  // Services only, asked of the server: filtered here, those past the first 50 items would never show.
+  const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service', 'service');
   const services = (serviceSearch.data ?? []).filter((i): i is typeof i & { id: string } => i.type === 'service' && !!i.id);
   // Under Suppliers on a receipt: money from a supplier's ledger, as picking one there does.
   const addSupplierSource = useAddParty('supplier', (p) => void pickAccount({ key: `party:${p.id}`, label: p.name }));
@@ -367,6 +369,9 @@ export function PaymentForm({
         ? serviceCategory
         : undefined
       : (taxed.find((c) => c.id === advanceTaxId) ?? taxed.find((c) => c.rate === DEFAULT_ADVANCE_RATE) ?? taxed[0]);
+  // The service's rate there, but not in force on the receipt's date (it starts later, or has ended): no GST
+  // is taken, and the rate field says why rather than showing a bare 0%.
+  const serviceRateOff = serviceCategory && serviceCategory.rate > 0 && !taxAvailableOn(serviceCategory, date) ? serviceCategory : undefined;
   // A place of supply not known is taken as another state: IGST, under "Other Territory" (97).
   const pos = advancePos ?? party?.billingAddress?.stateCode;
   const canAdvance = direction === 'received' && !noAdvance && unallocated.minor > 0 && !!company.taxRegistration?.registered && !!taxed.length;
@@ -784,7 +789,9 @@ export function PaymentForm({
         options={services.map((i) => ({ value: i.id, label: i.name, trailing: i.hsnCode || undefined }))}
         value={advanceItem?.id}
         onQueryChange={setServiceQuery}
-        loading={serviceSearch.isFetching}
+        loading={serviceSearch.isFetching && !serviceSearch.isFetchingNextPage}
+        onMore={serviceSearch.more}
+        loadingMore={serviceSearch.isFetchingNextPage}
         onSelect={(id) => {
           const picked = services.find((i) => i.id === id);
           if (!picked) return;
@@ -1253,7 +1260,8 @@ export function PaymentForm({
                   onPress={() => setAdvanceSheet('tax')}
                   icon="percent-outline"
                   disabled={advanceReceipt && !!advanceItem}
-                  hint={advanceReceipt && advanceItem ? tr('sales:payment.advanceRateFromService', { name: advanceItem.name }) : undefined}
+                  hint={advanceReceipt && advanceItem && !serviceRateOff ? tr('sales:payment.advanceRateFromService', { name: advanceItem.name }) : undefined}
+                  error={serviceRateOff && advanceItem ? tr('sales:payment.advanceRateNotOn', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveFrom), ...(serviceRateOff.effectiveTo && serviceRateOff.effectiveTo < date && { context: 'ended', date: formatDate(serviceRateOff.effectiveTo) }) }) : undefined}
                 />
                 <PickerField
                   label={tr('sales:editor.placeOfSupply')}
@@ -1457,9 +1465,11 @@ export function PaymentForm({
             visible={partyOpen}
             onClose={() => setPartyOpen(false)}
             title={tr(direction === 'received' ? 'sales:editor.selectCustomer' : 'sales:editor.selectSupplier')}
-            options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.email ?? p.code }))}
+            options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
             onQueryChange={setPartyQuery}
-            loading={partySearch.isFetching}
+            loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+            onMore={partySearch.more}
+            loadingMore={partySearch.isFetchingNextPage}
             value={partyId}
             onSelect={pickParty}
             footer={<AddPartyButton kind={direction === 'received' ? 'customer' : 'supplier'} onPress={() => addParty(() => setPartyOpen(false))} />}

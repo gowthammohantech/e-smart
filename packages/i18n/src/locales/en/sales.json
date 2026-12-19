@@ -477,6 +477,8 @@
     "serviceAdvanceHint": "GST is due on an advance for services when it is received; the invoice raised later takes it back. Advances for goods carry none.",
     "advanceRate": "GST rate",
     "advanceRateFromService": "The rate of {{name}}; the GST is worked back from the amount at it.",
+    "advanceRateNotOn": "{{name}}, the rate of {{service}}, starts on {{date}}, so no GST is taken on an advance received this day. Date it on or after then, or start {{name}} earlier in Settings → Taxes.",
+    "advanceRateNotOn_ended": "{{name}}, the rate of {{service}}, ended on {{date}}, so no GST is taken on an advance received this day.",
     "applyTo": "Apply to",
     "summary": "Summary",
     "autoAllocateShort": "Auto-allocate",

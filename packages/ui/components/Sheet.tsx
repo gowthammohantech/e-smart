@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Animated,
   Keyboard,
   KeyboardEvent,
   LayoutAnimation,
+  LayoutChangeEvent,
   Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -58,6 +61,8 @@ type Props = {
   desktopAs?: 'dialog' | 'drawer';
   /** Desktop width: a dialog defaults to 520, a drawer to 480. */
   desktopWidth?: number;
+  /** Scrolled near the bottom of the body, or a body too short to scroll: a list that comes in pages asks for its next. */
+  onEndReached?: () => void;
 };
 
 /**
@@ -83,10 +88,15 @@ export function Sheet({
   ownToasts = false,
   desktopAs = 'dialog',
   desktopWidth,
+  onEndReached,
 }: Props) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const insets = useSafeAreaInsets();
+  // The body's own height and its content's, for onEndReached: whichever is measured last checks.
+  const bodyHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const short = () => !!bodyHeight.current && !!contentHeight.current && contentHeight.current <= bodyHeight.current + 400;
   const desktop = useIsDesktop();
   const drawer = desktop && desktopAs === 'drawer';
   const dialog = desktop && !drawer;
@@ -275,6 +285,24 @@ export function Sheet({
             // blurs the focused field, including the one a browser fires when new search results make
             // the list shorter, which took the cursor out of the search box mid-word.
             keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
+            {...(scroll && onEndReached
+              ? {
+                  scrollEventThrottle: 100,
+                  onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+                    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+                    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 400) onEndReached();
+                  },
+                  onLayout: (e: LayoutChangeEvent) => {
+                    bodyHeight.current = e.nativeEvent.layout.height;
+                    if (short()) onEndReached();
+                  },
+                  // A page that doesn't fill the body leaves nothing to scroll: the next is asked for at once.
+                  onContentSizeChange: (_w: number, h: number) => {
+                    contentHeight.current = h;
+                    if (short()) onEndReached();
+                  },
+                }
+              : null)}
           >
             {children}
           </Body>

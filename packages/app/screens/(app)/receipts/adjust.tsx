@@ -26,6 +26,7 @@ import { refreshSoon } from '../../../remote/refresh';
 import { useDebounced } from '../../../components/useDebounced';
 import { useBaseCurrency, useHasModule, useParties } from '../../../store/selectors';
 import { ListSkeleton } from '../../../components/ScreenSkeleton';
+import { partyLine } from '../../../features/contacts/partyLine';
 import { Skeleton } from '@esmart/ui/components/Skeleton';
 
 type Side = 'customer' | 'supplier';
@@ -346,9 +347,11 @@ export default function AdjustAdvances() {
         title={tr('books:adjust.party')}
         // The server lists those holding an advance or credit; not filtered on their advance here, which an
         // opening balance owed takes first and so reads 0 though a receipt is still there to adjust.
-        options={(search.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.code }))}
+        options={(search.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
         onQueryChange={setQuery}
-        loading={search.isFetching}
+        loading={search.isFetching && !search.isFetchingNextPage}
+        onMore={search.more}
+        loadingMore={search.isFetchingNextPage}
         value={partyId}
         onSelect={(id) => {
           setPartyId(id);

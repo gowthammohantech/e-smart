@@ -63,6 +63,7 @@ import {
 } from '../../store/selectors';
 import { hasVehicles, saleTdsOnPlan, tcsOnPlan } from '@esmart/core/domain/plan';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
+import { partyLine } from '../contacts/partyLine';
 import { useCostCentres } from '../../store/books';
 import { addChargeName, useChargeNames } from '../../remote/chargeNames';
 import { describeError } from '../../remote/errors';
@@ -506,11 +507,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const [itemQuery, setItemQuery] = useState('');
   // Pickers list active parties only, for a new document or an existing one: an inactive one is never picked again.
   const partySearch = usePartySearch(isPurchase ? 'supplier' : 'customer', useDebounced(partyQuery), partyOpen, 'active');
-  const itemSearch = useItemSearch(useDebounced(itemQuery), itemOpen && !((isReturn || kind === 'creditNote') && draft.sourceDocumentId));
+  // Products and services on tabs of their own in the picker, All showing both. Each tab asks the
+  // server for its own type, so it lists all of them, not only those among the first page of items.
+  const [itemTab, setItemTab] = useState<'all' | 'goods' | 'service'>('all');
+  const itemSearch = useItemSearch(useDebounced(itemQuery), itemOpen && !((isReturn || kind === 'creditNote') && draft.sourceDocumentId), itemTab === 'all' ? undefined : itemTab);
   const partyOptions = partySearch.data ?? [];
   // Looked up in the store, where the search keeps what it found, for stock and opening-date checks.
-  // Products and services on tabs of their own in the picker, All showing both.
-  const [itemTab, setItemTab] = useState<'all' | 'goods' | 'service'>('all');
+  // Still filtered by type: a tab just switched to shows the last tab's rows until its own arrive.
   const itemOptions = useMemo(() => {
     const byId = new Map(items.map((i) => [i.id, i]));
     return (itemSearch.data ?? [])
@@ -2790,7 +2793,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           options={partyOptions.map((p) => ({
             value: p.id!,
             label: p.name ?? '',
-            description: [p.displayName, p.taxId, p.phone].filter(Boolean).join(' · '),
+            description: partyLine(p),
             trailing: p.currency && p.currency !== baseCurrency ? p.currency : undefined,
             // On credit hold: shown dimmed, and picking says why.
             ...(holdKind && !isPurchase && onCreditHold(p, p.outstanding?.minor ?? 0)
@@ -2801,7 +2804,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               : {}),
           }))}
           onQueryChange={setPartyQuery}
-          loading={partySearch.isFetching}
+          loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+          onMore={partySearch.more}
+          loadingMore={partySearch.isFetchingNextPage}
           value={draft.partyId}
           onSelect={pickParty}
           searchPlaceholder={tr(isPurchase ? 'sales:editor.searchSuppliers' : 'sales:editor.searchCustomers')}
@@ -2853,7 +2858,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 }))
           }
           onQueryChange={sourceDoc ? undefined : setItemQuery}
-          loading={!sourceDoc && itemSearch.isFetching}
+          loading={!sourceDoc && itemSearch.isFetching && !itemSearch.isFetchingNextPage}
+          onMore={sourceDoc ? undefined : itemSearch.more}
+          loadingMore={!sourceDoc && itemSearch.isFetchingNextPage}
           // Lines picked from a source document have no tabs; the catalogue does.
           tabs={
             sourceDoc

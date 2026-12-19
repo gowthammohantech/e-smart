@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
-import { Button } from '@esmart/ui/components/Button';
 import { formatPercent } from '@esmart/core/lib/format';
 import { searchHsn, type HsnMatch } from '../../remote/reference';
 
 /**
  * The HSN/SAC master, listed as soon as it opens and narrowed as it is typed (by code or description),
- * for the item forms on a phone and a desktop alike. 50 codes at a time, in code order, with Load more
- * for the next 50. Picking a row hands the match back; the form takes its code.
+ * for the item forms on a phone and a desktop alike. 50 codes at a time, in code order, the next 50
+ * coming as the list is scrolled to its end. Picking a row hands the match back; the form takes its code.
  */
 export function HsnSearchSheet({ visible, onClose, value, onPick }: { visible: boolean; onClose: () => void; value?: string; onPick: (match: HsnMatch) => void }) {
   const { t: tr } = useTranslation(['inventory', 'common']);
@@ -87,12 +86,9 @@ export function HsnSearchSheet({ visible, onClose, value, onPick }: { visible: b
       }}
       onQueryChange={setQuery}
       loading={loading}
+      onMore={nextCursor && !loading ? loadMore : undefined}
+      loadingMore={loadingMore}
       emptyMessage={tr(query.trim() ? 'inventory:form.hsnNoMatch' : 'inventory:form.hsnTypeToSearch')}
-      footer={
-        nextCursor && !loading ? (
-          <Button title={tr('common:documentList.loadMore')} variant="ghost" size="sm" loading={loadingMore} onPress={loadMore} style={{ alignSelf: 'center' }} />
-        ) : undefined
-      }
     />
   );
 }

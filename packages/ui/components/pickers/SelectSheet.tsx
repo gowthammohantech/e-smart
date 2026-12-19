@@ -120,6 +120,8 @@ export function SelectSheet({
   tabs,
   tab,
   onTabChange,
+  onMore,
+  loadingMore,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -152,6 +154,9 @@ export function SelectSheet({
   tabs?: { key: string; label: string }[];
   tab?: string;
   onTabChange?: (key: string) => void;
+  /** A list searched on the server that has more rows than it sent: asked for as the list is scrolled to its end. */
+  onMore?: () => void;
+  loadingMore?: boolean;
 }) {
   const t = useTheme();
   const desktop = useIsDesktop();
@@ -454,6 +459,7 @@ export function SelectSheet({
       // On a desktop a list worth searching opens down the right edge, beside the form it fills;
       // a handful of options is a small dialog.
       desktopAs="drawer"
+      onEndReached={onMore}
       header={
         showSearch || tabs?.length ? (
           <View style={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm, gap: t.spacing.sm }}>
@@ -608,6 +614,8 @@ export function SelectSheet({
         })
       )}
       {filtered.length > 0 ? createRow : null}
+      {/* The next page comes by itself as the end is scrolled to (or when the list is too short to scroll). */}
+      {filtered.length > 0 && loadingMore ? <ActivityIndicator color={t.c.muted} style={{ padding: t.spacing.lg }} /> : null}
     </Sheet>
   );
 }

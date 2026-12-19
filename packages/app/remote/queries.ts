@@ -129,39 +129,56 @@ export function keep(entityType: keyof typeof COLLECTIONS, companyId: string, ro
   applyChanges(changed.map((r) => ({ companyId, entityType, entityId: r.id, op: 'upsert', data: r })));
 }
 
-/** Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), 50 at most; `status` keeps only active (or inactive) ones. */
+/**
+ * Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), A to Z, 50 at a
+ * time: `more` brings the next 50. `status` keeps only active (or inactive) ones.
+ */
 export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit' | 'advance') {
   const companyId = useAppStore((s) => s.activeCompanyId);
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['parties', companyId, 'search', kind ?? '', q.trim(), status ?? '', holding ?? ''],
     enabled: enabled && !!companyId,
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/companies/{companyId}/parties', { params: { path: { companyId }, query: { kind, status, holding, q: q.trim() || undefined, limit: PAGE } }, signal });
-      const rows = data?.data ?? [];
-      keep('party', companyId, rows);
-      return rows;
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/parties', { params: { path: { companyId }, query: { kind, status, holding, q: q.trim() || undefined, limit: PAGE, cursor: pageParam } }, signal });
+      keep('party', companyId, data?.data ?? []);
+      return { rows: data?.data ?? [], nextCursor: data?.nextCursor ?? undefined };
     },
+    getNextPageParam: (last) => last.nextCursor,
     // Asked again each time the picker opens: keeping results in the store marks nothing stale.
     staleTime: 0,
     placeholderData: keepWithin(companyId),
   });
+  const data = useMemo(() => query.data?.pages.flatMap((p) => p.rows), [query.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const more = hasNextPage ? () => void (isFetchingNextPage || fetchNextPage()) : undefined;
+  return { ...query, data, more };
 }
 
-/** Active items matching what's typed (name, SKU, barcode, HSN), 50 at most. */
-export function useItemSearch(q: string, enabled = true) {
+/**
+ * Active items matching what's typed (name, SKU, barcode, HSN), A to Z, 50 at a time: `more` brings
+ * the next 50. Given a type, only goods or only services are asked for, so a services tab lists every
+ * service rather than the few among the first 50 items.
+ */
+export function useItemSearch(q: string, enabled = true, type?: 'goods' | 'service') {
   const companyId = useAppStore((s) => s.activeCompanyId);
-  return useQuery({
-    queryKey: ['items', companyId, 'search', q.trim()],
+  const query = useInfiniteQuery({
+    queryKey: ['items', companyId, 'search', q.trim(), type ?? ''],
     enabled: enabled && !!companyId,
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/companies/{companyId}/items', { params: { path: { companyId }, query: { status: 'active', q: q.trim() || undefined, limit: PAGE } }, signal });
-      const rows = data?.data ?? [];
-      keep('item', companyId, rows);
-      return rows;
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/items', { params: { path: { companyId }, query: { status: 'active', type, q: q.trim() || undefined, limit: PAGE, cursor: pageParam } }, signal });
+      keep('item', companyId, data?.data ?? []);
+      return { rows: data?.data ?? [], nextCursor: data?.nextCursor ?? undefined };
     },
+    getNextPageParam: (last) => last.nextCursor,
     staleTime: 0,
     placeholderData: keepWithin(companyId),
   });
+  const data = useMemo(() => query.data?.pages.flatMap((p) => p.rows), [query.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const more = hasNextPage ? () => void (isFetchingNextPage || fetchNextPage()) : undefined;
+  return { ...query, data, more };
 }
 
 /**

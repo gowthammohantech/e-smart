@@ -212,6 +212,7 @@
     "datesLocked_one": "Used on {{count}} item or document, so its dates can't change",
     "datesLocked_other": "Used on {{count}} items or documents, so its dates can't change",
     "newRateFrom": "The new rate starts on this day, after the current one; earlier documents keep the old rate.",
+    "earlierOnly": "It's in use, so it can only start earlier: documents already made keep their tax, and the days before gain this rate.",
     "description": "Description",
     "descriptionPlaceholder": "What this slab covers",
     "deleteMessage": "Existing documents keep the rate they were issued with. Items using it will need a new rate.",

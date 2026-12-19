@@ -33,6 +33,7 @@ import { ListSkeleton, MoreRowsSkeleton } from '../../components/ScreenSkeleton'
 import { LoadingView } from '../../components/LoadingView';
 import { Skeleton } from '@esmart/ui/components/Skeleton';
 import { AddPartyButton, useAddParty } from '../contacts/AddPartyButton';
+import { partyLine } from '../contacts/partyLine';
 
 /** Raised against one invoice or bill: returns, and credit and debit notes. */
 type AgainstSource = 'salesReturn' | 'purchaseReturn' | 'creditNote' | 'debitNote' | 'supplierCreditNote' | 'supplierDebitNote';
@@ -316,11 +317,13 @@ function SourceList({ kind }: { kind: AgainstSource }) {
         visible={partyOpen}
         onClose={() => setPartyOpen(false)}
         title={tr(purchase ? 'sales:returnPicker.supplier' : 'sales:returnPicker.customer')}
-        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name ?? '', description: [p.displayName, p.taxId, p.phone].filter(Boolean).join(' · ') }))}
+        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name ?? '', description: partyLine(p) }))}
         value={partyId}
         onSelect={setPartyId}
         onQueryChange={setPartyQuery}
-        loading={partySearch.isFetching}
+        loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+        onMore={partySearch.more}
+        loadingMore={partySearch.isFetchingNextPage}
         footer={<AddPartyButton kind={purchase ? 'supplier' : 'customer'} onPress={() => addParty(() => setPartyOpen(false))} />}
       />
 

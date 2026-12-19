@@ -48,13 +48,17 @@ const ITEM_COLUMNS: [field: ItemImportField, header: string][] = [
 /**
  * The sample's records: goods in the units most sheets use (Nos, Kgs, Ltrs) at different GST rates,
  * and a service under its SAC, with no stock (a service always bills in Nos). Each imports as it stands.
+ * Written as spreadsheet rows in ITEM_COLUMNS order: sample cell values, in English like the headers.
  */
-const SAMPLE_ITEMS: Partial<Record<ItemImportField, string>>[] = [
-  { name: 'Ball Bearing 6203', sku: 'BRG-6203', type: 'Goods', unit: 'Nos', salePrice: '250', purchasePrice: '180', taxRate: '18', hsnCode: '84821011', barcode: '8901234567890', openingStock: '40', reorderLevel: '10', description: 'Deep groove ball bearing' },
-  { name: 'Basmati Rice', sku: 'RICE-BAS', type: 'Goods', unit: 'Kgs', salePrice: '95', purchasePrice: '78', taxRate: '5', hsnCode: '10063020', barcode: '8901234567906', openingStock: '250', reorderLevel: '50', description: 'Long grain, loose' },
-  { name: 'Engine Oil 20W-40', sku: 'OIL-2040', type: 'Goods', unit: 'Ltrs', salePrice: '420', purchasePrice: '340', taxRate: '18', hsnCode: '27101980', barcode: '', openingStock: '24', reorderLevel: '6', description: '' },
-  { name: 'Machine Servicing', sku: 'SRV-001', type: 'Service', unit: 'Nos', salePrice: '800', purchasePrice: '', taxRate: '18', hsnCode: '998719', barcode: '', openingStock: '', reorderLevel: '', description: 'Labour, per visit' },
+const SAMPLE_ROWS: string[][] = [
+  ['Ball Bearing 6203', 'BRG-6203', 'Goods', 'Nos', '250', '180', '18', '84821011', '8901234567890', '40', '10', 'Deep groove ball bearing'],
+  ['Basmati Rice', 'RICE-BAS', 'Goods', 'Kgs', '95', '78', '5', '10063020', '8901234567906', '250', '50', 'Long grain, loose'],
+  ['Engine Oil 20W-40', 'OIL-2040', 'Goods', 'Ltrs', '420', '340', '18', '27101980', '', '24', '6', ''],
+  ['Machine Servicing', 'SRV-001', 'Service', 'Nos', '800', '', '18', '998719', '', '', '', 'Labour, per visit'],
 ];
+const SAMPLE_ITEMS: Partial<Record<ItemImportField, string>>[] = SAMPLE_ROWS.map((row) =>
+  Object.fromEntries(ITEM_COLUMNS.map(([field], i) => [field, row[i] ?? ''])),
+);
 /**
  * Stock columns, read only where the plan keeps stock (the inventory module: Smart Pro and Business).
  * On Free and Smart Basic items keep no stock, as the item form shows no stock fields, so the import
