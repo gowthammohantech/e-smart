@@ -27,4 +27,18 @@ CREATE TABLE IF NOT EXISTS "filing_answers" (
 DO $$ BEGIN
   ALTER TABLE "filing_answers" ADD CONSTRAINT "filing_answers_company_id_fkey" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id");
 EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+-- Row-level security, as every company table has it (0061, docs/database/rls.md). Both primary keys
+-- lead with company_id, which indexes the column the policies read.
+ALTER TABLE "gstin_tracking" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "gstin_tracking" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+DO $$ BEGIN
+  CREATE POLICY "tenant" ON "gstin_tracking" FOR ALL USING ("company_id" = ANY (app_company_ids())) WITH CHECK ("company_id" = ANY (app_company_ids()));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;--> statement-breakpoint
+ALTER TABLE "filing_answers" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "filing_answers" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+DO $$ BEGIN
+  CREATE POLICY "tenant" ON "filing_answers" FOR ALL USING ("company_id" = ANY (app_company_ids())) WITH CHECK ("company_id" = ANY (app_company_ids()));
+EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;

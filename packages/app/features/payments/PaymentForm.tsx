@@ -1261,7 +1261,7 @@ export function PaymentForm({
                   icon="percent-outline"
                   disabled={advanceReceipt && !!advanceItem}
                   hint={advanceReceipt && advanceItem && !serviceRateOff ? tr('sales:payment.advanceRateFromService', { name: advanceItem.name }) : undefined}
-                  error={serviceRateOff && advanceItem ? tr('sales:payment.advanceRateNotOn', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveFrom), ...(serviceRateOff.effectiveTo && serviceRateOff.effectiveTo < date && { context: 'ended', date: formatDate(serviceRateOff.effectiveTo) }) }) : undefined}
+                  error={serviceRateOff && advanceItem ? (serviceRateOff.effectiveTo && serviceRateOff.effectiveTo < date ? tr('sales:payment.advanceRateNotOnEnded', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveTo) }) : tr('sales:payment.advanceRateNotOn', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveFrom) })) : undefined}
                 />
                 <PickerField
                   label={tr('sales:editor.placeOfSupply')}
