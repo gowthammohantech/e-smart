@@ -165,6 +165,18 @@ describe('GspRouter', () => {
     expect(router.gateway).toBe('whitebooks');
     expect(router.gatewayFor(undefined)).toBe(router.gatewayFor('whitebooks'));
   });
+
+  it('names the register a lookup asks: the company’s own target, else the default target', () => {
+    const onWhitebooks = new GspRouter(config({ TAXATION_GSP_PROVIDER_CODE: 'WHITE_BOOKS_GSP', TAXATION_GSP_ENVIRONMENT: 'sandbox' }), { transport: bothGateways().transport });
+    expect(onWhitebooks.lookupTargetFor()).toEqual({ gateway: 'whitebooks', environment: 'sandbox' });
+    expect(onWhitebooks.lookupTargetFor({ gateway: 'adaequare', environment: 'production' })).toEqual({ gateway: 'adaequare', environment: 'production' });
+    expect(onWhitebooks.lookupIsSandbox()).toBe(true);
+    expect(onWhitebooks.lookupIsSandbox({ gateway: 'adaequare', environment: 'production' })).toBe(false);
+
+    const onAdaequare = new GspRouter(config({ TAXATION_GSP_PROVIDER_CODE: 'ADAEQUARE_GSP', TAXATION_GSP_ENVIRONMENT: 'production' }), { transport: bothGateways().transport });
+    expect(onAdaequare.lookupTargetFor()).toEqual({ gateway: 'adaequare', environment: 'production' });
+    expect(onAdaequare.lookupTargetFor({ gateway: 'whitebooks', environment: 'sandbox' })).toEqual({ gateway: 'whitebooks', environment: 'sandbox' });
+  });
 });
 
 describe('parseGspGateway', () => {

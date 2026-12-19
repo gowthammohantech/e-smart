@@ -67,7 +67,6 @@ export default defineRailway((ctx) => {
     // variables are blank is listed there but cannot be chosen. No sandbox switch exists any more.
     TAXATION_GSP_PROVIDER_CODE: preserve(),
     TAXATION_GSP_ENVIRONMENT: preserve(),
-    TAXATION_GSTIN_LOOKUP_TARGET: preserve(),
     TAXATION_ADAEQUARE_PRODUCTION_BASE_URL: preserve(),
     TAXATION_ADAEQUARE_PRODUCTION_APP_ID: preserve(),
     TAXATION_ADAEQUARE_PRODUCTION_APP_SECRET: preserve(),

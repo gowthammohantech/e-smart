@@ -148,28 +148,19 @@ export const referenceHandlers = defineHandlers({
       target = company ? parseGspTarget(company.provider, company.environment) : undefined;
     }
 
-    // The cache is shared by every company and keyed by GSTIN alone, so it only holds the deployment's register.
-    // A company with its own GSP neither reads from it nor writes to it, or one GSP's answer would stand in for another's.
+    // The cache is keyed by GSTIN and by the register that answered (gateway + environment). Only the row from the
+    // register this lookup would ask now is read, so a sandbox's sample answer never stands in for a live one, nor
+    // one gateway's for another's. Every answer is saved under the register that gave it.
+    const source = ctx.deps.providers.gstin.source(target);
     const G = schema.gstinLookups;
-    if (!target) {
-      const [cached] = await ctx.db.select().from(G).where(eq(G.gstin, gstin));
-      if (cached && ctx.now.getTime() - cached.fetchedAt.getTime() < GSTIN_CACHE_MS) return gstinToWire(cached);
-    }
+    const [cached] = await ctx.db
+      .select()
+      .from(G)
+      .where(and(eq(G.gstin, gstin), eq(G.gspProvider, source.provider), eq(G.gspEnvironment, source.environment)));
+    if (cached && ctx.now.getTime() - cached.fetchedAt.getTime() < GSTIN_CACHE_MS) return gstinToWire(cached);
 
     const found = await ctx.deps.providers.gstin.lookup(gstin, target);
     if (!found) throw notFound('GSTIN');
-    if (target) {
-      return gstinToWire({
-        gstin,
-        legalName: found.legalName.slice(0, 200),
-        tradeName: found.tradeName?.slice(0, 200) ?? null,
-        status: found.status,
-        registrationType: found.registrationType,
-        stateCode: gstin.slice(0, 2),
-        address: { ...found.address, registeredOn: found.registeredOn } satisfies CachedAddress,
-        fetchedAt: ctx.now,
-      });
-    }
     const values = {
       legalName: found.legalName.slice(0, 200),
       tradeName: found.tradeName?.slice(0, 200) ?? null,
@@ -181,8 +172,8 @@ export const referenceHandlers = defineHandlers({
     };
     const [row] = await ctx.db
       .insert(G)
-      .values({ gstin, ...values })
-      .onConflictDoUpdate({ target: G.gstin, set: values })
+      .values({ gstin, gspProvider: source.provider, gspEnvironment: source.environment, ...values })
+      .onConflictDoUpdate({ target: [G.gstin, G.gspProvider, G.gspEnvironment], set: values })
       .returning();
     return gstinToWire(row);
   },

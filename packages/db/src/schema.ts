@@ -1832,8 +1832,14 @@ export const units = pgTable("units", {
 	decimals: smallint().default(0).notNull(),
 });
 
+// One row per GSTIN per register that answered it: a sandbox's sample answer never stands in for a live one,
+// nor one gateway's for another's. A lookup reads only the row from the register it would ask now.
 export const gstinLookups = pgTable("gstin_lookups", {
-	gstin: varchar({ length: 15 }).primaryKey().notNull(),
+	gstin: varchar({ length: 15 }).notNull(),
+	// Who answered: `adaequare` or `whitebooks` (as companies.gsp_provider spells it), or `simulator` in development.
+	gspProvider: varchar("gsp_provider", { length: 20 }).notNull(),
+	// `sandbox` or `production` (`simulator` for the simulator).
+	gspEnvironment: varchar("gsp_environment", { length: 20 }).notNull(),
 	legalName: varchar("legal_name", { length: 200 }),
 	tradeName: varchar("trade_name", { length: 200 }),
 	status: varchar({ length: 20 }),
@@ -1841,7 +1847,9 @@ export const gstinLookups = pgTable("gstin_lookups", {
 	stateCode: varchar("state_code", { length: 2 }),
 	address: jsonb(),
 	fetchedAt: timestamp("fetched_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
-});
+}, (table) => [
+	primaryKey({ columns: [table.gstin, table.gspProvider, table.gspEnvironment], name: "gstin_lookups_pkey" }),
+]);
 
 export const accounts = pgTable("accounts", {
 	id: varchar({ length: 40 }).primaryKey().notNull(),

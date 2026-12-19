@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import type { Db } from '@esmart/db';
 import type { Config } from '../config';
 import { featureUnavailable, upstream } from '../http/errors';
-import { createGspRouter, GspConfigError, type GspGateway } from './gsp';
+import { createGspRouter, GspConfigError, type GspRouter } from './gsp';
 import { toGstinRecord } from './gsp/taxpayer';
 import type { GspTarget } from './gsp/provider-name';
 import { GspAuthError, GspRequestError } from './gsp/transport';
@@ -23,6 +23,13 @@ export type GstinRecord = {
   registeredOn?: string;
 };
 
+/**
+ * The register that answers a GSTIN lookup: the GSP gateway (`adaequare`, `whitebooks`, spelt as `companies.gsp_provider`)
+ * and its environment (`sandbox`, `production`); `simulator` / `disabled` for the stand-ins. Cached answers are kept per
+ * source, so one register's answer is never served where another would be asked.
+ */
+export type GstinSource = { provider: string; environment: string };
+
 export type PincodeRecord = { pincode: string; city: string; stateCode: string };
 export type RoadDistance = { distanceKm: number; source: 'ewb-portal' | 'maps' };
 
@@ -38,6 +45,8 @@ export interface GstinProvider {
    * `target` is the GSP a company was set up with; without it the deployment's own register answers.
    */
   lookup(gstin: string, target?: GspTarget): Promise<GstinRecord | null>;
+  /** Who `lookup(…, target)` would ask: exactly the register that answers it, no call made. */
+  source(target?: GspTarget): GstinSource;
   /** City and state for a PIN code the local directory doesn't have yet. */
   pincode(pincode: string): Promise<PincodeRecord | null>;
   /** Approximate road distance between two PIN codes, capped at the e-way bill maximum. */
@@ -276,6 +285,10 @@ class SimulatedGstinProvider implements GstinProvider {
 
   constructor(private readonly db: Db) {}
 
+  source(): GstinSource {
+    return { provider: 'simulator', environment: 'simulator' };
+  }
+
   async lookup(raw: string): Promise<GstinRecord | null> {
     const gstin = normalizeGstin(raw);
     if (!isValidGstin(gstin)) return null;
@@ -304,6 +317,9 @@ class SimulatedGstinProvider implements GstinProvider {
  */
 class DisabledGstinProvider implements GstinProvider {
   readonly name = 'disabled';
+  source(): GstinSource {
+    return { provider: 'disabled', environment: 'disabled' };
+  }
   private unavailable(): never {
     throw featureUnavailable('GSTIN lookup is not available yet. Enter the details by hand.');
   }
@@ -331,7 +347,12 @@ class GspGstinProvider implements GstinProvider {
   readonly name = 'gsp';
   private readonly unsupported = new DisabledGstinProvider();
 
-  constructor(private readonly gateway: GspGateway) {}
+  constructor(private readonly gateway: GspRouter) {}
+
+  source(target?: GspTarget): GstinSource {
+    const { gateway, environment } = this.gateway.lookupTargetFor(target);
+    return { provider: gateway, environment };
+  }
 
   async lookup(raw: string, target?: GspTarget): Promise<GstinRecord | null> {
     const gstin = normalizeGstin(raw);
@@ -349,7 +370,7 @@ class GspGstinProvider implements GstinProvider {
       throw err;
     }
     // A register record the app cannot read as a taxpayer (no legal name) is no answer at all.
-    return record ? toGstinRecord(record, gstin, { sandbox: this.gateway.lookupIsSandbox?.(target) === true }) : null;
+    return record ? toGstinRecord(record, gstin, { sandbox: this.gateway.lookupIsSandbox(target) }) : null;
   }
 
   pincode(): Promise<PincodeRecord | null> {
@@ -376,6 +397,9 @@ class PortalDistanceProvider implements GstinProvider {
   }
   lookup(gstin: string, target?: GspTarget) {
     return this.inner.lookup(gstin, target);
+  }
+  source(target?: GspTarget) {
+    return this.inner.source(target);
   }
   pincode(pincode: string) {
     return this.inner.pincode(pincode);

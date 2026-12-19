@@ -131,27 +131,19 @@ export class GspRouter implements GspGateway {
 
   /**
    * A company's own target (the one a platform operator chose for it) answers first, exactly as it does for filing.
-   * With none, and for lookups that belong to no company (signup), the register's own target answers: the default
-   * target unless `TAXATION_GSTIN_LOOKUP_TARGET` names another (see `lookupTarget`), so a sandbox default does not
-   * answer a real signup with a sandbox register's four test taxpayers.
+   * With none, and for lookups that belong to no company (signup), the deployment's default target answers
+   * (`TAXATION_GSP_PROVIDER_CODE` + `TAXATION_GSP_ENVIRONMENT`).
    */
   lookupTaxpayer(gstin: string, target?: GspTarget) {
-    return this.gatewayFor(target ?? lookupTarget(this.config, this.target)).lookupTaxpayer(gstin);
+    return this.gatewayFor(this.lookupTargetFor(target)).lookupTaxpayer(gstin);
   }
 
   lookupIsSandbox(target?: GspTarget) {
-    return (target ?? lookupTarget(this.config, this.target)).environment === 'sandbox';
+    return this.lookupTargetFor(target).environment === 'sandbox';
   }
-}
 
-/**
- * Which target answers a GSTIN lookup that belongs to no company (signup, the party form). The default target,
- * unless `TAXATION_GSTIN_LOOKUP_TARGET` (`adaequare:production`, `whitebooks:sandbox`, …) names another and that one
- * can be run. A sandbox register knows a handful of test taxpayers, so a deployment whose default is a sandbox
- * but which has a live gateway set up should point the lookup at it.
- */
-export function lookupTarget(config: Pick<Config, 'TAXATION_GSTIN_LOOKUP_TARGET'>, fallback: GspTarget): GspTarget {
-  const [gateway, environment] = (config.TAXATION_GSTIN_LOOKUP_TARGET ?? '').split(':');
-  const named = parseGspGateway(gateway);
-  return named && isGspEnvironment(environment) ? { gateway: named, environment } : fallback;
+  /** The target that answers a lookup for `target` (a company's own choice, or none): what `lookupTaxpayer` asks. */
+  lookupTargetFor(target?: GspTarget): GspTarget {
+    return target ?? this.target;
+  }
 }
