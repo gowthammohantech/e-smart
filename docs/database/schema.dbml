@@ -1710,7 +1710,9 @@ Table hsn_codes {
 }
 
 Table gstin_lookups {
-  gstin varchar(15) [pk]
+  gstin varchar(15) [not null]
+  gsp_provider varchar(20) [not null, note: 'Who answered: adaequare, whitebooks (or simulator)']
+  gsp_environment varchar(20) [not null, note: 'sandbox or production (or simulator)']
   legal_name varchar(200)
   trade_name varchar(200)
   status varchar(20) [note: 'Active, Cancelled, Suspended']
@@ -1718,7 +1720,10 @@ Table gstin_lookups {
   state_code varchar(2)
   address jsonb
   fetched_at timestamptz [not null, default: `now()`]
-  Note: 'Cache of GST public search results'
+  indexes {
+    (gstin, gsp_provider, gsp_environment) [pk]
+  }
+  Note: 'Cache of GST public search results, one row per GSTIN per register (gateway + environment) that answered'
 }
 
 // ---------------------------------------------------------------------

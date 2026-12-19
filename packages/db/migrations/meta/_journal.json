@@ -603,6 +603,13 @@
       "when": 1795800000000,
       "tag": "0085_credit_note_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0086_gstin_lookup_source",
+      "breakpoints": true
     }
   ]
 }

@@ -189,12 +189,6 @@ const Env = z.object({
    * sandbox, Adaequare production (what their un-suffixed settings below have always meant).
    */
   TAXATION_GSP_ENVIRONMENT: z.string().trim().toLowerCase().default(''),
-  /**
-   * Which target answers a GSTIN search that belongs to no company (signup, the party form), as `gateway:environment`,
-   * e.g. `adaequare:production`. Blank uses the default target. A sandbox register knows only a few test taxpayers, so a
-   * deployment that defaults to a sandbox but has a live gateway set up should point searches at the live one.
-   */
-  TAXATION_GSTIN_LOOKUP_TARGET: z.string().trim().toLowerCase().default(''),
   /** Legacy: the base URL of a gateway's usual environment (Adaequare production, Whitebooks sandbox). Prefer the per-target URLs below. */
   TAXATION_GSP_BASE_URL: z.string().optional(),
   /** Whitebooks only: the GSP account email, sent as `?email=`. */

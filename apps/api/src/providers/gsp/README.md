@@ -60,9 +60,9 @@ still work and mean each gateway's usual environment (Adaequare production, Whit
 
 `COMPLIANCE_PROVIDER` and `GSTIN_PROVIDER` stay independent switches, but the target behind both is the one named above,
 unless an operator has chosen another for the company (below). One company is always on one target, so an e-way bill by
-IRN is raised under the session that registered the IRN. A GSTIN search that belongs to no company (signup, the party form)
-uses the default target, unless `TAXATION_GSTIN_LOOKUP_TARGET` (`gateway:environment`) names another: a sandbox register
-knows only a few test taxpayers, so a deployment that defaults to a sandbox should point searches at a live target if it has one.
+IRN is raised under the session that registered the IRN. A GSTIN search that belongs to no company (signup), or to a company
+with no target of its own, uses the default target. Its answers are cached per target (gateway + environment), so a sandbox's
+sample answer is never served where another target would be asked.
 
 ## Choosing a target per company
 

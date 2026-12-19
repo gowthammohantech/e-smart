@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { seedParties } from '@esmart/db/demo';
 import { gstinChecksum } from '@esmart/core/domain/gstin';
@@ -87,11 +87,38 @@ describe('GSTIN lookup', () => {
 
     const [cached] = await t.deps.db.select().from(schema.gstinLookups).where(eq(schema.gstinLookups.gstin, seeded.taxId!));
     expect(cached.legalName).toBe(seeded.name);
+    // Saved under the register that answered it.
+    expect({ provider: cached.gspProvider, environment: cached.gspEnvironment }).toEqual({ provider: 'simulator', environment: 'simulator' });
     // A cached answer is served as is, even if the portal would say otherwise now.
     await t.deps.db.update(schema.gstinLookups).set({ legalName: 'From cache' }).where(eq(schema.gstinLookups.gstin, seeded.taxId!));
     expect((await t.get(`/reference/gstin/${seeded.taxId}`, { token })).body.legalName).toBe('From cache');
     t.setNow(new Date(Date.now() + 8 * 24 * 3_600_000));
     expect((await t.get(`/reference/gstin/${seeded.taxId}`, { token })).body.legalName).toBe(seeded.name);
+  });
+
+  it('serves a cached answer only from the register this lookup would ask', async () => {
+    const { token } = await ownerWithCompany(t);
+    const gstin = withCheck('29AABCK4321M1Z');
+    const G = schema.gstinLookups;
+    // Another register's answers (a sandbox's sample, another gateway's live one) are in the cache, fresh.
+    await t.deps.db.insert(G).values([
+      { gstin, gspProvider: 'whitebooks', gspEnvironment: 'sandbox', legalName: 'Sandbox Sample Pvt Ltd', status: 'Active', stateCode: '29', fetchedAt: new Date() },
+      { gstin, gspProvider: 'adaequare', gspEnvironment: 'production', legalName: 'Live Answer Pvt Ltd', status: 'Active', stateCode: '29', fetchedAt: new Date() },
+    ]);
+    const res = await t.get(`/reference/gstin/${gstin}`, { token });
+    expect(res.status).toBe(200);
+    expect(res.body.legalName).not.toBe('Sandbox Sample Pvt Ltd');
+    expect(res.body.legalName).not.toBe('Live Answer Pvt Ltd');
+
+    // The answer is saved beside them, under its own register; theirs are left alone.
+    const rows = await t.deps.db.select().from(G).where(eq(G.gstin, gstin));
+    expect(rows.map((r) => `${r.gspProvider}:${r.gspEnvironment}:${r.legalName}`).sort()).toEqual(
+      [`adaequare:production:Live Answer Pvt Ltd`, `simulator:simulator:${res.body.legalName}`, `whitebooks:sandbox:Sandbox Sample Pvt Ltd`].sort(),
+    );
+
+    // Its own row is what the next lookup reads.
+    await t.deps.db.update(G).set({ legalName: 'From cache' }).where(and(eq(G.gstin, gstin), eq(G.gspProvider, 'simulator')));
+    expect((await t.get(`/reference/gstin/${gstin}`, { token })).body.legalName).toBe('From cache');
   });
 
   it('makes up a stable registration in the GSTIN state for unknown ones', async () => {
