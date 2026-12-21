@@ -21,9 +21,9 @@
   },
   "dependencies": {
     "@esmart/core": "*",
-    "@node-rs/argon2": "^2.2.1",
-    "drizzle-orm": "^0.45.3",
-    "pg": "^8.23.0"
+    "@node-rs/argon2": "^2.2.2",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@esmart/eslint-config": "*",
@@ -32,7 +32,7 @@
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   }
 }
