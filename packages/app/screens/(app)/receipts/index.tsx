@@ -40,8 +40,20 @@ export const incomeLine = (v: Voucher) => v.lines.find((l) => l.credit.minor > 0
 const voucherAmount = (v: Voucher, currency: string) => money(v.lines.reduce((a, l) => a + l.debit.minor, 0), currency);
 
 type ListedPayment = Payment & { partyName?: string };
-/** A row of the list: a customer's payment or a receipt voucher, with what tells them apart already worked out. */
-type Row = { id: string; number: string; date: string; amount: Money; payment?: ListedPayment; voucher?: Voucher };
+/** A receipt entry settled by a customer's credit notes (PAY/…): a receipt from them, no money moving. */
+type NoteReceipt = NonNullable<MoneyInEntry['creditNote']>;
+/** Each of a list's values once, in order. */
+const distinct = (xs: string[]) => [...new Set(xs)];
+/** The credit notes a receipt used, and the invoices it settled. */
+const notesOf = (c: NoteReceipt) => distinct(c.applications.map((a) => a.noteNumber));
+const invoicesOf = (c: NoteReceipt) => distinct(c.applications.map((a) => a.documentNumber));
+/** A row of the list: a customer's payment, a credit note used as one, or a receipt voucher, with what tells them apart already worked out. */
+/** Under a receipt settled by credit notes, its breakup: one note on one invoice. */
+type NotePart = NoteReceipt['applications'][number];
+type Row = { id: string; number: string; date: string; amount: Money; payment?: ListedPayment; credit?: NoteReceipt; part?: NotePart; voucher?: Voucher };
+/** A credit-note receipt's breakup rows: each note on each invoice, under its number. */
+const partsOf = (r: Row): Row[] =>
+  r.credit && !r.part ? r.credit.applications.map((a) => ({ id: `${r.id}:${a.id}`, number: a.noteNumber, date: a.date, amount: a.amount as Money, part: a })) : [];
 type Kind = 'all' | 'payment' | 'receipt';
 
 /**
@@ -91,6 +103,10 @@ export default function ReceiptsList() {
           const p = e.payment as unknown as ListedPayment;
           return [{ id: p.id, number: p.number, date: p.date, amount: p.amount, payment: p }];
         }
+        if (e.type === 'creditNote' && e.creditNote) {
+          const c = e.creditNote;
+          return [{ id: c.id, number: c.number, date: c.date, amount: c.amount as Money, credit: c }];
+        }
         if (e.voucher) {
           const v = e.voucher as unknown as Voucher;
           return [{ id: v.id, number: v.number, date: v.date, amount: voucherAmount(v, baseCurrency), voucher: v }];
@@ -105,21 +121,47 @@ export default function ReceiptsList() {
     return a ? nameOf(a) : '—';
   };
   const voucherParty = (v: Voucher) => (v.partyId ? parties.find((p) => p.id === v.partyId)?.name : undefined);
-  /** What it was received for: the customer for a payment, the account credited for a voucher. */
-  const forOf = (r: Row) => (r.payment ? (r.payment.partyName ?? tr('common:placeholder.unknown')) : label(incomeLine(r.voucher!)?.account));
-  /** Who it was from, under what it was for: how a customer paid, or the voucher's party. */
-  const detailOf = (r: Row) => (r.payment ? paymentMethodLabel(tr, r.payment.method) : voucherParty(r.voucher!));
+  /** What it was received for: the customer for a payment or a credit note used, the account credited for a voucher. */
+  const forOf = (r: Row) =>
+    r.part
+      ? tr('books:receipts.onInvoice', { number: r.part.documentNumber })
+      : r.payment
+        ? (r.payment.partyName ?? tr('common:placeholder.unknown'))
+        : r.credit
+          ? (r.credit.partyName ?? tr('common:placeholder.unknown'))
+          : label(incomeLine(r.voucher!)?.account);
+  /** On a phone (no breakup rows): that it was received by credit notes, and which. */
+  const byNotesOf = (r: Row) => (r.credit && !r.part ? tr('books:receipts.byNotes', { notes: notesOf(r.credit).join(', ') }) : undefined);
+  /** Who it was from, under what it was for: how a customer paid (a credit note for one used), or the voucher's party. */
+  const detailOf = (r: Row) => (r.payment ? paymentMethodLabel(tr, r.payment.method) : r.credit || r.part ? tr('books:receipts.byCreditNote') : voucherParty(r.voucher!));
+  /** The reference column: a payment's, the invoices a credit-note receipt went on, or a voucher's. */
+  const referenceOf = (r: Row) =>
+    r.part ? undefined : r.payment ? r.payment.reference : r.credit ? tr('books:receipts.onInvoice', { number: invoicesOf(r.credit).join(', ') }) : r.voucher!.reference || r.voucher!.narration;
+  /** How it came in: a payment's method (cash, bank transfer, UPI…), by credit note, or the cash or bank account a voucher went into. */
+  const byOf = (r: Row) =>
+    r.payment ? paymentMethodLabel(tr, r.payment.method) : r.credit || r.part ? tr('books:receipts.byCreditNote') : label(r.voucher!.lines.find((l) => l.debit.minor > 0)?.account);
   const appliedBadge = (p: Payment) =>
     p.unallocated.minor > 0 ? (
       <Badge label={tr('sales:list.advance')} tone="warning" size="sm" />
     ) : (
       <Badge label={tr('sales:list.appliedCount', { count: p.allocations.length })} tone="neutral" size="sm" />
     );
+  // A receipt settled by credit notes: the invoices it went on.
+  // Its breakup: each row a credit note used.
+  const badgeOf = (r: Row) =>
+    r.part ? (
+      <Badge label={tr('books:receipts.byCreditNote')} tone="info" size="sm" />
+    ) : r.payment ? (
+      appliedBadge(r.payment)
+    ) : r.credit ? (
+      <Badge label={tr('sales:list.appliedCount', { count: invoicesOf(r.credit).length })} tone="neutral" size="sm" />
+    ) : null;
 
   const count = summary.data?.count ?? rows.length;
   const total = (summary.data?.total as Money | undefined) ?? zero(baseCurrency);
   const byAccount = summary.data?.byAccount ?? [];
   const fromCustomers = summary.data?.payments;
+  const fromNotes = summary.data?.creditNotes;
   const noneAtAll = range === 'all' && !search && kind === 'all' && !branch.overridden && !partyId && summary.data?.count === 0;
   const loading = (pages.isLoading || summary.isLoading) && !rows.length;
   // Voucher rows name their account from the chart: until it's in they'd read "—", so they wait for it too.
@@ -144,7 +186,19 @@ export default function ReceiptsList() {
   const loadMore = () => {
     if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
   };
-  const open = (r: Row) => router.push((r.payment ? `/(app)/payments/${r.id}` : `/(app)/receipts/${r.id}`) as never);
+  // A receipt settled by credit notes opens as any receipt; a note applied before receipts were numbered opens the note.
+  const open = (r: Row) =>
+    router.push(
+      (r.part
+        ? `/(app)/sales/credit-notes/${r.part.noteId}`
+        : r.payment
+        ? `/(app)/payments/${r.id}`
+        : r.credit
+          ? r.credit.receiptId
+            ? `/(app)/payments/${r.credit.receiptId}`
+            : `/(app)/sales/credit-notes/${r.credit.applications[0]?.noteId}`
+          : `/(app)/receipts/${r.id}`) as never,
+    );
   const add = () => router.push('/(app)/receipts/new' as never);
 
   const selection = useTableSelection(filter);
@@ -153,10 +207,10 @@ export default function ReceiptsList() {
     exportRows(
       tr('books:receipts.title'),
       {
-        headers: [tr('common:table.number'), tr('common:table.date'), tr('books:receipts.source'), tr('books:receipts.party'), tr('common:table.reference'), tr('common:table.amount')],
+        headers: [tr('common:table.number'), tr('common:table.date'), tr('books:receipts.source'), tr('books:receipts.receivedBy'), tr('books:receipts.party'), tr('common:table.reference'), tr('books:receipts.creditNotes'), tr('common:table.amount')],
         rows: rows
           .filter((r) => keys.includes(r.id))
-          .map((r) => [r.number, r.date, forOf(r), (r.payment ? r.payment.partyName : voucherParty(r.voucher!)) ?? '', (r.payment ? r.payment.reference : (r.voucher!.reference ?? r.voucher!.narration)) ?? '', r.amount.minor / 100]),
+          .map((r) => [r.number, r.date, forOf(r), byOf(r) ?? '', (r.payment ? r.payment.partyName : r.credit ? r.credit.partyName : voucherParty(r.voucher!)) ?? '', referenceOf(r) ?? '', r.credit ? notesOf(r.credit).join(', ') : '', r.amount.minor / 100]),
       },
       tr('common:table.exportCancelled'),
     );
@@ -174,6 +228,8 @@ export default function ReceiptsList() {
   // What it was for, across every page: customers' payments, then each account the vouchers credited.
   const split = [
     ...(fromCustomers && fromCustomers.count > 0 ? [{ key: 'customers', title: tr('books:receipts.fromCustomers'), total: fromCustomers.total as Money }] : []),
+    // Credit notes used as receipts: in the total, apart from the money that came in.
+    ...(fromNotes && fromNotes.count > 0 ? [{ key: 'creditNotes', title: tr('books:receipts.fromCreditNotes'), total: fromNotes.total as Money }] : []),
     ...byAccount.map((b) => ({ key: b.account, title: label(b.account), total: b.total as Money })),
   ];
   const splitCard =
@@ -250,14 +306,24 @@ export default function ReceiptsList() {
                 columns={[
                   { key: 'number', header: tr('common:table.number'), width: 150, render: (r) => <Cell weight="600">{r.number}</Cell> },
                   { key: 'date', header: tr('common:table.date'), width: 110, render: (r) => <Cell tone="muted">{formatDate(r.date, 'dd MMM yyyy')}</Cell> },
-                  { key: 'for', header: tr('books:receipts.source'), flex: 1.4, render: (r) => (r.voucher && !loaded ? <Skeleton height={10} width={100} radius={4} /> : <Cell>{forOf(r)}</Cell>) },
-                  { key: 'party', secondary: true, header: tr('books:receipts.party'), flex: 1.2, render: (r) => <Cell tone="muted">{detailOf(r) ?? '—'}</Cell> },
-                  { key: 'ref', secondary: true, header: tr('common:table.reference'), flex: 1.2, render: (r) => <Cell tone="muted">{(r.payment ? r.payment.reference : r.voucher!.reference || r.voucher!.narration) || '—'}</Cell> },
-                  { key: 'applied', header: tr('common:table.applied'), width: 130, render: (r) => (r.payment ? appliedBadge(r.payment) : <Cell tone="muted">—</Cell>) },
+                  {
+                    key: 'for',
+                    header: tr('books:receipts.source'),
+                    flex: 1.4,
+                    render: (r) => (r.voucher && !loaded ? <Skeleton height={10} width={100} radius={4} /> : <Cell tone={r.part ? 'muted' : undefined}>{forOf(r)}</Cell>),
+                  },
+                  // How it came in: by cash, by bank (or UPI, cheque…), or by credit note; the notes' numbers are in its breakup.
+                  { key: 'by', header: tr('books:receipts.receivedBy'), width: 150, render: (r) => (r.voucher && !loaded ? <Skeleton height={10} width={70} radius={4} /> : <Cell tone="muted">{byOf(r) ?? '—'}</Cell>) },
+                  { key: 'party', secondary: true, header: tr('books:receipts.party'), flex: 1.2, render: (r) => <Cell tone="muted">{(r.voucher ? voucherParty(r.voucher) : undefined) ?? '—'}</Cell> },
+                  { key: 'ref', secondary: true, header: tr('common:table.reference'), flex: 1.2, render: (r) => <Cell tone="muted">{referenceOf(r) || '—'}</Cell> },
+                  { key: 'applied', header: tr('common:table.applied'), width: 130, render: (r) => badgeOf(r) ?? <Cell tone="muted">—</Cell> },
                   { key: 'amount', header: tr('common:table.amount'), width: 130, align: 'right', render: (r) => <Cell weight="600" tone="good" mono>{formatMoney(r.amount)}</Cell> },
                 ]}
                 rows={rows}
                 rowKey={(r) => r.id}
+                // A receipt settled by credit notes: its breakup, each note on each invoice, a press away.
+                subRows={partsOf}
+                subRowsClosed
                 onRowPress={open}
                 rowLabel={(r) => `${r.number}, ${formatMoney(r.amount)}`}
                 {...pagedTableProps(pages, tr('common:table.loadFailed'), 'receipts')}
@@ -332,13 +398,13 @@ export default function ReceiptsList() {
               <ListRow
                 key={r.id}
                 title={forOf(r)}
-                subtitle={[r.number, formatDate(r.date), detailOf(r), r.voucher?.narration].filter(Boolean).join(' · ')}
+                subtitle={[r.number, formatDate(r.date), r.credit ? byNotesOf(r) : detailOf(r), r.voucher?.narration].filter(Boolean).join(' · ')}
                 right={
                   <View style={{ alignItems: 'flex-end', gap: 4 }}>
                     <Text variant="small" weight="600" tone="good">
                       {formatMoney(r.amount)}
                     </Text>
-                    {r.payment ? appliedBadge(r.payment) : null}
+                    {badgeOf(r)}
                   </View>
                 }
                 chevron

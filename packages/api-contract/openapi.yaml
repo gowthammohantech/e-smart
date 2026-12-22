@@ -3200,8 +3200,10 @@ paths:
       description: |
         The Receipts screen's list: payments received (`direction=received`) and receipt vouchers, merged
         by date, newest first, paged by one cursor. Receipt vouchers are the books' and come only where
-        the `books` module is on; on a plan without it the list is payments alone. `type` narrows it to
-        one kind.
+        the `books` module is on; on a plan without it the list is payments alone. A customer's credit
+        note used on an invoice from the receipt entry is listed too (`creditNote`), as a receipt from that
+        customer. `type` narrows it: `payment` is what customers settled (payments and credit notes),
+        `receipt` the vouchers.
       parameters:
         - { name: type, in: query, schema: { type: string, enum: [payment, receipt] } }
         - { name: partyId, in: query, schema: { type: string } }
@@ -3227,7 +3229,7 @@ paths:
       tags: [Payments]
       operationId: summarizeMoneyIn
       summary: How many entries the money-in list's filters match, and what they add up to in base currency
-      description: Takes the filters of `listMoneyIn`. `payments` and `receipts` total each kind; `byAccount` totals the receipt vouchers by the account credited (what the money was for).
+      description: Takes the filters of `listMoneyIn`. `payments`, `receipts` and `creditNotes` total each kind (`count` and `total` include all three); `byAccount` totals the receipt vouchers by the account credited (what the money was for).
       parameters:
         - { name: type, in: query, schema: { type: string, enum: [payment, receipt] } }
         - { name: partyId, in: query, schema: { type: string } }
@@ -3252,6 +3254,11 @@ paths:
                     properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
                   receipts:
                     type: object
+                    required: [count, total]
+                    properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
+                  creditNotes:
+                    type: object
+                    description: Customers' credit notes used as receipts on their invoices
                     required: [count, total]
                     properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
                   byAccount:
@@ -3401,6 +3408,9 @@ paths:
                 allocations:
                   type: array
                   items: { $ref: '#/components/schemas/AdjustmentAllocation' }
+                asReceipt:
+                  type: boolean
+                  description: "A customer's notes used from the receipt entry: their applications are one receipt, numbered from the payments series (CreditNoteReceipt)"
       responses:
         '200':
           description: Applied; what is left on both sides
@@ -3413,7 +3423,56 @@ paths:
                     required: [applied]
                     properties:
                       applied: { type: array, items: { $ref: '#/components/schemas/AdjustmentAllocation' } }
+                      receipt:
+                        type: object
+                        description: With asReceipt, the receipt the notes' applications make
+                        required: [id, number]
+                        properties:
+                          id: { type: string }
+                          number: { type: string }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/credit-receipts/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Payments]
+      operationId: getCreditReceipt
+      summary: A receipt entry settled by credit notes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreditNoteReceipt' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Payments]
+      operationId: deleteCreditReceipt
+      summary: Deletes a receipt entry settled by credit notes
+      description: |
+        Takes every note's credit in it back from the invoices: they owe that much again and the notes have it
+        to use elsewhere. Refused in a closed period (409 PERIOD_LOCKED).
+      x-roles: [owner, admin, accountant]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}/credit-receipts/{id}/pdf:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Payments]
+      operationId: getCreditReceiptPdf
+      summary: The printed receipt for a receipt entry settled by credit notes
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
   /companies/{companyId}/payments:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
     get:
@@ -7862,7 +7921,11 @@ components:
               entityType: { type: string, enum: [document, payment, voucher, opening] }
               entityId: { type: string }
               number: { type: string }
-              kind: { type: string, description: "What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, or a journal" }
+              kind: { type: string, description: "What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, a journal, or a credit note used as a receipt on an invoice (creditNoteReceipt)" }
+              amount: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A creditNoteReceipt's amount. It has no debit or credit and leaves the balance as it was: the note credited the account when it was issued." }
+              appliedTo: { type: string, description: "A creditNoteReceipt's invoice numbers" }
+              notesUsed: { type: string, description: "A creditNoteReceipt's credit note numbers" }
+              receiptId: { type: string, description: "A creditNoteReceipt's receipt entry (getCreditReceipt), when it has one; entityId is then that receipt's id" }
               taxable: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A document's taxable value" }
               tax: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A document's GST" }
               method: { $ref: '#/components/schemas/PaymentMethod' }
@@ -8092,12 +8155,35 @@ components:
         costCentreId: { type: string }
     MoneyInEntry:
       type: object
-      description: One row of the money-in list - a payment received (`payment`) or a receipt voucher (`voucher`), as `type` says.
+      description: One row of the money-in list - a payment received (`payment`), a receipt voucher (`voucher`) or a customer's credit note used as a receipt on an invoice (`creditNote`), as `type` says.
       required: [type]
       properties:
-        type: { type: string, enum: [payment, receipt] }
+        type: { type: string, enum: [payment, receipt, creditNote] }
         payment: { $ref: '#/components/schemas/Payment' }
         voucher: { $ref: '#/components/schemas/Voucher' }
+        creditNote: { $ref: '#/components/schemas/CreditNoteReceipt' }
+    CreditNoteReceipt:
+      type: object
+      description: |
+        A receipt entry settled by a customer's credit notes: the credit applications it made, numbered from the
+        payments series (PAY/…). No money moves and nothing is posted: the notes credited the customer when they
+        were issued. A note applied before receipts were numbered is one on its own, with the note's number and
+        no `receiptId`.
+      required: [id, number, date, amount, partyId, applications]
+      properties:
+        id: { type: string, description: "The receipt's id (crc_…); for an older application on its own, the application's" }
+        receiptId: { type: string, description: "A numbered receipt entry's id, which getCreditReceipt opens" }
+        number: { type: string, description: "PAY/…; for an older application on its own, the note's number" }
+        date: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money' }
+        partyId: { type: string }
+        partyName: { type: string }
+        branchId: { type: string }
+        createdAt: { type: string, format: date-time }
+        applications:
+          type: array
+          description: Each credit note on each invoice, oldest first
+          items: { $ref: '#/components/schemas/CreditApplication' }
     Voucher:
       allOf:
         - $ref: '#/components/schemas/Versioned'
@@ -8696,8 +8782,11 @@ components:
         noteNumber: { type: string }
         documentId: { type: string }
         documentNumber: { type: string }
+        documentKind: { $ref: '#/components/schemas/DocumentKind', description: "What it was applied to (an invoice, a debit note, a bill), so it opens on its own page" }
         amount: { $ref: '#/components/schemas/Money' }
         date: { type: string, format: date }
+        receiptId: { type: string, description: "The receipt entry it was made in (a CreditNoteReceipt), when made from one" }
+        receiptNumber: { type: string, description: "That receipt's number (PAY/…)" }
     NoteCredit:
       type: object
       readOnly: true

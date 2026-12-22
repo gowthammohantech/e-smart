@@ -191,7 +191,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const desktop = useIsDesktop();
   const [desktopTab, setDesktopTab] = useState<'details' | 'preview'>('details');
   // On a desktop invoice or bill: its lines, or what stands against it (notes, payments).
-  const [relatedTab, setRelatedTab] = useState<'items' | 'returns' | 'credit' | 'debit' | 'payments'>('items');
+  const [relatedTab, setRelatedTab] = useState<'items' | 'returns' | 'credit' | 'debit' | 'payments' | 'used'>('items');
   // A desktop drops the actions, and then the statuses, down from the header's Actions button.
   const { setAnchor: setActionsAnchor, rect: actionsRect, open: openActionsMenu, close: closeActionsMenu } = useMenuAnchor();
   const [menuKind, setMenuKind] = useState<'actions' | 'status'>('actions');
@@ -269,24 +269,30 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     // A stock-only sales return carries no money (its credit note does): not counted among what settled it.
     const notes = madeFrom.filter((d) => live(d.status) && ((d.grandTotal as Money | undefined)?.minor ?? 0) > 0);
     const credits = notes.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind));
-    const applied = record?.creditApplications ?? [];
+    // A customer's credit note used on this invoice from the receipt entry is one of its receipts; a supplier's on a bill stays a credit.
+    const allApplied = record?.creditApplications ?? [];
+    const applied = receivable ? [] : allApplied;
+    const noteReceipts = receivable ? allApplied.filter((a) => a.documentId === doc.id) : [];
     const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
     // Payments count first, at what they settle here: a note raised after the invoice was paid in full
     // settled none of it (it is held for the customer, shown on the note), so it takes only what is left.
     const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => d.kind === 'debitNote' && live(d.status) && d.id).map((d) => d.id!)]);
-    const allocated = (record?.payments ?? relatedPayments)
-      .flatMap((p) => p.allocations ?? [])
-      .filter((a) => heads.has(a.documentId))
-      .reduce((s, a) => s + (a.amount as Money).minor + ((a.tdsDeducted as Money | undefined)?.minor ?? 0) + ((a.discount as Money | undefined)?.minor ?? 0) + ((a.writeOff as Money | undefined)?.minor ?? 0), 0);
+    const allocated =
+      (record?.payments ?? relatedPayments)
+        .flatMap((p) => p.allocations ?? [])
+        .filter((a) => heads.has(a.documentId))
+        .reduce((s, a) => s + (a.amount as Money).minor + ((a.tdsDeducted as Money | undefined)?.minor ?? 0) + ((a.discount as Money | undefined)?.minor ?? 0) + ((a.writeOff as Money | undefined)?.minor ?? 0), 0) +
+      noteReceipts.reduce((s, a) => s + (a.amount as Money).minor, 0);
     const paidPart = Math.min(settled, allocated);
     const credited = Math.min(settled - paidPart, credits.reduce((a, d) => a + (d.grandTotal as Money).minor, 0) + applied.reduce((a, c) => a + (c.amount as Money).minor, 0));
     return {
       payments: money(settled - credited, doc.currency),
-      paymentCount: (record?.payments ?? relatedPayments).length,
+      // A receipt entry by credit notes counts once, however many notes it drew on.
+      paymentCount: (record?.payments ?? relatedPayments).length + new Set(noteReceipts.map((a) => a.receiptId ?? a.id)).size,
       credited: money(credited, doc.currency),
       creditCount: credits.length + applied.length,
     };
-  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed]);
+  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed, receivable]);
   // Debit notes raised on this invoice: what they still owe adds to the outstanding shown here, a part
   // of its own in the bar, and Record payment takes them along, ticked in full beside the invoice.
   const debitDue = (record?.linkedDocuments ?? [])
@@ -1113,24 +1119,58 @@ ${url}`;
   // Direct credit notes applied to it (or, on a note, where it was applied), each of which can be undone.
   // Newest first, as the payments under them (the server sends them oldest first).
   const applications = [...(record?.creditApplications ?? [])].sort(newestFirst);
-  const undoApplication = (applicationId: string, label: string) =>
+  // On a customer's invoice, a credit note used on it from the receipt entry is one of its receipts, listed
+  // with them; a supplier's note applied to a bill stays among its credit notes.
+  const noteReceipts = receivable ? applications.filter((a) => a.documentId === doc.id) : [];
+  const appliedNotes = receivable ? [] : applications;
+  const onNote = doc.kind === 'creditNote';
+  // A credit note's page, a customer's or a supplier's: where it was used is a tab beside its lines on a desktop.
+  const noteTabs = doc.kind === 'creditNote' || doc.kind === 'supplierCreditNote';
+  const usedOn = noteTabs ? appliedNotes.filter((a) => a.noteId === doc.id) : [];
+  // What it went on may be an invoice, a debit note or a bill: its own detail page, whatever it is.
+  const openUsedOn = (a: (typeof applications)[number]) => router.push(detailRouteFor((a.documentKind ?? (onNote ? 'invoice' : 'purchaseBill')) as DocumentKind, a.documentId) as never);
+  // On an invoice, one receipt entry (PAY/…) is one receipt, whatever notes it drew on: their credit on this
+  // invoice together. A note applied outside a receipt entry is one of its own, under the note's number.
+  type NoteReceiptGroup = { key: string; receiptId?: string; number: string; notes: string[]; noteId: string; date: string; amount: Money; applicationIds: string[] };
+  const noteReceiptGroups: NoteReceiptGroup[] = [];
+  for (const a of noteReceipts) {
+    const key = a.receiptId ?? a.id;
+    const group = noteReceiptGroups.find((g) => g.key === key);
+    if (group) {
+      group.amount = money(group.amount.minor + (a.amount as Money).minor, group.amount.currency);
+      group.applicationIds.push(a.id);
+      if (!group.notes.includes(a.noteNumber)) group.notes.push(a.noteNumber);
+    } else {
+      noteReceiptGroups.push({ key, receiptId: a.receiptId, number: a.receiptNumber ?? a.noteNumber, notes: [a.noteNumber], noteId: a.noteId, date: a.date, amount: a.amount as Money, applicationIds: [a.id] });
+    }
+  }
+  /** A receipt entry opens as a receipt; a note applied on its own opens the note. */
+  const openNoteReceipt = (g: Pick<NoteReceiptGroup, 'receiptId' | 'noteId'>) => router.push((g.receiptId ? `/(app)/payments/${g.receiptId}` : detailRouteFor('creditNote', g.noteId)) as never);
+  const undoApplication = (applicationId: string | string[], label: string) =>
     runRemote(
       async () => {
-        await removeCreditApplication(doc.companyId, applicationId);
+        for (const id of Array.isArray(applicationId) ? applicationId : [applicationId]) await removeCreditApplication(doc.companyId, id);
         await recordQuery.refetch();
         void queryClient.invalidateQueries({ queryKey: ['document'] });
+        // A receipt entry by credit notes is smaller, or gone, in the receipts and on its own page.
+        for (const key of [['moneyIn', doc.companyId], ['creditReceipt', doc.companyId]]) void queryClient.invalidateQueries({ queryKey: key });
       },
       { loading: tr('sales:detail.creditApplications.undoing'), success: tr('sales:detail.creditApplications.undone', { label }), icon: 'undo-variant' },
     );
 
   const paymentsSection = (
     <>
-      {applications.length > 0 ? (
+      {/* On a desktop a note's uses are the "Used on" tab beside its lines instead. */}
+      {appliedNotes.length > 0 && !(desktop && noteTabs) ? (
         <>
-          <Text variant="caption" tone="muted" weight="600" style={{ marginTop: t.spacing.xl, marginBottom: t.spacing.sm, textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr('sales:detail.creditApplications.title')}</Text>
+          {/* On a credit note: each invoice it was used on as a receipt, which opens from here. */}
+          <Text variant="caption" tone="muted" weight="600" style={{ marginTop: t.spacing.xl, marginBottom: t.spacing.sm, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+            {tr(onNote ? 'sales:detail.creditApplications.usedTitle' : 'sales:detail.creditApplications.title')}
+          </Text>
           <Card padded={false}>
-            {applications.map((a, i) => {
-              const other = a.noteId === doc.id ? a.documentNumber : a.noteNumber;
+            {appliedNotes.map((a, i) => {
+              const fromNote = a.noteId === doc.id;
+              const other = fromNote ? a.documentNumber : a.noteNumber;
               return (
                 <View
                   key={a.id}
@@ -1139,19 +1179,28 @@ ${url}`;
                     alignItems: 'center',
                     gap: t.spacing.md,
                     padding: t.spacing.lg,
-                    borderBottomWidth: i < applications.length - 1 ? 0.5 : 0,
+                    borderBottomWidth: i < appliedNotes.length - 1 ? 0.5 : 0,
                     borderBottomColor: t.c.line,
                   }}
                 >
-                  <Icon name="file-document-minus-outline" size={20} color={t.c.primary} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text variant="body" weight="600">
-                      {other}
-                    </Text>
-                    <Text variant="caption" tone="muted">
-                      {formatDate(a.date)} · {formatMoney(a.amount as Money)}
-                    </Text>
-                  </View>
+                  <Pressable
+                    onPress={() => (fromNote ? openUsedOn(a) : router.push(detailRouteFor('supplierCreditNote', a.noteId) as never))}
+                    accessibilityRole="button"
+                    accessibilityLabel={other}
+                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}
+                  >
+                    <Icon name={onNote ? 'cash-check' : 'file-document-minus-outline'} size={20} color={onNote ? t.c.good : t.c.primary} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="body" weight="600">
+                        {other}
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        {onNote
+                          ? [a.receiptNumber, tr('sales:detail.creditApplications.receiptOn', { date: formatDate(a.date), amount: formatMoney(a.amount as Money) })].filter(Boolean).join(' · ')
+                          : `${formatDate(a.date)} · ${formatMoney(a.amount as Money)}`}
+                      </Text>
+                    </View>
+                  </Pressable>
                   <Button
                     title={tr('sales:detail.creditApplications.undo')}
                     variant="ghost"
@@ -1166,11 +1215,45 @@ ${url}`;
           </Card>
         </>
       ) : null}
-      {/* Payments */}
-      {relatedPayments.length > 0 ? (
+      {/* Payments, and on an invoice the credit notes used on it as receipts */}
+      {relatedPayments.length + noteReceipts.length > 0 ? (
         <>
           <Text variant="caption" tone="muted" weight="600" style={{ marginTop: t.spacing.xl, marginBottom: t.spacing.sm, textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr(receivable ? 'sales:detail.receipts' : 'sales:detail.payments')}</Text>
           <Card padded={false}>
+            {noteReceiptGroups.map((g, i) => (
+              <View
+                key={g.key}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: t.spacing.md,
+                  padding: t.spacing.lg,
+                  borderBottomWidth: i < noteReceiptGroups.length + relatedPayments.length - 1 ? 0.5 : 0,
+                  borderBottomColor: t.c.line,
+                }}
+              >
+                <Pressable
+                  onPress={() => openNoteReceipt(g)}
+                  accessibilityRole="button"
+                  accessibilityLabel={g.number}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.spacing.md }}
+                >
+                  <Icon name="cash-check" size={20} color={t.c.good} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text variant="body" weight="600">
+                      {g.number}
+                    </Text>
+                    <Text variant="caption" tone="muted">
+                      {[formatDate(g.date), tr('sales:detail.creditApplications.method'), g.receiptId ? g.notes.join(', ') : undefined].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  <Text variant="body" weight="700" tone="good">
+                    {formatMoney(g.amount)}
+                  </Text>
+                </Pressable>
+                <Button title={tr('sales:detail.creditApplications.undo')} variant="ghost" size="sm" icon="undo-variant" onPress={() => undoApplication(g.applicationIds, g.number)} disabled={busy} />
+              </View>
+            ))}
             {relatedPayments.map((p, i) => {
               const alloc = p.allocations.find((a) => a.documentId === doc.id);
               return (
@@ -1349,10 +1432,11 @@ ${url}`;
     .sort(newestFirst);
   // Returns are goods back, apart from the credit notes that carry the money (an older return carried its own).
   const returnRows = madeFromThis.filter((d) => d.kind === 'salesReturn' || d.kind === 'purchaseReturn');
-  // Two sources, the notes made from it and the notes applied to it: put in one order, newest first.
+  // Two sources, the notes made from it and the notes applied to it: put in one order, newest first. A customer's
+  // note used on an invoice is one of its receipts instead (the receipts tab).
   const creditRows: RelatedRow[] = [
     ...madeFromThis.filter((d) => d.kind && CREDIT_KINDS.includes(d.kind) && d.kind !== 'salesReturn' && d.kind !== 'purchaseReturn'),
-    ...applications
+    ...appliedNotes
       .filter((a) => a.documentId === doc.id)
       .map((a) => ({ id: a.noteId, kind: (receivable ? 'creditNote' : 'supplierCreditNote') as DocumentKind, number: a.noteNumber, date: a.date, total: a.amount as Money, applicationId: a.id })),
   ].sort(newestFirst);
@@ -1421,6 +1505,42 @@ ${url}`;
       empty={emptyText(tr('sales:detail.related.noDebitNotes'))}
     />
   );
+  // The receipts tab: the payments on it and, on a customer's invoice, the credit notes used on it as receipts.
+  type ReceiptRow = {
+    key: string;
+    number: string;
+    date: string;
+    method: string;
+    reference?: string;
+    amount: Money;
+    payment?: (typeof relatedPayments)[number];
+    noteId?: string;
+    receiptId?: string;
+    applicationIds?: string[];
+  };
+  const receiptRows: ReceiptRow[] = [
+    ...relatedPayments.map((p) => ({
+      key: p.id,
+      number: p.number,
+      date: p.date,
+      method: paymentMethodLabel(tr, p.method),
+      reference: p.reference,
+      amount: p.allocations.find((a) => a.documentId === doc.id)?.amount ?? p.amount,
+      payment: p,
+    })),
+    // A receipt entry by credit notes: its PAY number, the notes in the reference.
+    ...noteReceiptGroups.map((g) => ({
+      key: `cap:${g.key}`,
+      number: g.number,
+      date: g.date,
+      method: tr('sales:detail.creditApplications.method'),
+      reference: g.receiptId ? g.notes.join(', ') : undefined,
+      amount: g.amount,
+      noteId: g.noteId,
+      receiptId: g.receiptId,
+      applicationIds: g.applicationIds,
+    })),
+  ].sort(newestFirst);
   const paymentsTable = (
     <DataTable
       pageSize={TABLE_PAGE_SIZE}
@@ -1428,10 +1548,10 @@ ${url}`;
       tableKey="document-payments"
       scroll={false}
       columns={[
-        { key: 'number', header: tr('common:table.number'), flex: 2, render: (p) => <Cell weight="600">{p.number}</Cell> },
-        { key: 'date', header: tr('common:table.date'), width: 130, render: (p) => <Cell tone="muted">{formatDate(p.date)}</Cell> },
-        { key: 'method', header: tr('common:table.method'), width: 130, render: (p) => <Cell tone="muted">{paymentMethodLabel(tr, p.method)}</Cell> },
-        { key: 'reference', header: tr('common:table.reference'), flex: 2, render: (p) => <Cell tone="muted">{p.reference || '—'}</Cell> },
+        { key: 'number', header: tr('common:table.number'), flex: 2, render: (r) => <Cell weight="600">{r.number}</Cell> },
+        { key: 'date', header: tr('common:table.date'), width: 130, render: (r) => <Cell tone="muted">{formatDate(r.date)}</Cell> },
+        { key: 'method', header: tr('common:table.method'), width: 130, render: (r) => <Cell tone="muted">{r.method}</Cell> },
+        { key: 'reference', header: tr('common:table.reference'), flex: 2, render: (r) => <Cell tone="muted">{r.reference || '—'}</Cell> },
         // A with-tax advance applied here: the GST it carries.
         ...(anyAdvanceGst
           ? [
@@ -1440,11 +1560,11 @@ ${url}`;
                 header: tr('sales:payment.gstIncluded'),
                 width: 140,
                 align: 'right' as const,
-                render: (p: (typeof relatedPayments)[number]) => {
-                  const alloc = p.allocations.find((a) => a.documentId === doc.id);
+                render: (r: ReceiptRow) => {
+                  const p = r.payment;
                   return (
                     <Cell mono tone="muted">
-                      {p.advanceTax && !p.advanceTax.reverseCharge && p.advanceTax.rate > 0 ? formatMoney(inclusiveTax(alloc?.amount ?? p.amount, p.advanceTax.rate + (p.advanceTax.cessRate ?? 0))) : '—'}
+                      {p?.advanceTax && !p.advanceTax.reverseCharge && p.advanceTax.rate > 0 ? formatMoney(inclusiveTax(r.amount, p.advanceTax.rate + (p.advanceTax.cessRate ?? 0))) : '—'}
                     </Cell>
                   );
                 },
@@ -1456,22 +1576,79 @@ ${url}`;
           header: tr('common:table.amount'),
           width: 150,
           align: 'right',
-          render: (p) => (
+          render: (r) => (
             <Cell weight="700" mono tone="good">
-              {formatMoney(p.allocations.find((a) => a.documentId === doc.id)?.amount ?? p.amount)}
+              {formatMoney(r.amount)}
             </Cell>
           ),
         },
       ]}
-      rows={relatedPayments}
-      rowKey={(p) => p.id}
-      onRowPress={(p) => router.push(`/(app)/payments/${p.id}` as never)}
+      rows={receiptRows}
+      rowKey={(r) => r.key}
+      // A receipt by credit notes opens as a receipt (a note applied on its own, the note).
+      onRowPress={(r) => (r.noteId ? openNoteReceipt({ receiptId: r.receiptId, noteId: r.noteId }) : router.push(`/(app)/payments/${r.key}` as never))}
+      rowActions={(r) => (r.applicationIds ? [{ key: 'undo', label: tr('sales:detail.creditApplications.undo'), icon: 'undo-variant', onPress: () => undoApplication(r.applicationIds!, r.number) }] : [])}
       empty={emptyText(tr(receivable ? 'sales:detail.related.noReceipts' : 'sales:detail.related.noPayments'))}
+    />
+  );
+  // A credit note's "Used on" tab: each invoice (or debit note, or bill) it went on, which opens on its own
+  // page and can be undone. On a customer's note each is a receipt on that invoice.
+  const usedTable = (
+    <DataTable
+      pageSize={TABLE_PAGE_SIZE}
+      pageSizeOptions={TABLE_PAGE_SIZES}
+      tableKey="document-note-used-on"
+      scroll={false}
+      columns={[
+        { key: 'number', header: tr('common:table.number'), flex: 2, render: (a) => <Cell weight="600">{a.documentNumber}</Cell> },
+        { key: 'type', header: tr('common:table.type'), flex: 2, render: (a) => <Cell tone="muted">{a.documentKind ? documentKindLabel(tr, a.documentKind as DocumentKind, 1) : ''}</Cell> },
+        { key: 'date', header: tr('common:table.date'), width: 130, render: (a) => <Cell tone="muted">{formatDate(a.date)}</Cell> },
+        {
+          key: 'as',
+          header: tr('sales:detail.creditApplications.recordedAs'),
+          width: 160,
+          // The receipt entry it was made in (PAY/…); otherwise what it was.
+          render: (a) =>
+            a.receiptNumber ? (
+              <Cell weight="600">{a.receiptNumber}</Cell>
+            ) : (
+              <Badge label={tr(onNote ? 'sales:detail.creditApplications.asReceipt' : 'sales:detail.related.applied')} tone={onNote ? 'success' : 'neutral'} size="sm" />
+            ),
+        },
+        {
+          key: 'amount',
+          header: tr('common:table.amount'),
+          width: 150,
+          align: 'right',
+          render: (a) => (
+            <Cell weight="700" mono>
+              {formatMoney(a.amount as Money)}
+            </Cell>
+          ),
+        },
+      ]}
+      rows={usedOn}
+      rowKey={(a) => a.id}
+      onRowPress={openUsedOn}
+      rowActions={(a) => [{ key: 'undo', label: tr('sales:detail.creditApplications.undo'), icon: 'undo-variant', onPress: () => undoApplication(a.id, a.documentNumber) }]}
+      empty={emptyText(tr('sales:detail.creditApplications.notUsed'))}
     />
   );
   const desktopLines = (
     <View style={{ gap: t.spacing.sm, marginTop: t.spacing.md }}>
-      {isPayable ? (
+      {noteTabs ? (
+        <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+          <Segmented
+            size="sm"
+            options={[
+              { value: 'items', label: counted(tr('sales:detail.items'), doc.lines.length) },
+              { value: 'used', label: counted(tr('sales:detail.creditApplications.usedTab'), usedOn.length) },
+            ]}
+            value={relatedTab === 'used' ? 'used' : 'items'}
+            onChange={(v) => setRelatedTab(v as typeof relatedTab)}
+          />
+        </View>
+      ) : isPayable ? (
         <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
           <Segmented
             size="sm"
@@ -1480,7 +1657,7 @@ ${url}`;
               { value: 'returns', label: counted(tr('sales:return.returnsTab'), returnRows.length) },
               { value: 'credit', label: counted(tr('sales:detail.settlement.creditNotes'), creditRows.length) },
               { value: 'debit', label: counted(tr('sales:detail.related.debitNotes'), debitRows.length) },
-              { value: 'payments', label: counted(tr(receivable ? 'sales:detail.receipts' : 'sales:detail.payments'), relatedPayments.length) },
+              { value: 'payments', label: counted(tr(receivable ? 'sales:detail.receipts' : 'sales:detail.payments'), receiptRows.length) },
             ]}
             value={relatedTab}
             onChange={(v) => setRelatedTab(v as typeof relatedTab)}
@@ -1491,7 +1668,7 @@ ${url}`;
           {tr('sales:detail.items')}
         </Text>
       )}
-      {!isPayable || relatedTab === 'items' ? itemsTable : relatedTab === 'returns' ? returnsTable : relatedTab === 'credit' ? creditTable : relatedTab === 'debit' ? debitTable : paymentsTable}
+      {noteTabs ? (relatedTab === 'used' ? usedTable : itemsTable) : !isPayable || relatedTab === 'items' ? itemsTable : relatedTab === 'returns' ? returnsTable : relatedTab === 'credit' ? creditTable : relatedTab === 'debit' ? debitTable : paymentsTable}
     </View>
   );
 

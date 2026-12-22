@@ -62,3 +62,8 @@ export const pdfFileName = (kind: DocumentKind, number: string) => `${(number ||
 export async function removeCreditApplication(companyId: string, applicationId: string): Promise<void> {
   await api.DELETE('/companies/{companyId}/credit-applications/{applicationId}', { params: { path: { companyId, applicationId } } });
 }
+
+/** Deletes a receipt entry settled by credit notes: every note's credit in it comes back off its invoice. */
+export async function deleteCreditReceipt(companyId: string, id: string): Promise<void> {
+  await api.DELETE('/companies/{companyId}/credit-receipts/{id}', { params: { path: { companyId, id } } });
+}

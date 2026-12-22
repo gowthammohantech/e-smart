@@ -372,6 +372,13 @@
     },
     "creditApplications": {
       "title": "Credit notes adjusted",
+      "usedTitle": "Used as receipt on",
+      "receiptOn": "Receipt · {{date}} · {{amount}}",
+      "method": "Credit note",
+      "usedTab": "Used on",
+      "recordedAs": "Recorded as",
+      "asReceipt": "Receipt",
+      "notUsed": "Not used on any invoice yet",
       "undo": "Undo",
       "undoing": "Undoing the adjustment…",
       "undone": "Adjustment with {{label}} undone"
@@ -517,7 +524,7 @@
     "notesUsed": "Credit used",
     "leftOnNotes": "Left on the credit notes",
     "applyNotes": "Apply Credit",
-    "notesApplied": "{{amount}} of credit applied",
+    "notesApplied": "{{amount}} received by credit note",
     "recorded": "Payment recorded",
     "made": "Payment made",
     "openDocuments_one": "{{count}} open document",
@@ -945,6 +952,16 @@
     "createCreditNote": "Create credit note",
     "returnsTab": "Returns",
     "noReturns": "No goods have come back against this."
+  },
+  "creditReceipt": {
+    "notesUsed": "Credit notes used",
+    "usedHere": "Credit note used as receipt",
+    "fromNotes": "From {{notes}}",
+    "onInvoices": "On {{invoices}}",
+    "noMoney": "Received by the customer's credit notes: no money came into a bank or cash account. The notes lowered what they owe when issued.",
+    "deleting": "Deleting the receipt…",
+    "deleted": "Receipt deleted",
+    "deleteMessage": "The credit notes' credit comes back off the invoices: they owe that much again, and the notes have it to use elsewhere."
   },
   "noteCredit": {
     "title": "Credit on this note",

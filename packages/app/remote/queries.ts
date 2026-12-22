@@ -395,6 +395,21 @@ export function usePaymentRecord(id: string | undefined) {
   });
 }
 
+/** A receipt entry settled by credit notes (PAY/…, its id crc_…), from the server: it isn't in the device's book. */
+export function useCreditReceipt(id: string | undefined) {
+  const companyId = useAppStore((s) => s.activeCompanyId);
+  return useQuery({
+    queryKey: ['creditReceipt', companyId, id],
+    enabled: !!companyId && !!id,
+    staleTime: 0,
+    retry: (count, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 403)) && count < 1,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/credit-receipts/{id}', { params: { path: { companyId, id: id! } }, signal });
+      return data!;
+    },
+  });
+}
+
 export type ExpenseQuery = { from?: string; to?: string; q?: string; categoryId?: string; branchId?: string };
 const expenseKeys = {
   all: (companyId: string) => ['expenses', companyId] as const,
@@ -799,9 +814,10 @@ export type AdjustmentAllocation = Schema<'AdjustmentAllocation'>;
  * Applies advances and direct notes on the server (all of them oldest first when `allocations` is
  * left out), then marks what it changed stale. Needs a connection.
  */
-export async function adjustOnServer(partyId: string, side: 'customer' | 'supplier', allocations?: AdjustmentAllocation[]) {
+export async function adjustOnServer(partyId: string, side: 'customer' | 'supplier', allocations?: AdjustmentAllocation[], opts: { asReceipt?: boolean } = {}) {
   const companyId = useAppStore.getState().activeCompanyId;
-  const { data } = await api.POST('/companies/{companyId}/payments/adjust', { params: { path: { companyId } }, body: { partyId, side, allocations } });
+  const { data } = await api.POST('/companies/{companyId}/payments/adjust', { params: { path: { companyId } }, body: { partyId, side, allocations, ...(opts.asReceipt && { asReceipt: true }) } });
+  void queryClient.invalidateQueries({ queryKey: moneyInKeys.all(companyId) });
   for (const key of [['adjustable', companyId], documentKeys.all(companyId), paymentKeys.all(companyId), partyKeys.all(companyId), ['partyStatement', companyId], ['reports', companyId], ['books', companyId]]) {
     void queryClient.invalidateQueries({ queryKey: key });
   }

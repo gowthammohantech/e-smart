@@ -1,4 +1,5 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { PURCHASE_KINDS, SALES_KINDS, isPayableDocument } from '@esmart/core/domain/documentStates';
 import { buysFrom, openingDebit, sellsTo } from '@esmart/core/domain/partyKinds';
 import type { Schema } from '@esmart/api-contract';
@@ -27,6 +28,11 @@ type Entry = {
   tax?: number;
   method?: string;
   reference?: string;
+  /** A receipt settled by credit notes: its amount (outside debit and credit), the invoices it went on and the notes used. */
+  amount?: number;
+  appliedTo?: string;
+  notesUsed?: string;
+  receiptId?: string;
 };
 
 /**
@@ -70,6 +76,28 @@ export async function partyStatement(db: DbOrTx, company: CompanyRow, party: Par
         .groupBy(A.paymentId)
     : [];
   const adjustedOf = new Map(adjustments.map((a) => [a.paymentId, Number(a.total)]));
+  // A customer's credit note used on an invoice from the receipt entry: a receipt line, at no amount on the
+  // ledger, since the note credited the account when it was issued.
+  const CA = schema.creditApplications;
+  const N = alias(D, 'note');
+  const noteReceipts = sellsTo(party.kind)
+    ? await db
+        .select({
+          id: CA.id,
+          receiptId: CA.receiptId,
+          receiptNumber: CA.receiptNumber,
+          noteId: N.id,
+          noteNumber: N.number,
+          invoiceNumber: D.number,
+          amountMinor: CA.amountMinor,
+          date: CA.date,
+          createdAt: CA.createdAt,
+        })
+        .from(CA)
+        .innerJoin(N, eq(N.id, CA.noteId))
+        .innerJoin(D, eq(D.id, CA.documentId))
+        .where(and(eq(CA.companyId, company.id), eq(N.partyId, party.id), eq(N.kind, 'creditNote')))
+    : [];
   const V = schema.vouchers;
   const vouchers = await db
     .select()
@@ -110,6 +138,31 @@ export async function partyStatement(db: DbOrTx, company: CompanyRow, party: Par
         .filter((l) => l.account === `party:${party.id}`)
         .map((l) => ({ date: v.date, at: iso(v.createdAt)!, entityType: 'voucher' as const, entityId: v.id, number: v.number, debit: l.debitMinor, credit: l.creditMinor, kind: 'journal' })),
     ),
+    // One line per receipt entry (PAY/…), with the notes it used and the invoices it settled; a note applied
+    // outside one is a line of its own, under the note's number.
+    ...[
+      ...noteReceipts
+        .reduce((m, r) => m.set(r.receiptId ?? r.id, [...(m.get(r.receiptId ?? r.id) ?? []), r]), new Map<string, typeof noteReceipts>())
+        .values(),
+    ].map((list) => {
+      const r = list[0];
+      const distinct = (xs: string[]) => [...new Set(xs)].join(', ');
+      const total = list.reduce((s, x) => s + x.amountMinor, 0);
+      return {
+        date: r.date,
+        at: iso(r.createdAt)!,
+        entityType: r.receiptId ? ('payment' as const) : ('document' as const),
+        entityId: r.receiptId ?? r.noteId,
+        number: r.receiptNumber ?? r.noteNumber,
+        debit: 0,
+        credit: 0,
+        kind: 'creditNoteReceipt',
+        amount: inPartyCurrency(total, baseCurrency, total),
+        appliedTo: distinct(list.map((x) => x.invoiceNumber)),
+        notesUsed: distinct(list.map((x) => x.noteNumber)),
+        ...(r.receiptId && { receiptId: r.receiptId }),
+      };
+    }),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
 
   const net = (e: Entry) => (supplier ? e.credit - e.debit : e.debit - e.credit);
@@ -142,6 +195,10 @@ export async function partyStatement(db: DbOrTx, company: CompanyRow, party: Par
       ...(e.tax !== undefined && { tax: money(e.tax, currency) }),
       ...(e.method && { method: e.method as Schema<'PaymentMethod'> }),
       ...(e.reference && { reference: e.reference }),
+      ...(e.amount !== undefined && { amount: money(e.amount, currency) }),
+      ...(e.appliedTo && { appliedTo: e.appliedTo }),
+      ...(e.notesUsed && { notesUsed: e.notesUsed }),
+      ...(e.receiptId && { receiptId: e.receiptId }),
       debit: money(e.debit, currency),
       credit: money(e.credit, currency),
       balance: money(balance, currency),
@@ -153,6 +210,8 @@ export async function partyStatement(db: DbOrTx, company: CompanyRow, party: Par
 export function statementHtml(company: CompanyRow, s: Statement, range: { from?: string; to?: string }): string {
   const cell = (m: Schema<'Money'> | undefined) => (m && m.minor !== 0 ? formatMoney(m) : '');
   const rows = (s.entries ?? [])
+    // The printed account is the ledger: a credit note used as a receipt moved nothing on it.
+    .filter((e) => e.kind !== 'creditNoteReceipt')
     .map((e) => `<tr><td>${formatDate(e.date ?? '')}</td><td>${esc(e.number)}</td><td class="num">${cell(e.debit)}</td><td class="num">${cell(e.credit)}</td><td class="num">${e.balance ? formatMoney(e.balance) : ''}</td></tr>`)
     .join('');
   const period = range.from || range.to ? `${range.from ? formatDate(range.from) : '…'} to ${range.to ? formatDate(range.to) : '…'}` : 'All dates';

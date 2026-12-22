@@ -5,7 +5,8 @@ import { PAYABLE_KINDS, RECEIVABLE_KINDS } from '@esmart/core/domain/documentSta
 import { fifoAllocate } from '@esmart/core/domain/receivables';
 import { inclusiveTax } from '@esmart/core/lib/money';
 import { schema } from '@esmart/db';
-import { defineHandlers, type Ctx } from '../../context';
+import { RawBody, defineHandlers, type Ctx } from '../../context';
+import { creditReceiptHtml } from './receipt';
 import { notFound, unprocessable, type Issue } from '../../http/errors';
 import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
@@ -13,6 +14,8 @@ import { money } from '../../lib/wire';
 import { assertPeriodOpen, syncPaymentState } from '../documents/lifecycle';
 import { excessOfLinkedNotes, NOTE_USED } from '../../lib/balances';
 import { assertLinkedCreditCovered, writePayment } from './engine';
+import { assignNumber } from '../../lib/numbering';
+import { creditReceiptRows, groupCreditReceipts } from './creditReceipts';
 import { requestInput } from './requests';
 import { paymentsToWire } from './wire';
 
@@ -153,7 +156,14 @@ export async function adjustable(ctx: AnyCtx, db: DbOrTx, partyId: string, side:
  * writePayment, so every payment rule holds and a service advance's tax comes back on the invoice's
  * date). A note's share is a credit application: no money, no GST on advance (RULES 8.13).
  */
-export async function applyAdjustments(ctx: AnyCtx, tx: DbOrTx, partyId: string, side: Side, wanted?: Allocation[]): Promise<Allocation[]> {
+export async function applyAdjustments(
+  ctx: AnyCtx,
+  tx: DbOrTx,
+  partyId: string,
+  side: Side,
+  wanted?: Allocation[],
+  opts: { asReceipt?: boolean } = {},
+): Promise<{ plan: Allocation[]; receipt?: { id: string; number: string } }> {
   const base = ctx.company.baseCurrency.trim();
   const { credits, open, docs } = await adjustable(ctx, tx, partyId, side);
   // Without a list: oldest credit to the oldest document, notes before payments on the same day.
@@ -187,7 +197,7 @@ export async function applyAdjustments(ctx: AnyCtx, tx: DbOrTx, partyId: string,
     owedOf.set(a.documentId, owed - a.amount.minor);
   });
   if (issues.length) throw unprocessable(issues);
-  if (!plan.length) return [];
+  if (!plan.length) return { plan };
 
   // Payments: each rewritten once with its new allocations.
   const byPayment = new Map<string, Allocation[]>();
@@ -206,18 +216,47 @@ export async function applyAdjustments(ctx: AnyCtx, tx: DbOrTx, partyId: string,
 
   // Notes: a credit application each, dated the later of the note and the document.
   const notes = plan.filter((x) => x.sourceType === 'note');
+  let receipt: { id: string; number: string } | undefined;
   if (notes.length) {
     const noteRows = await tx.select().from(D).where(inArray(D.id, [...new Set(notes.map((n) => n.sourceId))]));
     const targets = [...new Set(notes.map((n) => n.documentId))].sort();
     await tx.select({ id: D.id }).from(D).where(inArray(D.id, targets)).orderBy(D.id).for('update');
+    const dateOf = (a: Allocation) => {
+      const note = noteRows.find((n) => n.id === a.sourceId)!;
+      const doc = docs.find((d) => d.id === a.documentId)!;
+      return note.date > doc.date ? note.date : doc.date;
+    };
+    // From the receipt entry, a customer's notes are one receipt: the next number in the payments series, at the
+    // first invoice's branch, on the latest date among them (each note and invoice is there by then), which
+    // every application in it takes. Each of its applications is a row of its own.
+    let receiptDate: string | undefined;
+    if (opts.asReceipt && side === 'customer') {
+      receiptDate = notes.map(dateOf).sort().at(-1)!;
+      assertPeriodOpen(ctx.company, receiptDate);
+      const branchId = docs.find((d) => d.id === notes[0].documentId)!.branchId;
+      receipt = { id: newId('crc'), number: await assignNumber(tx, { companyId: ctx.company.id, kind: 'payment', branchId, date: receiptDate }) };
+    }
     for (const a of notes) {
       const note = noteRows.find((n) => n.id === a.sourceId)!;
       const doc = docs.find((d) => d.id === a.documentId)!;
-      const date = note.date > doc.date ? note.date : doc.date;
+      const date = receiptDate ?? dateOf(a);
       assertPeriodOpen(ctx.company, date);
-      const [existing] = await tx.select().from(CA).where(and(eq(CA.noteId, note.id), eq(CA.documentId, doc.id)));
+      // Outside a receipt, more of a note on the same invoice joins the application made outside one.
+      const [existing] = receipt ? [] : await tx.select().from(CA).where(and(eq(CA.noteId, note.id), eq(CA.documentId, doc.id), isNull(CA.receiptId)));
       if (existing) await tx.update(CA).set({ amountMinor: existing.amountMinor + a.amount.minor }).where(eq(CA.id, existing.id));
-      else await tx.insert(CA).values({ id: newId('cap'), companyId: ctx.company.id, noteId: note.id, documentId: doc.id, amountMinor: a.amount.minor, date, createdBy: ctx.user.id, createdAt: ctx.now });
+      else
+        await tx.insert(CA).values({
+          id: newId('cap'),
+          companyId: ctx.company.id,
+          noteId: note.id,
+          documentId: doc.id,
+          amountMinor: a.amount.minor,
+          date,
+          receiptId: receipt?.id ?? null,
+          receiptNumber: receipt?.number ?? null,
+          createdBy: ctx.user.id,
+          createdAt: ctx.now,
+        });
       await recordChange(tx, ctx.user, {
         companyId: ctx.company.id,
         action: 'credit applied',
@@ -225,12 +264,12 @@ export async function applyAdjustments(ctx: AnyCtx, tx: DbOrTx, partyId: string,
         entityId: note.id,
         entityLabel: note.number,
         version: note.version,
-        after: { documentId: doc.id, documentNumber: doc.number, amountMinor: a.amount.minor },
+        after: { documentId: doc.id, documentNumber: doc.number, amountMinor: a.amount.minor, ...(receipt && { receiptNumber: receipt.number }) },
       });
     }
     await syncPaymentState(tx, ctx.user, ctx.company.id, targets, ctx.now);
   }
-  return plan;
+  return { plan, receipt };
 }
 
 const strip = <T extends { left: unknown }>(x: { credits: T[]; open: unknown[] }) => ({ credits: x.credits, open: x.open });
@@ -239,16 +278,56 @@ const strip = <T extends { left: unknown }>(x: { credits: T[]; open: unknown[] }
 export async function creditApplicationsOf(db: DbOrTx, companyId: string, documentId: string, currency: string): Promise<Schema<'CreditApplication'>[]> {
   const N = alias(D, 'note');
   const rows = await db
-    .select({ id: CA.id, noteId: CA.noteId, noteNumber: N.number, documentId: CA.documentId, documentNumber: D.number, amountMinor: CA.amountMinor, date: CA.date })
+    .select({
+      id: CA.id,
+      noteId: CA.noteId,
+      noteNumber: N.number,
+      documentId: CA.documentId,
+      documentNumber: D.number,
+      documentKind: D.kind,
+      amountMinor: CA.amountMinor,
+      date: CA.date,
+      receiptId: CA.receiptId,
+      receiptNumber: CA.receiptNumber,
+    })
     .from(CA)
     .innerJoin(N, eq(N.id, CA.noteId))
     .innerJoin(D, eq(D.id, CA.documentId))
     .where(and(eq(CA.companyId, companyId), or(eq(CA.noteId, documentId), eq(CA.documentId, documentId))))
     .orderBy(CA.date, CA.id);
-  return rows.map((r) => ({ id: r.id, noteId: r.noteId, noteNumber: r.noteNumber, documentId: r.documentId, documentNumber: r.documentNumber, amount: money(r.amountMinor, currency), date: r.date }));
+  return rows.map((r) => ({
+    id: r.id,
+    noteId: r.noteId,
+    noteNumber: r.noteNumber,
+    documentId: r.documentId,
+    documentNumber: r.documentNumber,
+    documentKind: r.documentKind as Schema<'DocumentKind'>,
+    amount: money(r.amountMinor, currency),
+    date: r.date,
+    ...(r.receiptId && { receiptId: r.receiptId, receiptNumber: r.receiptNumber ?? undefined }),
+  }));
 }
 
-/** Payments: listAdjustable, adjustAdvances, removeCreditApplication. */
+/** A receipt entry settled by credit notes, or not found (another company's, or a branch the user can't see). */
+async function findCreditReceipt(ctx: Pick<AnyCtx, 'company' | 'user' | 'db'>, receiptId: string): Promise<Schema<'CreditNoteReceipt'>> {
+  const rows = await creditReceiptRows(ctx.db).where(and(eq(CA.companyId, ctx.company.id), eq(CA.receiptId, receiptId)));
+  const branches = ctx.user.branchIds;
+  if (!rows.length || (branches.length && rows.some((r) => !branches.includes(r.branchId)))) throw notFound('Receipt');
+  return groupCreditReceipts(rows, ctx.company.baseCurrency.trim())[0];
+}
+
+/** A receipt entry's applications, locked, or not found (another company's, or a branch the user can't see). */
+async function receiptApplications(ctx: Pick<AnyCtx, 'company' | 'user'>, tx: DbOrTx, receiptId: string) {
+  const apps = await tx.select().from(CA).where(and(eq(CA.companyId, ctx.company.id), eq(CA.receiptId, receiptId))).orderBy(CA.id).for('update');
+  if (!apps.length) throw notFound('Receipt');
+  const ids = [...new Set(apps.flatMap((a) => [a.noteId, a.documentId]))].sort();
+  const docs = await tx.select().from(D).where(inArray(D.id, ids)).orderBy(D.id).for('update');
+  const branches = ctx.user.branchIds;
+  if (branches.length && docs.some((d) => !branches.includes(d.branchId))) throw notFound('Receipt');
+  return { apps, docs };
+}
+
+/** Payments: listAdjustable, adjustAdvances, removeCreditApplication, and receipt entries settled by credit notes. */
 export const adjustHandlers = defineHandlers({
   async listAdjustable(ctx) {
     const { side } = await partySide(ctx, ctx.db, ctx.query.partyId, ctx.query.side);
@@ -257,8 +336,45 @@ export const adjustHandlers = defineHandlers({
 
   async adjustAdvances(ctx) {
     const { side } = await partySide(ctx, ctx.db, ctx.body.partyId, ctx.body.side);
-    const applied = await ctx.db.transaction((tx) => applyAdjustments(ctx, tx, ctx.body.partyId, side, ctx.body.allocations));
-    return { ...(strip(await adjustable(ctx, ctx.db, ctx.body.partyId, side)) as Schema<'Adjustable'>), applied };
+    const { plan, receipt } = await ctx.db.transaction((tx) => applyAdjustments(ctx, tx, ctx.body.partyId, side, ctx.body.allocations, { asReceipt: ctx.body.asReceipt }));
+    return { ...(strip(await adjustable(ctx, ctx.db, ctx.body.partyId, side)) as Schema<'Adjustable'>), applied: plan, ...(receipt && { receipt }) };
+  },
+
+  async getCreditReceipt(ctx) {
+    return findCreditReceipt(ctx, ctx.params.id);
+  },
+
+  async getCreditReceiptPdf(ctx) {
+    const receipt = await findCreditReceipt(ctx, ctx.params.id);
+    const pdf = await ctx.deps.providers.pdf.render(await creditReceiptHtml(ctx.db, ctx.company, receipt));
+    return new RawBody(pdf, 'application/pdf', `${receipt.number.replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`);
+  },
+
+  async deleteCreditReceipt(ctx) {
+    await ctx.db.transaction(async (tx) => {
+      const { apps, docs } = await receiptApplications(ctx, tx, ctx.params.id);
+      // The credit is gone from the books on the date it was applied: that period must be open.
+      for (const a of apps) assertPeriodOpen(ctx.company, a.date);
+      await tx.delete(CA).where(and(eq(CA.companyId, ctx.company.id), eq(CA.receiptId, ctx.params.id)));
+      for (const a of apps) {
+        const note = docs.find((d) => d.id === a.noteId);
+        const doc = docs.find((d) => d.id === a.documentId);
+        await recordChange(tx, ctx.user, {
+          companyId: ctx.company.id,
+          action: 'credit unapplied',
+          entityType: 'document',
+          entityId: a.noteId,
+          entityLabel: note?.number ?? a.noteId,
+          version: note?.version ?? 1,
+          before: { documentId: a.documentId, documentNumber: doc?.number, amountMinor: a.amountMinor, date: a.date, receiptNumber: a.receiptNumber },
+        });
+      }
+      const targets = [...new Set(apps.map((a) => a.documentId))].sort();
+      await syncPaymentState(tx, ctx.user, ctx.company.id, targets, ctx.now);
+      // Taking notes off invoices they helped pay can leave those invoices' own credit notes short.
+      await assertLinkedCreditCovered(tx, targets);
+    });
+    return undefined;
   },
 
   async removeCreditApplication(ctx) {

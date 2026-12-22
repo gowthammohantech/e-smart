@@ -593,12 +593,13 @@ export function PaymentForm({
     if (!rows.length) return;
     setApplyingNotes(true);
     try {
-      const res = await adjustOnServer(partyId, 'customer', rows);
+      // One receipt entry, numbered from the payments series, however many notes and invoices it has.
+      const res = await adjustOnServer(partyId, 'customer', rows, { asReceipt: true });
       const applied = res.applied.reduce((a, x) => a + x.amount.minor, 0);
-      toast.show(tr('sales:payment.notesApplied', { amount: formatMoney(money(applied, baseCurrency)) }), 'success', { icon: 'swap-horizontal', detail: party?.name });
+      toast.show(tr('sales:payment.notesApplied', { amount: formatMoney(money(applied, baseCurrency)) }), 'success', { icon: 'cash-check', detail: res.receipt ? `${res.receipt.number} · ${party?.name ?? ''}` : party?.name });
       await leaveGuard.release();
-      // One note: back to it, with its balance down. Several: the list of adjustments.
-      router.replace((chosenNotes.length === 1 ? `/(app)/sales/credit-notes/${chosenNotes[0].id}` : '/(app)/receipts/adjustments') as never);
+      // To the receipt, as after recording any other.
+      router.replace((res.receipt ? `/(app)/payments/${res.receipt.id}` : '/(app)/receipts') as never);
     } catch (err) {
       toast.show(describeError(err, tr), 'error');
     } finally {

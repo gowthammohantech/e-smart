@@ -2728,12 +2728,17 @@ export const creditApplications = pgTable("credit_applications", {
 	documentId: varchar("document_id", { length: 40 }).notNull(),
 	amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
 	date: date().notNull(),
+	// A receipt entry settled by credit notes (0088): its applications share one receipt, numbered PAY/….
+	receiptId: varchar("receipt_id", { length: 40 }),
+	receiptNumber: varchar("receipt_number", { length: 40 }),
 	createdBy: varchar("created_by", { length: 40 }).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
 }, (table): PgTableExtraConfigValue[] => [
 	// Row-level security (0061) filters every read of this table by it.
 	index("credit_applications_company_id_idx").using("btree", table.companyId.asc().nullsLast()),
-	uniqueIndex("credit_applications_note_id_document_id_idx").using("btree", table.noteId.asc().nullsLast(), table.documentId.asc().nullsLast()),
+	// Not unique since 0088: the same note on the same invoice may come from two receipt entries.
+	index("credit_applications_note_id_document_id_idx").using("btree", table.noteId.asc().nullsLast(), table.documentId.asc().nullsLast()),
+	index("credit_applications_receipt_id_idx").using("btree", table.receiptId.asc().nullsLast()),
 	index("credit_applications_document_id_idx").using("btree", table.documentId.asc().nullsLast()),
 	foreignKey({
 			columns: [table.companyId],

@@ -284,13 +284,16 @@
     "balance": "நிகர இருப்பு",
     "particulars": "விவரங்கள்",
     "taxableGst": "வரிக்குரிய மதிப்பு {{taxable}} · GST {{tax}}",
+    "noteReceiptOn": "{{invoice}} இல் · வரவுக் குறிப்புகளில் ஏற்கனவே கணக்கிடப்பட்டது",
+    "noteReceiptFrom": "{{notes}}, {{invoice}} இல் · வரவுக் குறிப்புகளில் ஏற்கனவே கணக்கிடப்பட்டது",
     "kind": {
       "tds": "TDS",
       "receipt": "வரவுச்சீட்டு",
       "advanceReceipt": "முன்பண வரவுச்சீட்டு",
       "payment": "கட்டணம்",
       "refund": "திருப்பியளிப்பு",
-      "journal": "பதிவேடு"
+      "journal": "பதிவேடு",
+      "creditNoteReceipt": "வரவுக் குறிப்பு மூலம் வரவு"
     },
     "sections": {
       "invoices": "விலைப்பட்டியல்கள்",

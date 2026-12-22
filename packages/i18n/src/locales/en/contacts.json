@@ -284,13 +284,16 @@
     "balance": "Net balance",
     "particulars": "Particulars",
     "taxableGst": "Taxable {{taxable}} · GST {{tax}}",
+    "noteReceiptOn": "On {{invoice}} · already counted in credit notes",
+    "noteReceiptFrom": "{{notes}} on {{invoice}} · already counted in credit notes",
     "kind": {
       "tds": "TDS",
       "receipt": "Receipt",
       "advanceReceipt": "Advance receipt",
       "payment": "Payment",
       "refund": "Refund",
-      "journal": "Journal"
+      "journal": "Journal",
+      "creditNoteReceipt": "Receipt by credit note"
     },
     "sections": {
       "invoices": "Invoices",

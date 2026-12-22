@@ -45,9 +45,13 @@ const GROUP_OF: Record<string, Group> = {
   advanceReceipt: 'payments',
   payment: 'payments',
   refund: 'payments',
+  // A credit note used on an invoice from the receipt entry: listed with the receipts.
+  creditNoteReceipt: 'payments',
 };
 const GROUPS: Group[] = ['billed', 'debit', 'credit', 'returns', 'payments', 'other'];
-const OWN_KINDS = ['tds', 'receipt', 'advanceReceipt', 'payment', 'refund', 'journal'];
+const OWN_KINDS = ['tds', 'receipt', 'advanceReceipt', 'payment', 'refund', 'journal', 'creditNoteReceipt'];
+/** A credit note used as a receipt: shown with an amount, but it moves nothing (the note credited the account when issued). */
+const isNoteReceipt = (e: { kind?: string }) => e.kind === 'creditNoteReceipt';
 /** Every date: the account from its first line, the opening balance at its start. */
 const ALL_TIME = { from: '2000-01-01' };
 
@@ -106,9 +110,10 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     return [...byId.values()].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   })();
   const amountless = (g: Group) => g === 'returns' && !supplier;
-  const rowsOf = (g: Group) => (amountless(g) ? salesReturns : lines.filter((e) => groupOf(e) === g));
+  // Oldest first from the statement (so each line's running balance follows the one before); each tab shows newest first.
+  const rowsOf = (g: Group) => [...(amountless(g) ? salesReturns : lines.filter((e) => groupOf(e) === g))].reverse();
   const totalOf = (g: Group) => (amountless(g) ? 0 : rowsOf(g).reduce((a, e) => a + effect(e), 0));
-  const amountOf = (e: Entry) => (e.debit?.minor ? e.debit : e.credit) ?? { minor: 0, currency };
+  const amountOf = (e: Entry) => (isNoteReceipt(e) ? e.amount : e.debit?.minor ? e.debit : e.credit) ?? { minor: 0, currency };
 
   const typeOf = (e: Entry) =>
     e.kind && OWN_KINDS.includes(e.kind)
@@ -120,6 +125,12 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     // A sales return's line says why the goods came back.
     const reason = (e as Entry & { returnReason?: string }).returnReason;
     if (reason) return tr(`sales:return.reasonOption.${reason}` as never);
+    // Its amount is in the credit notes already: said so, as the receipts' total leaves it out.
+    // A receipt entry (PAY/…) names the notes it drew on as well.
+    if (isNoteReceipt(e))
+      return e.receiptId && e.notesUsed
+        ? tr('contacts:account.noteReceiptFrom', { notes: e.notesUsed, invoice: e.appliedTo ?? '' })
+        : tr('contacts:account.noteReceiptOn', { invoice: e.appliedTo ?? '' });
     return e.taxable
       ? tr('contacts:account.taxableGst', { taxable: formatMoney(e.taxable), tax: formatMoney(e.tax ?? { ...e.taxable, minor: 0 }) })
       : e.method
@@ -130,7 +141,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     if (!e.entityId) return;
     // Its own page (an invoice's, a note's, a return's), not the print preview; a TDS line opens its document.
     if (e.entityType === 'document') {
-      const kind = (e.kind && !OWN_KINDS.includes(e.kind) ? e.kind : allDocs.find((d) => d.id === e.entityId)?.kind) as DocumentKind | undefined;
+      // A credit note used as a receipt opens the note, which says where it went.
+      const kind = (isNoteReceipt(e) ? 'creditNote' : e.kind && !OWN_KINDS.includes(e.kind) ? e.kind : allDocs.find((d) => d.id === e.entityId)?.kind) as DocumentKind | undefined;
       router.push((kind ? detailRouteFor(kind, e.entityId) : `/(app)/documents/${e.entityId}`) as never);
     }
     else if (e.entityType === 'payment') router.push(`/(app)/payments/${e.entityId}` as never);
@@ -208,7 +220,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
           {shownGroups.map((g) => {
             const total = totalOf(g);
             // A customer's sales returns carry no amount here: listed with their count, the amount left blank.
-            return breakdownRow(g, groupInfo[g].color, groupInfo[g].label, total < 0 ? '−' : '+', amountless(g) ? null : { minor: Math.abs(total), currency }, rowsOf(g).length);
+            // Counted as they move the balance: credit notes used as receipts are in the credit notes' line already.
+            return breakdownRow(g, groupInfo[g].color, groupInfo[g].label, total < 0 ? '−' : '+', amountless(g) ? null : { minor: Math.abs(total), currency }, rowsOf(g).filter((e) => !isNoteReceipt(e)).length);
           })}
           <View style={{ height: 1, backgroundColor: t.c.line, marginVertical: t.spacing.xs }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
@@ -300,7 +313,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
             alwaysPaged
             tableKey={`party-account-${g}`}
             rows={rows}
-            rowKey={(e) => `${e.entityType}-${e.entityId}-${e.number}`}
+            // A credit note shows once as itself and once per invoice it was a receipt on.
+            rowKey={(e) => `${e.entityType}-${e.entityId}-${e.number}-${e.kind}-${rows.indexOf(e)}`}
             rowLabel={(e) => e.number ?? ''}
             onRowPress={open}
             columns={[
@@ -316,7 +330,7 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
           <Card padded={false}>
             {rows.map((e, i) => (
               <ListRow
-                key={`${e.entityType}-${e.entityId}-${e.number}`}
+                key={`${e.entityType}-${e.entityId}-${e.number}-${e.kind}-${i}`}
                 title={e.number ?? ''}
                 subtitle={[e.date ? formatDate(e.date) : '', typeOf(e), particulars(e)].filter(Boolean).join(' · ')}
                 right={
@@ -337,8 +351,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     );
   };
 
-  // All: the statement as it runs, the opening first, each line with its type (in its colour), debit,
-  // credit and the balance after it; the last row the totals and the net balance.
+  // All: the statement, newest first down to the opening, each line with its type (in its colour), debit,
+  // credit and the balance after it; the footer the totals and the net balance.
   // A customer's sales returns sit among the lines on their dates, amount and balance blank: they move nothing.
   const extraReturns = salesReturns.filter((r) => !lines.some((e) => e.entityId === r.entityId));
   const entries = (data?.entries ?? []).reduce<Entry[]>((out, e) => {
@@ -349,6 +363,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
     return out;
   }, []);
   entries.push(...extraReturns.filter((r) => !entries.includes(r)));
+  // Built oldest first, each line's balance after the one before it; shown newest first, the opening at the foot.
+  entries.reverse();
   const totalDebit = lines.reduce((a, e) => a + (e.debit?.minor ?? 0), 0);
   const totalCredit = lines.reduce((a, e) => a + (e.credit?.minor ?? 0), 0);
   const colorOf = (e: Entry) => (e.entityType === 'opening' ? t.c.muted : groupInfo[groupOf(e)].color);
@@ -412,8 +428,8 @@ export function PartyAccountView({ party, owed }: { party: Party; owed?: Money }
               subtitle={[e.date ? formatDate(e.date) : '', particulars(e)].filter(Boolean).join(' · ')}
               right={
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text variant="small" weight="600" style={{ fontVariant: ['tabular-nums'] }}>
-                    {e.debit?.minor ? `+ ${formatMoney(e.debit)}` : e.credit?.minor ? `− ${formatMoney(e.credit)}` : ''}
+                  <Text variant="small" weight="600" tone={isNoteReceipt(e) ? 'muted' : undefined} style={{ fontVariant: ['tabular-nums'] }}>
+                    {e.debit?.minor ? `+ ${formatMoney(e.debit)}` : e.credit?.minor ? `− ${formatMoney(e.credit)}` : isNoteReceipt(e) && e.amount ? formatMoney(e.amount) : ''}
                   </Text>
                   <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
                     {e.balance ? sided(e.balance) : ''}
