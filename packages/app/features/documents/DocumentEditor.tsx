@@ -553,7 +553,11 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const chargesLabel = draft.chargesLabel || tr(`sales:editor.chargesKind.${draft.chargesKind ?? 'other'}` as 'sales:editor.chargesKind.other');
   // The business's own charge names, fetched once the list is opened; hidden ones aren't offered.
   const chargeNames = useChargeNames(chargesKindOpen || !!draft.chargesLabel).data ?? [];
-  const pickChargeName = (name: string) => patch({ chargesKind: 'other', chargesLabel: name });
+  // The charges popup edits a copy (the amount in chargesText, the name here): the document and its totals
+  // change only on Done, and closing the popup leaves them as they were.
+  const [chargeName, setChargeName] = useState<{ kind?: ChargesKind; label?: string | null }>({});
+  const pendingChargesLabel = chargeName.label || tr(`sales:editor.chargesKind.${chargeName.kind ?? 'other'}` as 'sales:editor.chargesKind.other');
+  const pickChargeName = (name: string) => setChargeName({ kind: 'other', label: name });
   // A name typed into the list: one the business already has (whatever its case) is used, else it is added to its list.
   const addCharge = async (typed: string) => {
     const name = typed.trim().replace(/\s+/g, ' ');
@@ -1958,12 +1962,21 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const discountLabel =
     draft.documentDiscountMode === 'percent' ? `${tr('sales:editor.panel.addDiscount')} ${formatPercent(draft.documentDiscountValue)}` : tr('sales:editor.panel.addDiscount');
   const closeAdjust = () => setAdjusting(null);
+  const openCharges = () => {
+    setChargesText(String(toMajor(draft.charges) || ''));
+    setChargeName({ kind: draft.chargesKind, label: draft.chargesLabel });
+    setAdjusting('charges');
+  };
+  const applyCharges = () => {
+    patch({ charges: fromMajor(chargesText || '0', draft.currency), chargesKind: chargeName.kind, chargesLabel: chargeName.label ?? null });
+    closeAdjust();
+  };
   // The popups' body: the sheet adds no side padding of its own.
   const adjustBody = { paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.sm };
-  const adjustFooter = (onRemove?: () => void) => (
+  const adjustFooter = (onRemove?: () => void, onDone: () => void = closeAdjust) => (
     <View style={{ width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: onRemove ? 'space-between' : 'flex-end', gap: t.spacing.md }}>
       {onRemove ? <Button title={tr('sales:editor.panel.remove')} variant="ghost" onPress={onRemove} /> : null}
-      <Button title={tr('sales:editor.panel.done')} onPress={closeAdjust} />
+      <Button title={tr('sales:editor.panel.done')} onPress={onDone} />
     </View>
   );
   // The links for what isn't set yet, above the total.
@@ -1976,7 +1989,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           </Pressable>
         ) : null}
         {!hasCharges ? (
-          <Pressable onPress={() => setAdjusting('charges')} accessibilityRole="button" hitSlop={6}>
+          <Pressable onPress={openCharges} accessibilityRole="button" hitSlop={6}>
             <Text variant="small" tone="primary" weight="600">{`+ ${tr('sales:editor.panel.addCharges')}`}</Text>
           </Pressable>
         ) : null}
@@ -2086,18 +2099,16 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 closeAdjust();
               }
             : undefined,
+          applyCharges,
         )}
       >
         <View style={{ gap: t.spacing.md }}>
           {/* What the charges are for, printed as their name. */}
-          <PickerField label={tr('sales:editor.chargesFor')} value={chargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
+          <PickerField label={tr('sales:editor.chargesFor')} value={pendingChargesLabel} onPress={() => setChargesKindOpen(true)} icon="truck-delivery-outline" />
           <AmountField
-            label={chargesLabel}
+            label={pendingChargesLabel}
             value={chargesText}
-            onChangeValue={(v) => {
-              setChargesText(v);
-              patch({ charges: fromMajor(v || '0', draft.currency) });
-            }}
+            onChangeValue={setChargesText}
             currency={draft.currency}
             // From CHARGES_TAXED_FROM the charges are part of the taxable value (RULES 1.10).
             hint={tr(draft.date >= CHARGES_TAXED_FROM ? 'sales:editor.otherChargesTaxedHint' : 'sales:editor.otherChargesHint')}
@@ -2167,7 +2178,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       adjust={renderAdjust()}
       onEditDiscount={() => setAdjusting('discount')}
       discountLabel={discountLabel}
-      onEditCharges={() => setAdjusting('charges')}
+      onEditCharges={openCharges}
       roundOff={roundOffRow}
     />
   );
@@ -3022,12 +3033,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           // The built-in kinds, the same for every business, then this business's own names.
           options={[
             ...CHARGES_KINDS.map((k) => ({ value: `kind:${k}`, label: tr(`sales:editor.chargesKind.${k}` as 'sales:editor.chargesKind.other') })),
-            ...chargeNames.filter((n) => n.status !== 'inactive' || n.name === draft.chargesLabel).map((n) => ({ value: `name:${n.name}`, label: n.name, icon: 'tag-outline' as const })),
+            ...chargeNames.filter((n) => n.status !== 'inactive' || n.name === chargeName.label).map((n) => ({ value: `name:${n.name}`, label: n.name, icon: 'tag-outline' as const })),
             // A name the document carries that the list no longer has (renamed since): kept as it is.
-            ...(draft.chargesLabel && !chargeNames.some((n) => n.name === draft.chargesLabel) ? [{ value: `name:${draft.chargesLabel}`, label: draft.chargesLabel, icon: 'tag-outline' as const }] : []),
+            ...(chargeName.label && !chargeNames.some((n) => n.name === chargeName.label) ? [{ value: `name:${chargeName.label}`, label: chargeName.label, icon: 'tag-outline' as const }] : []),
           ]}
-          value={draft.chargesLabel ? `name:${draft.chargesLabel}` : `kind:${draft.chargesKind ?? 'other'}`}
-          onSelect={(v) => (v.startsWith('name:') ? pickChargeName(v.slice(5)) : patch({ chargesKind: v.slice(5) as ChargesKind, chargesLabel: null }))}
+          // Picked into the charges popup's copy: applied with its Done.
+          value={chargeName.label ? `name:${chargeName.label}` : `kind:${chargeName.kind ?? 'other'}`}
+          onSelect={(v) => (v.startsWith('name:') ? pickChargeName(v.slice(5)) : setChargeName({ kind: v.slice(5) as ChargesKind, label: null }))}
           searchPlaceholder={tr('sales:editor.chargesSearch')}
           onCreate={(typed) => void addCharge(typed)}
           createLabel={(typed) => tr('sales:editor.chargesAdd', { name: typed.trim() })}

@@ -123,7 +123,9 @@ export function TotalsPanel({
       ) : null}
 
       {totals.chargesTaxed && !isZero(totals.chargesTaxed) ? (
-        <Row label={tr('common:totals.chargesTaxed')} value={formatMoney(totals.chargesTaxed)} />
+        // Taxed charges (inside the taxable value) open the same editor as untaxed ones: once set, their "+ Add"
+        // link is gone, so this row is the only way back to change or remove them.
+        <Row label={tr('common:totals.chargesTaxed')} value={formatMoney(totals.chargesTaxed)} onPress={onEditCharges} />
       ) : null}
 
       <Row label={tr('common:totals.taxableValue')} value={formatMoney(totals.taxableAmount)} />
