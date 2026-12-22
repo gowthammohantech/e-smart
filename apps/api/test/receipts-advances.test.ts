@@ -66,7 +66,7 @@ describe('advance receipts for services', () => {
 });
 
 describe('the adjustments list', () => {
-  it('lists advances used on later invoices and notes applied, newest first, with the GST that came back', async () => {
+  it('lists advances used on later invoices, with the GST that came back, and not a customer credit note (a receipt entry)', async () => {
     const m = await moneySetup(t);
     await registered(m);
     const adv = await t.post(
@@ -91,21 +91,19 @@ describe('the adjustments list', () => {
 
     const list = await t.get(`${m.c}/payments/adjustments`, { token: m.token });
     expect(list.status).toBe(200);
+    // The credit note used on the invoice is listed with the receipts, not here.
     expect(list.body.data).toEqual([
-      expect.objectContaining({ kind: 'creditNote', date: '2026-10-20', sourceType: 'note', sourceId: cn.body.id, documentId: inv.body.id, amount: inr(11_800), partyName: expect.any(String) }),
       expect.objectContaining({ kind: 'advanceReceived', date: '2026-10-10', sourceType: 'payment', sourceId: adv.body.id, documentId: inv.body.id, amount: inr(118_000), gst: inr(18_000) }),
     ]);
-    expect(list.body.data[0].gst).toBeUndefined();
+    expect(list.body.data.some((r: { sourceId: string }) => r.sourceId === cn.body.id)).toBe(false);
     const summary = await t.get(`${m.c}/payments/adjustments/summary`, { token: m.token });
-    expect(summary.body).toEqual({ count: 2, total: inr(129_800) });
+    expect(summary.body).toEqual({ count: 1, total: inr(118_000) });
     // By the advance's number, and a page at a time.
     const found = await t.get(`${m.c}/payments/adjustments`, { token: m.token, query: { q: adv.body.number } });
     expect(found.body.data.map((r: { sourceId: string }) => r.sourceId)).toEqual([adv.body.id]);
     const first = await t.get(`${m.c}/payments/adjustments`, { token: m.token, query: { limit: 1 } });
-    expect(first.body.data).toHaveLength(1);
-    const second = await t.get(`${m.c}/payments/adjustments`, { token: m.token, query: { limit: 1, cursor: first.body.nextCursor } });
-    expect(second.body.data.map((r: { kind: string }) => r.kind)).toEqual(['advanceReceived']);
-    expect(second.body.nextCursor).toBeNull();
+    expect(first.body.data.map((r: { kind: string }) => r.kind)).toEqual(['advanceReceived']);
+    expect(first.body.nextCursor).toBeNull();
   });
 });
 
