@@ -8,8 +8,17 @@ import { execSync } from 'node:child_process';
  * and the app's router: none of it runs on the API server.
  */
 const ALLOWED = [
-  'node_modules/expo/', // @expo/cli and its own zod copy: the dev and build CLI
+  'node_modules/expo/', // expo itself (flagged via @expo/*), @expo/cli and its own zod copy: the dev and build CLI
   'node_modules/@expo/',
+  // GHSA-rwwr-mcmf-whxp (plist recursion in its binary parser, fixed in 5.0.1): reached through
+  // @expo/config-plugins > xcode > simple-plist, which require() plist 3; 5.x is ESM-only. Runs only at
+  // iOS prebuild, on the app's own plist files. expo-sharing and expo-splash-screen are flagged for their
+  // config plugins. Goes when Expo moves xcode/simple-plist onto plist 5.0.1+.
+  'node_modules/plist',
+  'node_modules/simple-plist',
+  'node_modules/xcode',
+  'node_modules/expo-sharing',
+  'node_modules/expo-splash-screen',
   'node_modules/expo-router',
   'node_modules/query-string', // via expo-router
   'node_modules/decode-uri-component', // via query-string
@@ -30,7 +39,7 @@ try {
 }
 const { vulnerabilities = {} } = JSON.parse(report);
 const serious = Object.entries(vulnerabilities).filter(([, v]) => v.severity === 'high' || v.severity === 'critical');
-const blocking = serious.filter(([, v]) => !(v.nodes ?? []).every((n) => ALLOWED.some((a) => n.startsWith(a))));
+const blocking = serious.filter(([, v]) => !(v.nodes ?? []).every((n) => ALLOWED.some((a) => n === a.replace(/\/$/, '') || n.startsWith(a))));
 
 for (const [name, v] of serious) console.log(`${blocking.some(([n]) => n === name) ? 'BLOCKS ' : 'allowed'}  ${v.severity.padEnd(8)} ${name}  (${(v.nodes ?? []).join(', ')})`);
 if (blocking.length) {
