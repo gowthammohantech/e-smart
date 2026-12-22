@@ -68,8 +68,12 @@ export default function AdjustAdvances() {
   // A service advance's GST was paid on receipt, so it goes only on an invoice whose every line is a service.
   // A credit note or a plain advance goes on any open invoice.
   const servicesOnly = credits.some((c) => creditKeys.includes(`${c.sourceType}:${c.id}`) && serviceAdvance(c));
+  // A customer's advance goes on a service invoice (every line a service) or an opening invoice: never a
+  // debit note or an invoice with goods on it. A supplier's list is left as the server sends it.
+  const customer = side === 'customer';
+  const adjustableHere = (o: { kind: DocumentKind; servicesOnly?: boolean }) => !customer || o.kind === 'openingInvoice' || (o.kind === 'invoice' && !!o.servicesOnly);
   // Plain, not useMemo: the React Compiler keeps it, and a hand-made memo over `servicesOnly` stopped it doing so.
-  const openRows = (data.data?.open ?? []).filter((o) => !servicesOnly || o.servicesOnly);
+  const openRows = (data.data?.open ?? []).filter((o) => adjustableHere(o) && (!servicesOnly || o.servicesOnly));
   // Opened from an invoice: that one first.
   const open = params.documentId ? [...openRows.filter((o) => o.documentId === params.documentId), ...openRows.filter((o) => o.documentId !== params.documentId)] : openRows;
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -290,12 +294,12 @@ export default function AdjustAdvances() {
                   </FormSection>
                 }
                 right={
-                  <FormSection title={tr('books:adjust.open')}>
+                  <FormSection title={tr(customer ? 'books:adjust.openCustomer' : 'books:adjust.open')}>
                     <Card padded={false}>
                       {/* The party's advances still show on the left; here, that there is nothing yet to put them on. */}
                       {!shownOpen.length ? (
                         <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
-                          {tr(servicesOnly ? 'books:adjust.noServiceInvoices' : 'books:adjust.noOpen')}
+                          {tr(servicesOnly ? 'books:adjust.noServiceInvoices' : customer ? 'books:adjust.noOpenCustomer' : 'books:adjust.noOpen')}
                         </Text>
                       ) : null}
                       {shownOpen.map((o) =>

@@ -127,7 +127,8 @@ export function FilingQuestion({ calendar, canAnswer, compact }: { calendar: Due
           />
         }
       >
-        <View>
+        {/* The sheet's body has no padding of its own: in line with its title. */}
+        <View style={{ paddingHorizontal: t.spacing.lg }}>
           {groups.map((g) => {
             const on = picked.has(g.label);
             const toggle = () =>
