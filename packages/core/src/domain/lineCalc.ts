@@ -15,6 +15,7 @@ import {
   DiscountMode,
   DocumentLine,
   DocumentTotals,
+  GstFlags,
   TaxCategory,
   TaxComponent,
   TaxLine,
@@ -134,6 +135,23 @@ export function lineTreatment(line: DocumentLine, ctx: TaxContext) {
     rate: charges ? line.taxRate : 0,
     cessRate: charges ? (g.cessRate ?? 0) : 0,
   };
+}
+
+/**
+ * A line's GST treatment moved with the rate picked for it, as the item form moves an item's: above 0%
+ * the line is taxable, so a nil-rated item put on at 0% and then given 18% is charged 18%; at 0% a
+ * taxable line becomes what the rate's own name says (an "Exempt" or "Non-GST" rate), else nil-rated.
+ * A taxable line keeps an object of its own (`{}`), never none: the server would take the item's again.
+ */
+export function gstForRate(gst: GstFlags | undefined, category: Pick<TaxCategory, 'rate' | 'name'>): GstFlags | undefined {
+  const type = gst?.supplyType ?? 'taxable';
+  if (category.rate > 0) {
+    if (type === 'taxable') return gst;
+    const { supplyType: _was, ...rest } = gst ?? {};
+    return rest;
+  }
+  if (type !== 'taxable') return gst;
+  return { ...gst, supplyType: /non[\s-]?gst/i.test(category.name) ? 'nonGst' : /exempt/i.test(category.name) ? 'exempt' : 'nil' };
 }
 
 function discountOf(base: Money, mode: DiscountMode, value: number): Money {

@@ -37,6 +37,7 @@ import { CostCentreField } from '../books/CostCentreField';
 import { useCostCentres } from '../../store/books';
 import { ReceivedForSheet, type ReceiptCarry } from './ReceivedForSheet';
 import { useAddParty } from '../contacts/AddPartyButton';
+import { partyLine } from '../contacts/partyLine';
 
 const CASH: LedgerGroup[] = ['cashInHand', 'bankAccounts'];
 
@@ -339,9 +340,11 @@ export function ReceiptForm({
         visible={picking === 'party'}
         onClose={() => setPicking(null)}
         title={tr('books:receipts.party')}
-        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.code }))}
+        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
         onQueryChange={setPartyQuery}
-        loading={partySearch.isFetching}
+        loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+        onMore={partySearch.more}
+        loadingMore={partySearch.isFetchingNextPage}
         value={partyId}
         onSelect={setPartyId}
       />

@@ -73,7 +73,8 @@ export function PartyStatementView({ party }: { party: Party }) {
   };
 
   const data = statement.data;
-  const entries = data?.entries ?? [];
+  // The statement is the ledger: a credit note used as a receipt moved nothing on it (it shows on the account's receipts).
+  const entries = (data?.entries ?? []).filter((e) => e.kind !== 'creditNoteReceipt');
   return (
     <ScrollView contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.md, paddingBottom: t.spacing.xxxl }} showsVerticalScrollIndicator={SHOW_SCROLLBAR}>
       {/* The dates share the row, with the download at its right on a desktop. */}

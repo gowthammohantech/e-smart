@@ -11,6 +11,7 @@ import { Text } from '@esmart/ui/components/Text';
 import { Card } from '@esmart/ui/components/Card';
 import { Badge } from '@esmart/ui/components/Badge';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
+import { partyLine } from '../contacts/partyLine';
 import { Button } from '@esmart/ui/components/Button';
 import { Avatar } from '@esmart/ui/components/Avatar';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
@@ -200,7 +201,8 @@ export function PaymentForm({
   // On Receipts the Received for sheet does its own searching.
   const partySearch = usePartySearch(direction === 'received' ? 'customer' : 'supplier', useDebounced(partyQuery), partyOpen && !receipts, 'active');
   // The services an advance receipt can be for: active items of type service, searched by name, SKU or SAC.
-  const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service');
+  // Services only, asked of the server: filtered here, those past the first 50 items would never show.
+  const serviceSearch = useItemSearch(useDebounced(serviceQuery), advanceSheet === 'service', 'service');
   const services = (serviceSearch.data ?? []).filter((i): i is typeof i & { id: string } => i.type === 'service' && !!i.id);
   // Under Suppliers on a receipt: money from a supplier's ledger, as picking one there does.
   const addSupplierSource = useAddParty('supplier', (p) => void pickAccount({ key: `party:${p.id}`, label: p.name }));
@@ -367,6 +369,9 @@ export function PaymentForm({
         ? serviceCategory
         : undefined
       : (taxed.find((c) => c.id === advanceTaxId) ?? taxed.find((c) => c.rate === DEFAULT_ADVANCE_RATE) ?? taxed[0]);
+  // The service's rate there, but not in force on the receipt's date (it starts later, or has ended): no GST
+  // is taken, and the rate field says why rather than showing a bare 0%.
+  const serviceRateOff = serviceCategory && serviceCategory.rate > 0 && !taxAvailableOn(serviceCategory, date) ? serviceCategory : undefined;
   // A place of supply not known is taken as another state: IGST, under "Other Territory" (97).
   const pos = advancePos ?? party?.billingAddress?.stateCode;
   const canAdvance = direction === 'received' && !noAdvance && unallocated.minor > 0 && !!company.taxRegistration?.registered && !!taxed.length;
@@ -588,12 +593,13 @@ export function PaymentForm({
     if (!rows.length) return;
     setApplyingNotes(true);
     try {
-      const res = await adjustOnServer(partyId, 'customer', rows);
+      // One receipt entry, numbered from the payments series, however many notes and invoices it has.
+      const res = await adjustOnServer(partyId, 'customer', rows, { asReceipt: true });
       const applied = res.applied.reduce((a, x) => a + x.amount.minor, 0);
-      toast.show(tr('sales:payment.notesApplied', { amount: formatMoney(money(applied, baseCurrency)) }), 'success', { icon: 'swap-horizontal', detail: party?.name });
+      toast.show(tr('sales:payment.notesApplied', { amount: formatMoney(money(applied, baseCurrency)) }), 'success', { icon: 'cash-check', detail: res.receipt ? `${res.receipt.number} · ${party?.name ?? ''}` : party?.name });
       await leaveGuard.release();
-      // One note: back to it, with its balance down. Several: the list of adjustments.
-      router.replace((chosenNotes.length === 1 ? `/(app)/sales/credit-notes/${chosenNotes[0].id}` : '/(app)/receipts/adjustments') as never);
+      // To the receipt, as after recording any other.
+      router.replace((res.receipt ? `/(app)/payments/${res.receipt.id}` : '/(app)/receipts') as never);
     } catch (err) {
       toast.show(describeError(err, tr), 'error');
     } finally {
@@ -784,7 +790,9 @@ export function PaymentForm({
         options={services.map((i) => ({ value: i.id, label: i.name, trailing: i.hsnCode || undefined }))}
         value={advanceItem?.id}
         onQueryChange={setServiceQuery}
-        loading={serviceSearch.isFetching}
+        loading={serviceSearch.isFetching && !serviceSearch.isFetchingNextPage}
+        onMore={serviceSearch.more}
+        loadingMore={serviceSearch.isFetchingNextPage}
         onSelect={(id) => {
           const picked = services.find((i) => i.id === id);
           if (!picked) return;
@@ -1253,7 +1261,8 @@ export function PaymentForm({
                   onPress={() => setAdvanceSheet('tax')}
                   icon="percent-outline"
                   disabled={advanceReceipt && !!advanceItem}
-                  hint={advanceReceipt && advanceItem ? tr('sales:payment.advanceRateFromService', { name: advanceItem.name }) : undefined}
+                  hint={advanceReceipt && advanceItem && !serviceRateOff ? tr('sales:payment.advanceRateFromService', { name: advanceItem.name }) : undefined}
+                  error={serviceRateOff && advanceItem ? (serviceRateOff.effectiveTo && serviceRateOff.effectiveTo < date ? tr('sales:payment.advanceRateNotOnEnded', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveTo) }) : tr('sales:payment.advanceRateNotOn', { name: serviceRateOff.name, service: advanceItem.name, date: formatDate(serviceRateOff.effectiveFrom) })) : undefined}
                 />
                 <PickerField
                   label={tr('sales:editor.placeOfSupply')}
@@ -1457,9 +1466,11 @@ export function PaymentForm({
             visible={partyOpen}
             onClose={() => setPartyOpen(false)}
             title={tr(direction === 'received' ? 'sales:editor.selectCustomer' : 'sales:editor.selectSupplier')}
-            options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: p.phone ?? p.email ?? p.code }))}
+            options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
             onQueryChange={setPartyQuery}
-            loading={partySearch.isFetching}
+            loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+            onMore={partySearch.more}
+            loadingMore={partySearch.isFetchingNextPage}
             value={partyId}
             onSelect={pickParty}
             footer={<AddPartyButton kind={direction === 'received' ? 'customer' : 'supplier'} onPress={() => addParty(() => setPartyOpen(false))} />}

@@ -119,6 +119,7 @@ export function DataTable<T>({
   maxWidth,
   scrollbarId,
   subRows,
+  subRowsClosed,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -128,6 +129,8 @@ export function DataTable<T>({
    * They follow it through a sort and a page, aren't counted as rows, and take no checkbox or ⋯ menu.
    */
   subRows?: (row: T) => T[];
+  /** With `subRows`: each parent starts folded, its rows a press away (a breakup to look into, not the list itself). */
+  subRowsClosed?: boolean;
   onRowPress?: (row: T) => void;
   /** With `onRowPress`: whether this row opens something. Left out, every row does. */
   canPress?: (row: T) => boolean;
@@ -224,6 +227,14 @@ export function DataTable<T>({
   const controlled = onSortChange !== undefined;
   const sort = controlled ? (sortProp ?? null) : localSort;
   const selection = useMemo(() => new Set(selectedKeys ?? []), [selectedKeys]);
+  // The bulk bar sits inside the capped card: when it comes or goes the cap is
+  // let go and measured again, or the bar would take the rows' room and hide them.
+  const barShown = canSelect && selection.size > 0;
+  const [cappedWithBar, setCappedWithBar] = useState(barShown);
+  if (barShown !== cappedWithBar) {
+    setCappedWithBar(barShown);
+    setHeightCap(undefined);
+  }
 
   const [size, setSize] = useState<number | undefined>(
     () => storedPageSize(tableKey, pageSizeOptions) ?? pageSize ?? pageSizeOptions?.[0],
@@ -296,23 +307,26 @@ export function DataTable<T>({
     onSelectionChange?.([...next]);
   };
 
-  // Rows under a row start open; each parent folds them away on its own, or all on the page from the header.
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Rows under a row start open (folded with `subRowsClosed`); each parent turns them over on its own, or all
+  // on the page from the header. `toggled` holds the parents turned from how they started.
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
+  const isOpen = (key: string) => (subRowsClosed ? toggled.has(key) : !toggled.has(key));
   const kidsOf = (row: T) => subRows?.(row) ?? [];
   const pageParents = hasSub ? visible.filter((r) => kidsOf(r).length > 0).map(rowKey) : [];
-  const pageOpen = pageParents.some((k) => !collapsed.has(k));
+  const pageOpen = pageParents.some(isOpen);
   const toggleParent = (key: string) =>
-    setCollapsed((c) => {
+    setToggled((c) => {
       const next = new Set(c);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
   const togglePage = () =>
-    setCollapsed((c) => {
+    setToggled((c) => {
       const next = new Set(c);
+      // All folded when any is open, else all open: each kept in `toggled` as far as that is from how it started.
       for (const k of pageParents) {
-        if (pageOpen) next.add(k);
+        if (pageOpen === !subRowsClosed) next.add(k);
         else next.delete(k);
       }
       return next;
@@ -497,7 +511,7 @@ export function DataTable<T>({
   };
   const dataRows = visible.flatMap((row, i) => {
     const kids = kidsOf(row);
-    const open = kids.length > 0 && !collapsed.has(rowKey(row));
+    const open = kids.length > 0 && isOpen(rowKey(row));
     const shown = open ? kids : [];
     const lastOfPage = i === visible.length - 1 && !short && !error;
     return [

@@ -110,6 +110,8 @@ export function DateField({
         }}
         accessible={false}
         focusable={false}
+        // Out of the Tab order: react-native-web's Pressable sets its own tab index over focusable.
+        tabIndex={-1}
         style={{
           flexDirection: 'row',
           alignItems: 'center',

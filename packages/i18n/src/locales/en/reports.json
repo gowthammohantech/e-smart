@@ -506,6 +506,8 @@
         "iff": "IFF (optional)",
         "gstr3b": "GSTR-3B",
         "pmt06": "PMT-06 tax payment",
+        "cmp08": "CMP-08",
+        "gstr4": "GSTR-4",
         "tds": "TDS deposit"
       },
       "status": {
@@ -515,6 +517,24 @@
       },
       "due": "Due {{date}}",
       "forPeriod": "For {{period}}",
+      "onPortal": "File on the GST website",
+      "markFiled": "Mark filed",
+      "question": {
+        "one": "{{period}}: already filed?",
+        "oneHint": "This was before you joined, so we can't tell. Your books stay open either way.",
+        "many": "Were these months filed?",
+        "manyHint_one": "{{from}}, before you joined. Your books stay open either way.",
+        "manyHint_other": "{{count}} months from {{from}} to {{to}}, before you joined. Your books stay open either way.",
+        "yes": "Yes",
+        "notYet": "Not yet",
+        "allFiled": "All filed",
+        "pick": "Pick months",
+        "pickTitle": "Which months were filed?",
+        "pickHint": "Ticked months come off the reminder; the rest show as due. You can still add invoices for any of them.",
+        "pickRow": "{{period}} filed",
+        "save": "Save",
+        "failed": "Couldn't save your answer. Try again."
+      },
       "itc": "ITC from GSTR-2B",
       "itcFor": "GSTR-2B for {{period}}",
       "itcNotFetched": "GSTR-2B for {{period}} hasn't been fetched yet.",

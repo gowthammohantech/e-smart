@@ -129,39 +129,56 @@ export function keep(entityType: keyof typeof COLLECTIONS, companyId: string, ro
   applyChanges(changed.map((r) => ({ companyId, entityType, entityId: r.id, op: 'upsert', data: r })));
 }
 
-/** Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), 50 at most; `status` keeps only active (or inactive) ones. */
+/**
+ * Customers or suppliers matching what's typed (name, code, GSTIN, phone, email), A to Z, 50 at a
+ * time: `more` brings the next 50. `status` keeps only active (or inactive) ones.
+ */
 export function usePartySearch(kind: 'customer' | 'supplier' | undefined, q: string, enabled = true, status?: 'active' | 'inactive', holding?: 'credit' | 'advance') {
   const companyId = useAppStore((s) => s.activeCompanyId);
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['parties', companyId, 'search', kind ?? '', q.trim(), status ?? '', holding ?? ''],
     enabled: enabled && !!companyId,
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/companies/{companyId}/parties', { params: { path: { companyId }, query: { kind, status, holding, q: q.trim() || undefined, limit: PAGE } }, signal });
-      const rows = data?.data ?? [];
-      keep('party', companyId, rows);
-      return rows;
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/parties', { params: { path: { companyId }, query: { kind, status, holding, q: q.trim() || undefined, limit: PAGE, cursor: pageParam } }, signal });
+      keep('party', companyId, data?.data ?? []);
+      return { rows: data?.data ?? [], nextCursor: data?.nextCursor ?? undefined };
     },
+    getNextPageParam: (last) => last.nextCursor,
     // Asked again each time the picker opens: keeping results in the store marks nothing stale.
     staleTime: 0,
     placeholderData: keepWithin(companyId),
   });
+  const data = useMemo(() => query.data?.pages.flatMap((p) => p.rows), [query.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const more = hasNextPage ? () => void (isFetchingNextPage || fetchNextPage()) : undefined;
+  return { ...query, data, more };
 }
 
-/** Active items matching what's typed (name, SKU, barcode, HSN), 50 at most. */
-export function useItemSearch(q: string, enabled = true) {
+/**
+ * Active items matching what's typed (name, SKU, barcode, HSN), A to Z, 50 at a time: `more` brings
+ * the next 50. Given a type, only goods or only services are asked for, so a services tab lists every
+ * service rather than the few among the first 50 items.
+ */
+export function useItemSearch(q: string, enabled = true, type?: 'goods' | 'service') {
   const companyId = useAppStore((s) => s.activeCompanyId);
-  return useQuery({
-    queryKey: ['items', companyId, 'search', q.trim()],
+  const query = useInfiniteQuery({
+    queryKey: ['items', companyId, 'search', q.trim(), type ?? ''],
     enabled: enabled && !!companyId,
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/companies/{companyId}/items', { params: { path: { companyId }, query: { status: 'active', q: q.trim() || undefined, limit: PAGE } }, signal });
-      const rows = data?.data ?? [];
-      keep('item', companyId, rows);
-      return rows;
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/items', { params: { path: { companyId }, query: { status: 'active', type, q: q.trim() || undefined, limit: PAGE, cursor: pageParam } }, signal });
+      keep('item', companyId, data?.data ?? []);
+      return { rows: data?.data ?? [], nextCursor: data?.nextCursor ?? undefined };
     },
+    getNextPageParam: (last) => last.nextCursor,
     staleTime: 0,
     placeholderData: keepWithin(companyId),
   });
+  const data = useMemo(() => query.data?.pages.flatMap((p) => p.rows), [query.data]);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const more = hasNextPage ? () => void (isFetchingNextPage || fetchNextPage()) : undefined;
+  return { ...query, data, more };
 }
 
 /**
@@ -374,6 +391,21 @@ export function usePaymentRecord(id: string | undefined) {
       }
       keep('payment', companyId, [payment]);
       return payment;
+    },
+  });
+}
+
+/** A receipt entry settled by credit notes (PAY/…, its id crc_…), from the server: it isn't in the device's book. */
+export function useCreditReceipt(id: string | undefined) {
+  const companyId = useAppStore((s) => s.activeCompanyId);
+  return useQuery({
+    queryKey: ['creditReceipt', companyId, id],
+    enabled: !!companyId && !!id,
+    staleTime: 0,
+    retry: (count, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 403)) && count < 1,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/credit-receipts/{id}', { params: { path: { companyId, id: id! } }, signal });
+      return data!;
     },
   });
 }
@@ -782,9 +814,10 @@ export type AdjustmentAllocation = Schema<'AdjustmentAllocation'>;
  * Applies advances and direct notes on the server (all of them oldest first when `allocations` is
  * left out), then marks what it changed stale. Needs a connection.
  */
-export async function adjustOnServer(partyId: string, side: 'customer' | 'supplier', allocations?: AdjustmentAllocation[]) {
+export async function adjustOnServer(partyId: string, side: 'customer' | 'supplier', allocations?: AdjustmentAllocation[], opts: { asReceipt?: boolean } = {}) {
   const companyId = useAppStore.getState().activeCompanyId;
-  const { data } = await api.POST('/companies/{companyId}/payments/adjust', { params: { path: { companyId } }, body: { partyId, side, allocations } });
+  const { data } = await api.POST('/companies/{companyId}/payments/adjust', { params: { path: { companyId } }, body: { partyId, side, allocations, ...(opts.asReceipt && { asReceipt: true }) } });
+  void queryClient.invalidateQueries({ queryKey: moneyInKeys.all(companyId) });
   for (const key of [['adjustable', companyId], documentKeys.all(companyId), paymentKeys.all(companyId), partyKeys.all(companyId), ['partyStatement', companyId], ['reports', companyId], ['books', companyId]]) {
     void queryClient.invalidateQueries({ queryKey: key });
   }
@@ -1000,6 +1033,23 @@ export function useAccountsHub(scope: HubScope, enabled = true) {
       return data!;
     },
   });
+}
+
+export type FilingAnswerItem = Schema<'FilingDue'> & { gstin: string };
+
+/**
+ * Tells the filing reminder whether returns it asked about (due before the business joined, or filed
+ * only on the GST website) were filed. Only the reminder reads it: it closes nothing in the books.
+ * The calendar is asked again after, on every branch.
+ */
+export async function answerFilings(items: FilingAnswerItem[], answer: 'filed' | 'notFiled'): Promise<void> {
+  const companyId = useAppStore.getState().activeCompanyId;
+  if (!companyId || !items.length) return;
+  await api.POST('/companies/{companyId}/hubs/compliance/answers', {
+    params: { path: { companyId } },
+    body: { answer, items: items.map((d) => ({ gstin: d.gstin, kind: d.kind as 'gstr1' | 'gstr3b' | 'pmt06' | 'cmp08' | 'gstr4', period: d.period })) },
+  });
+  await queryClient.invalidateQueries({ queryKey: ['hubs', companyId, 'filings'] });
 }
 
 /** Returns and deposits falling due, GSTR-2B against the books, and TDS still to deposit. */

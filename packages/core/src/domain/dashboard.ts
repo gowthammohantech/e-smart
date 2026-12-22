@@ -157,38 +157,99 @@ export function gstr1DueDate(period: string, frequency: 'monthly' | 'qrmp'): { d
   return { due: `${ny}-${pad(nm)}-13`, iff: m % 3 !== 0 };
 }
 
-export type FilingKind = 'gstr1' | 'iff' | 'gstr3b' | 'pmt06' | 'tds';
+export type FilingKind = 'gstr1' | 'iff' | 'gstr3b' | 'pmt06' | 'cmp08' | 'gstr4' | 'tds';
 export type FilingDue = {
   kind: FilingKind;
-  /** `MMYYYY` for GST, `yyyy-mm` (the month the TDS was deducted in) for TDS. */
+  /**
+   * `MMYYYY` for GST: the month, or a quarter's or a year's last month (CMP-08, a QRMP quarter's
+   * GSTR-1 and GSTR-3B, GSTR-4 for the year to March). `yyyy-mm` (the month the TDS was deducted in) for TDS.
+   */
   period: string;
   due: string;
   /** IFF is a choice under QRMP; leaving it out only moves the invoices to the quarter's GSTR-1. */
   optional: boolean;
 };
 
+/** How many months a return covers, ending with its period's month: a quarter's, a year's, or the one. */
+export function filingMonths(kind: FilingKind, frequency: 'monthly' | 'qrmp'): number {
+  if (kind === 'gstr4') return 12;
+  if (kind === 'cmp08') return 3;
+  if (frequency === 'qrmp' && (kind === 'gstr1' || kind === 'gstr3b')) return 3;
+  return 1;
+}
+
 /**
  * What falls due between `from` and `to`: GSTR-1 (or IFF) and GSTR-3B (or the PMT-06 payment in a
  * QRMP quarter's first two months, due the 25th), and the TDS deposit when the business deducts TDS.
- * Earliest first.
+ * A composition dealer files neither GSTR-1 nor GSTR-3B: CMP-08 for each quarter, due the 18th
+ * after it, and GSTR-4 for the year, due 30 April. Earliest first.
  */
-export function filingCalendar(opts: { from: string; to: string; frequency: 'monthly' | 'qrmp'; stateCode: string; deductsTds: boolean }): FilingDue[] {
+export function filingCalendar(opts: { from: string; to: string; frequency: 'monthly' | 'qrmp'; stateCode: string; deductsTds: boolean; composition?: boolean }): FilingDue[] {
   const out: FilingDue[] = [];
   const [fy, fm] = opts.from.split('-').map(Number);
-  // A month's returns fall due in the month or two after it.
-  for (let i = -3; i <= 2; i++) {
-    const [y, m] = shiftMonth(fy, fm, i);
+  const [ty, tm] = opts.to.split('-').map(Number);
+  // A month's returns fall due in the month or two after it, so the months from two before `from` to `to`'s own.
+  for (let [y, m] = shiftMonth(fy, fm, -2); y * 12 + m <= ty * 12 + tm; [y, m] = shiftMonth(y, m, 1)) {
     const period = `${pad(m)}${y}`;
-    const g1 = gstr1DueDate(period, opts.frequency);
-    out.push({ kind: g1.iff ? 'iff' : 'gstr1', period, due: g1.due, optional: g1.iff });
-    if (opts.frequency === 'monthly' || m % 3 === 0) out.push({ kind: 'gstr3b', period, due: gstr3bDueDate(period, opts.frequency, opts.stateCode), optional: false });
-    else {
-      const [ny, nm] = shiftMonth(y, m, 1);
-      out.push({ kind: 'pmt06', period, due: `${ny}-${pad(nm)}-25`, optional: false });
+    const [ny, nm] = shiftMonth(y, m, 1);
+    if (opts.composition) {
+      if (m % 3 === 0) out.push({ kind: 'cmp08', period, due: `${ny}-${pad(nm)}-18`, optional: false });
+      if (m === 3) out.push({ kind: 'gstr4', period, due: `${y}-04-30`, optional: false });
+    } else {
+      const g1 = gstr1DueDate(period, opts.frequency);
+      out.push({ kind: g1.iff ? 'iff' : 'gstr1', period, due: g1.due, optional: g1.iff });
+      if (opts.frequency === 'monthly' || m % 3 === 0) out.push({ kind: 'gstr3b', period, due: gstr3bDueDate(period, opts.frequency, opts.stateCode), optional: false });
+      else out.push({ kind: 'pmt06', period, due: `${ny}-${pad(nm)}-25`, optional: false });
     }
     if (opts.deductsTds) out.push({ kind: 'tds', period: `${y}-${pad(m)}`, due: tdsDepositDue(`${y}-${pad(m)}-01`), optional: false });
   }
   return out.filter((f) => f.due >= opts.from && f.due <= opts.to).sort((a, b) => a.due.localeCompare(b.due) || a.kind.localeCompare(b.kind));
+}
+
+/** A GST period (`MMYYYY`) as `yyyy-mm-01`, the first day of its month. */
+export function periodStart(period: string): string {
+  return `${period.slice(2)}-${period.slice(0, 2)}-01`;
+}
+
+/** The answer a business gave about a return due before it joined: filed elsewhere, or not yet. */
+export type FilingAnswer = 'filed' | 'notFiled';
+export type FilingStatus = 'filed' | 'pending' | 'overdue' | 'ask';
+
+/**
+ * Where one return in the calendar stands, for the reminder. The app only knows of the returns filed
+ * through it (`recorded`), so it doesn't blame a business for what fell due before it joined:
+ *
+ * - A period that ended on or after `since` (the day the business, or this GSTIN, joined) is tracked:
+ *   pending, then overdue, until it is filed. It stays overdue however long ago it fell due.
+ * - A period before that is asked about (`ask`) unless already answered. Only "not yet" makes it late;
+ *   "filed" only hides it, and closes nothing in the books.
+ * - A period before joining is only asked about when the month just before joining is in it, or the
+ *   business has entries in it (`active`): a month with nothing in the books is left alone.
+ * - IFF is optional: never late. Once its date passes it drops off (its invoices go in the quarter's GSTR-1).
+ *
+ * Undefined: not shown at all.
+ */
+export function filingStatus(
+  d: FilingDue,
+  opts: { today: string; since: string; frequency: 'monthly' | 'qrmp'; recorded: boolean; answer?: FilingAnswer; active: (month: string) => boolean },
+): FilingStatus | undefined {
+  if (opts.recorded || opts.answer === 'filed') return 'filed';
+  if (d.optional) return d.due < opts.today ? undefined : 'pending';
+  const late = d.due < opts.today ? 'overdue' : 'pending';
+  if (opts.answer === 'notFiled') return late;
+  // The month the period ends with is over before joining: the business was not here for it.
+  const [y, m] = [Number(d.period.slice(2)), Number(d.period.slice(0, 2))];
+  const [ny, nm] = shiftMonth(y, m, 1);
+  if (`${ny}-${pad(nm)}-01` > opts.since) return late;
+  const span = filingMonths(d.kind, opts.frequency);
+  const months = Array.from({ length: span }, (_, i) => {
+    const [my, mm] = shiftMonth(y, m, i - span + 1);
+    return `${my}-${pad(mm)}`;
+  });
+  const [sy, sm] = opts.since.split('-').map(Number);
+  const [ly, lm] = shiftMonth(sy, sm, -1);
+  const lastBefore = `${ly}-${pad(lm)}`;
+  return months.includes(lastBefore) || months.some(opts.active) ? 'ask' : undefined;
 }
 
 /* ------------------------------------------------------------------ */

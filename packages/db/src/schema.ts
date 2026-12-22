@@ -2728,12 +2728,17 @@ export const creditApplications = pgTable("credit_applications", {
 	documentId: varchar("document_id", { length: 40 }).notNull(),
 	amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
 	date: date().notNull(),
+	// A receipt entry settled by credit notes (0088): its applications share one receipt, numbered PAY/….
+	receiptId: varchar("receipt_id", { length: 40 }),
+	receiptNumber: varchar("receipt_number", { length: 40 }),
 	createdBy: varchar("created_by", { length: 40 }).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
 }, (table): PgTableExtraConfigValue[] => [
 	// Row-level security (0061) filters every read of this table by it.
 	index("credit_applications_company_id_idx").using("btree", table.companyId.asc().nullsLast()),
-	uniqueIndex("credit_applications_note_id_document_id_idx").using("btree", table.noteId.asc().nullsLast(), table.documentId.asc().nullsLast()),
+	// Not unique since 0088: the same note on the same invoice may come from two receipt entries.
+	index("credit_applications_note_id_document_id_idx").using("btree", table.noteId.asc().nullsLast(), table.documentId.asc().nullsLast()),
+	index("credit_applications_receipt_id_idx").using("btree", table.receiptId.asc().nullsLast()),
 	index("credit_applications_document_id_idx").using("btree", table.documentId.asc().nullsLast()),
 	foreignKey({
 			columns: [table.companyId],
@@ -2812,6 +2817,49 @@ export const gstReturns = pgTable("gst_returns", {
 			foreignColumns: [companies.id],
 			name: "gst_returns_company_id_fkey"
 		}),
+]);
+
+/**
+ * The day the filing reminder started watching a GSTIN: when the business joined, or added the GSTIN.
+ * Returns for periods that ended before it were never ours to track, so they are asked about, not
+ * shown as late. Written the first time the reminder sees the GSTIN.
+ */
+export const gstinTracking = pgTable("gstin_tracking", {
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	gstin: varchar({ length: 15 }).notNull(),
+	since: date({ mode: 'string' }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	primaryKey({ columns: [table.companyId, table.gstin], name: "gstin_tracking_pkey" }),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "gstin_tracking_company_id_fkey"
+		}),
+]);
+
+/**
+ * What the business said of a return due before it joined: filed elsewhere ('filed'), or not yet
+ * ('notFiled'). Only the reminder reads it: unlike a filed gst_returns row, it closes nothing in the
+ * books, so old invoices can still be added for the period. Kind as the calendar names it (gstr1,
+ * gstr3b, pmt06, cmp08, gstr4); period MMYYYY.
+ */
+export const filingAnswers = pgTable("filing_answers", {
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	gstin: varchar({ length: 15 }).notNull(),
+	kind: varchar({ length: 10 }).notNull(),
+	period: char({ length: 6 }).notNull(),
+	answer: varchar({ length: 10 }).notNull(),
+	answeredBy: varchar("answered_by", { length: 40 }),
+	answeredAt: timestamp("answered_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	primaryKey({ columns: [table.companyId, table.gstin, table.kind, table.period], name: "filing_answers_pkey" }),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "filing_answers_company_id_fkey"
+		}),
+	check("filing_answers_answer_check", sql`${table.answer} IN ('filed', 'notFiled')`),
 ]);
 
 export const gstr2bDecision = pgEnum("gstr2b_decision", ['accepted', 'notOurs', 'claimLater'])

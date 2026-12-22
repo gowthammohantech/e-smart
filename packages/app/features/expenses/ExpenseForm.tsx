@@ -50,6 +50,7 @@ import { useGoBack } from '../../navigation/useGoBack';
 import { validGstin } from '@esmart/core/lib/validators';
 import { inactiveChoice } from '../payments/accountChoice';
 import { AddPartyButton, useAddParty } from '../contacts/AddPartyButton';
+import { partyLine } from '../contacts/partyLine';
 import { taxChoice, taxProblem } from '../settings/taxChoice';
 
 /** The desktop side column (summary, receipt). */
@@ -650,9 +651,11 @@ export function ExpenseForm({ expense, initial }: { expense?: Expense; initial?:
           visible={customerOpen}
           onClose={() => setCustomerOpen(false)}
           title={tr('purchases:form.billTo')}
-          options={[{ value: '', label: tr('purchases:form.billToAny') }, ...(customerSearch.data ?? []).map((c) => ({ value: c.id!, label: c.name! }))]}
+          options={[{ value: '', label: tr('purchases:form.billToAny') }, ...(customerSearch.data ?? []).map((c) => ({ value: c.id!, label: c.name!, description: partyLine(c) }))]}
           onQueryChange={setCustomerQuery}
-          loading={customerSearch.isFetching}
+          loading={customerSearch.isFetching && !customerSearch.isFetchingNextPage}
+          onMore={customerSearch.more}
+          loadingMore={customerSearch.isFetchingNextPage}
           value={customerId ?? ''}
           onSelect={(v) => setCustomerId(v || undefined)}
           footer={<AddPartyButton kind="customer" onPress={() => addCustomer(() => setCustomerOpen(false))} />}
@@ -732,9 +735,11 @@ export function ExpenseForm({ expense, initial }: { expense?: Expense; initial?:
           visible={supplierOpen}
           onClose={() => setSupplierOpen(false)}
           title={tr('purchases:form.supplier')}
-          options={(supplierSearch.data ?? []).map((s) => ({ value: s.id!, label: s.name!, description: s.phone ?? s.code }))}
+          options={(supplierSearch.data ?? []).map((s) => ({ value: s.id!, label: s.name!, description: partyLine(s) }))}
           onQueryChange={setSupplierQuery}
-          loading={supplierSearch.isFetching}
+          loading={supplierSearch.isFetching && !supplierSearch.isFetchingNextPage}
+          onMore={supplierSearch.more}
+          loadingMore={supplierSearch.isFetchingNextPage}
           value={supplierId}
           onSelect={(id) => {
             setSupplierId(id);

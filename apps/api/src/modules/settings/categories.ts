@@ -107,14 +107,22 @@ export const categoryHandlers = defineHandlers({
     checkIfMatch(ctx.req, current.version);
     validateTax(ctx.body);
     // Once a tax is used, its dates stand: moving them would change what it charged on documents already
-    // made. A new rate may still start on a later day (the old one stays for the days before).
+    // made. A new rate may still start on a later day (the old one stays for the days before). And one
+    // with no earlier rates may start earlier, at the same rate: every document using it is dated on or
+    // after its start, so none changes; the days before simply gain the rate (an 18% added today, wanted
+    // on an advance received last month).
     const fromChanged = ctx.body.effectiveFrom !== current.effectiveFrom;
     const toChanged = (ctx.body.effectiveTo ?? null) !== (current.effectiveTo ?? null);
     if (fromChanged || toChanged) {
       const used = await taxInUse(ctx.db, current.id);
       const revision = Number(ctx.body.rate) !== Number(current.rate) && !toChanged && ctx.body.effectiveFrom > current.effectiveFrom;
-      if (used && !revision) {
-        throw conflict('TAX_DATES_LOCKED', `${current.name} is already used on ${used}, so its dates can't change. A new rate can start on a later date.`);
+      const earlier =
+        Number(ctx.body.rate) === Number(current.rate) &&
+        !toChanged &&
+        ctx.body.effectiveFrom < current.effectiveFrom &&
+        !(await ctx.db.select({ id: schema.taxCategoryRates.taxCategoryId }).from(schema.taxCategoryRates).where(eq(schema.taxCategoryRates.taxCategoryId, current.id)).limit(1)).length;
+      if (used && !revision && !earlier) {
+        throw conflict('TAX_DATES_LOCKED', `${current.name} is already used on ${used}, so it can't start later or end. It can start earlier at the same rate, or a new rate can start on a later date.`);
       }
     }
     const row = await ctx.db.transaction(async (tx) => {

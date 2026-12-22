@@ -27,6 +27,10 @@ export async function pickLogo(): Promise<LogoPick> {
   const asset = result.canceled ? undefined : result.assets[0];
   if (!asset) return null;
   if (asset.mimeType && !/^image\/(png|jpe?g)$/i.test(asset.mimeType)) return { error: 'badType' };
+  // A browser takes the type from the file's name, so an AVIF or HEIC saved as .jpeg passes the check above;
+  // the server reads the bytes and refuses it. Read them here too, so onboarding (which uploads only after the
+  // business is made) refuses it at the pick as the business profile does, not with a failed upload later.
+  if (Platform.OS === 'web' && (await isPngOrJpeg(asset.uri)) === false) return { error: 'badType' };
   if (Platform.OS !== 'web') {
     const big = Math.max(asset.width ?? 0, asset.height ?? 0) > MAX_SIDE || (asset.fileSize ?? 0) > MAX_LOGO_BYTES;
     if (big) {
@@ -39,6 +43,22 @@ export async function pickLogo(): Promise<LogoPick> {
   }
   if (asset.fileSize && asset.fileSize > MAX_LOGO_BYTES) return { error: 'tooLarge' };
   return { uri: asset.uri };
+}
+
+/**
+ * Whether a picked file is a PNG or a JPEG by its first bytes, as the server tells them apart, whatever its
+ * name says. Undefined when it can't be read: the server then has the last word.
+ */
+async function isPngOrJpeg(uri: string): Promise<boolean | undefined> {
+  try {
+    const blob = await (await fetch(uri)).blob();
+    const b = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((x, i) => b[i] === x);
+    const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    return png || jpeg;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The image at most MAX_SIDE on its longer side; a PNG stays a PNG, so a logo's transparency is kept. */

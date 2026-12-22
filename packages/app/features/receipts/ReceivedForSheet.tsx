@@ -10,6 +10,7 @@ import { useAppStore } from '../../store/appStore';
 import { useCurrentUser, useHasModule } from '../../store/selectors';
 import { useAccountName, useGroupName } from '../books/names';
 import { AddPartyButton } from '../contacts/AddPartyButton';
+import { partyLine } from '../contacts/partyLine';
 
 const CASH: LedgerGroup[] = ['cashInHand', 'bankAccounts'];
 const INCOME: LedgerGroup[] = ['indirectIncomes', 'directIncomes'];
@@ -26,7 +27,7 @@ type Tab = 'all' | 'income' | 'customers' | 'suppliers' | 'other';
 /** The sheet's value for a customer, as against an account key. */
 export const customerValue = (partyId: string) => `${CUSTOMER}${partyId}`;
 
-type Found = { id?: string; name?: string; kind?: string; phone?: string; code?: string };
+type Found = { id?: string; name?: string; kind?: string; phone?: string; code?: string; displayName?: string; taxId?: string };
 const found = (rows: Found[] | undefined) => (rows ?? []).filter((p) => p.id && p.name);
 
 /**
@@ -104,7 +105,7 @@ export function ReceivedForSheet({
   const contact = (p: Found, as: 'customer' | 'supplier'): SelectOption => ({
     value: as === 'customer' ? customerValue(p.id!) : `party:${p.id}`,
     label: p.name ?? '',
-    description: [tr(as === 'customer' ? 'books:receipts.kindCustomer' : 'books:receipts.kindSupplier'), p.phone ?? p.code].filter(Boolean).join(' · '),
+    description: partyLine(p, tr(as === 'customer' ? 'books:receipts.kindCustomer' : 'books:receipts.kindSupplier')),
   });
   const customerRows = wantCustomers ? found(customerSearch.data as Found[]) : [];
   const customerOptions = customerRows.map((p) => contact(p, 'customer'));
@@ -123,7 +124,10 @@ export function ReceivedForSheet({
           : shown === 'other'
             ? other
             : [...income, ...customerOptions, ...supplierOptions, ...other];
-  const loading = (wantCustomers && customerSearch.isFetching) || (wantSuppliers && supplierSearch.isFetching);
+  const loadingMore = (wantCustomers && customerSearch.isFetchingNextPage) || (wantSuppliers && supplierSearch.isFetchingNextPage);
+  const loading = !loadingMore && ((wantCustomers && customerSearch.isFetching) || (wantSuppliers && supplierSearch.isFetching));
+  // Scrolled to the end: the next customers, or once they're all in (All lists them first), the next suppliers.
+  const more = shown === 'customers' ? customerSearch.more : shown === 'suppliers' ? supplierSearch.more : shown === 'all' ? ((wantCustomers && customerSearch.more) || (wantSuppliers && supplierSearch.more) || undefined) : undefined;
   const canCreate = vouchers && !!onCreateIncome && (shown === 'all' || shown === 'income');
   // Only where it names who is added: Customers, Suppliers, or the plain customer list without the books.
   const addKind: 'customer' | 'supplier' | undefined = !onAdd ? undefined : !vouchers ? (customers ? 'customer' : undefined) : shown === 'customers' ? 'customer' : shown === 'suppliers' ? 'supplier' : undefined;
@@ -140,6 +144,8 @@ export function ReceivedForSheet({
       value={value}
       onQueryChange={setQuery}
       loading={loading}
+      onMore={more}
+      loadingMore={loadingMore}
       tabs={tabs}
       tab={shown}
       onTabChange={(k) => setTab(k as Tab)}

@@ -30,3 +30,19 @@ export function delta(current: { minor: number } | number | undefined, previous:
 export function gstPeriodLabel(period: string): string {
   return formatDate(`${period.slice(2)}-${period.slice(0, 2)}-01`, 'MMM yyyy');
 }
+
+/**
+ * What a return in the filing calendar covers: "Oct 2026" for a month, "Oct – Dec 2026" for a quarter's
+ * (CMP-08, and GSTR-1 and GSTR-3B under QRMP), "FY 2025-26" for GSTR-4's year, "Oct 2026" for TDS's month.
+ */
+export function filingPeriodLabel(d: { kind: string; period: string }, qrmp: boolean): string {
+  if (d.kind === 'tds') return formatDate(`${d.period}-01`, 'MMM yyyy');
+  const y = Number(d.period.slice(2));
+  const m = Number(d.period.slice(0, 2));
+  if (d.kind === 'gstr4') return `FY ${y - 1}-${String(y % 100).padStart(2, '0')}`;
+  if (d.kind === 'cmp08' || (qrmp && (d.kind === 'gstr1' || d.kind === 'gstr3b'))) {
+    const first = `${m <= 2 ? y - 1 : y}-${String(((m + 9) % 12) + 1).padStart(2, '0')}-01`;
+    return `${formatDate(first, 'MMM')} – ${gstPeriodLabel(d.period)}`;
+  }
+  return gstPeriodLabel(d.period);
+}

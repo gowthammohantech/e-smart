@@ -28,8 +28,15 @@ import { formatDate, formatDateTime } from '@esmart/core/lib/date';
 import { inclusiveTax, money } from '@esmart/core/lib/money';
 import { SHOW_SCROLLBAR } from '@esmart/ui/theme/breakpoints';
 import { useGoBack } from '../../../navigation/useGoBack';
+import { CreditReceiptDetail } from '../../../features/payments/CreditReceiptDetail';
 
-export default function PaymentDetail() {
+/** A receipt: money received or paid, or a receipt entry settled by credit notes (crc_…), which opens as one. */
+export default function PaymentScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return id?.startsWith('crc_') ? <CreditReceiptDetail id={id} /> : <PaymentDetail />;
+}
+
+function PaymentDetail() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { t: tr } = useTranslation(['common', 'domain', 'nav', 'sales', 'purchases']);

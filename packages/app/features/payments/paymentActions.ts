@@ -57,6 +57,44 @@ export function usePaymentActions(payment: Payment | undefined) {
   return { sharePdf, adjustAdvance, pdfBusy: pdf.busy };
 }
 
+/** The server's printed receipt for a receipt entry settled by credit notes (PAY/…, id crc_…), as bytes. */
+export async function creditReceiptPdf(companyId: string, id: string): Promise<Uint8Array> {
+  const { data } = await api.GET('/companies/{companyId}/credit-receipts/{id}/pdf', {
+    params: { path: { companyId, id } },
+    parseAs: 'arrayBuffer',
+  });
+  if (!data) throw new RemoteError('noPdf', 'The server returned no PDF');
+  return new Uint8Array(data as unknown as ArrayBuffer);
+}
+
+/** A receipt settled by credit notes: its PDF, downloaded in a browser or shared from a phone, one at a time. */
+export function useCreditReceiptPdf(receipt: { id: string; number: string } | undefined, companyId: string) {
+  const { t: tr } = useTranslation(['sales', 'common']);
+  const toast = useToast();
+  const pdf = useSingleFlight();
+  const sharePdf = () =>
+    receipt &&
+    pdf.run(async () => {
+      try {
+        await toast.promise(
+          (async () => {
+            const bytes = await creditReceiptPdf(companyId, receipt.id);
+            await deliverFile(fileName(receipt.number), bytes, 'application/pdf');
+          })(),
+          {
+            loading: tr('sales:detail.pdfPreparing'),
+            success: { text: tr(Platform.OS === 'web' ? 'sales:detail.pdfDownloaded' : 'sales:detail.pdfReady'), detail: fileName(receipt.number) },
+            error: (err) => `${tr('sales:detail.pdfFailed')} ${describeError(err, tr)}`,
+            icon: 'file-pdf-box',
+          },
+        );
+      } catch {
+        // The toast has said what went wrong.
+      }
+    });
+  return { sharePdf, pdfBusy: pdf.busy };
+}
+
 /** The adjustment page for a party, nothing chosen on it: a payment made is the supplier side. */
 export function adjustRouteFor(partyId: string, direction: Payment['direction']): string {
   return `/(app)/receipts/adjust?partyId=${partyId}${direction === 'paid' ? '&side=supplier' : ''}`;

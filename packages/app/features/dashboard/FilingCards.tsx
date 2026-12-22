@@ -13,9 +13,12 @@ import { useIsXL } from '@esmart/ui/theme/breakpoints';
 import { Skeleton, SkeletonGroup } from '@esmart/ui/components/Skeleton';
 import { businessDate, formatDate } from '@esmart/core/lib/date';
 import { formatMoney } from '@esmart/core/lib/format';
-import { useFilingsHub } from '../../remote/queries';
-import { useCanOpen } from '../../store/selectors';
-import { gstPeriodLabel } from './labels';
+import { Button } from '@esmart/ui/components/Button';
+import { useToast } from '@esmart/ui/components/Toast';
+import { answerFilings, useFilingsHub, type FilingAnswerItem } from '../../remote/queries';
+import { useActiveCompany, useCanOpen } from '../../store/selectors';
+import { filingPeriodLabel, gstPeriodLabel } from './labels';
+import { FilingQuestion, askedGroups } from './FilingQuestion';
 
 const TONE = { filed: 'success', pending: 'warning', overdue: 'danger' } as const;
 
@@ -31,6 +34,15 @@ export function FilingCards({ branchId }: { branchId?: string }) {
   const canOpen = useCanOpen();
   const q = useFilingsHub(branchId);
   const data = q.data;
+  const toast = useToast();
+  const qrmp = useActiveCompany()?.taxRegistration?.returnFrequency === 'qrmp';
+  const markFiled = async (d: FilingAnswerItem) => {
+    try {
+      await answerFilings([d], 'filed');
+    } catch {
+      toast.show(tr('reports:dash.filings.question.failed'), 'error');
+    }
+  };
   // A big monitor or a TV sets the cards side by side, each as tall as the tallest; anything
   // smaller stacks them across the page.
   const xl = useIsXL();
@@ -54,11 +66,15 @@ export function FilingCards({ branchId }: { branchId?: string }) {
     );
   }
 
-  // Overdue first, then what's next; filed ones drop off once their date has passed.
-  const upcoming = data.calendar.filter((d) => d.status !== 'filed' || d.due >= businessDate()).sort((a, b) => (a.status === 'overdue' ? 0 : 1) - (b.status === 'overdue' ? 0 : 1) || a.due.localeCompare(b.due));
+  // Overdue first, then what's next; filed ones drop off once their date has passed. Those asked
+  // about (due before the business joined) are in the question above the list, not in it.
+  const upcoming = data.calendar
+    .filter((d) => d.status !== 'ask' && (d.status !== 'filed' || d.due >= businessDate()))
+    .sort((a, b) => (a.status === 'overdue' ? 0 : 1) - (b.status === 'overdue' ? 0 : 1) || a.due.localeCompare(b.due));
   // The whole calendar, not the first few: the sidebar's "N more filings due" is read here in full.
   const shown = upcoming;
-  const period = (d: (typeof upcoming)[number]) => (d.kind === 'tds' ? formatDate(`${d.period}-01`, 'MMM yyyy') : gstPeriodLabel(d.period));
+  const period = (d: (typeof upcoming)[number]) => filingPeriodLabel(d, qrmp);
+  const asking = data.canAnswer && askedGroups(data.calendar, qrmp).length > 0;
   const itc = data.itc;
   const tds = data.tdsDue;
 
@@ -66,7 +82,12 @@ export function FilingCards({ branchId }: { branchId?: string }) {
     <>
       <SectionHeader title={tr('reports:dash.filings.title')} action={canOpen('/(app)/gst/returns') ? tr('reports:dash.filings.openReturns') : undefined} onAction={() => router.push('/(app)/gst/returns')} />
       <Card padded={false} style={fill}>
-        {shown.length === 0 ? (
+        {asking ? (
+          <View style={{ padding: t.spacing.lg, borderBottomWidth: shown.length ? 0.5 : 0, borderBottomColor: t.c.line }}>
+            <FilingQuestion calendar={data.calendar} canAnswer={data.canAnswer} />
+          </View>
+        ) : null}
+        {shown.length === 0 && asking ? null : shown.length === 0 ? (
           <Text variant="small" tone="muted" style={{ padding: t.spacing.lg }}>
             {tr('reports:dash.filings.none')}
           </Text>
@@ -83,10 +104,14 @@ export function FilingCards({ branchId }: { branchId?: string }) {
                   <Text variant="caption" tone="muted">{`  ${tr('reports:dash.filings.forPeriod', { period: period(d) })}`}</Text>
                 </Text>
                 <Text variant="micro" tone="muted" numberOfLines={1}>
-                  {[tr('reports:dash.filings.due', { date: formatDate(d.due, 'd MMM') }), d.gstin].filter(Boolean).join(' · ')}
+                  {[tr('reports:dash.filings.due', { date: formatDate(d.due, 'd MMM') }), d.gstin, d.onPortal && d.status !== 'filed' ? tr('reports:dash.filings.onPortal') : null].filter(Boolean).join(' · ')}
                 </Text>
               </View>
-              <Badge label={tr(`reports:dash.filings.status.${d.status}`)} tone={TONE[d.status]} size="sm" />
+              {d.onPortal && d.status !== 'filed' && data.canAnswer && d.gstin ? (
+                // Filed on the GST website, so only the business can say it's done. Closes nothing in the books.
+                <Button title={tr('reports:dash.filings.markFiled')} variant="ghost" size="sm" onPress={() => void markFiled(d as FilingAnswerItem)} />
+              ) : null}
+              <Badge label={tr(`reports:dash.filings.status.${d.status as 'filed' | 'pending' | 'overdue'}`)} tone={TONE[d.status as 'filed' | 'pending' | 'overdue']} size="sm" />
             </View>
           ))
         )}

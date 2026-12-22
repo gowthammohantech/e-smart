@@ -118,6 +118,31 @@ async function refundVoucher(db: DbOrTx, company: CompanyRow, p: Schema<'Payment
   <p class="muted">Tax payable on reverse charge: ${receipt?.reverseCharge ? 'Yes' : 'No'}.</p>`;
 }
 
+/**
+ * The printed receipt for a receipt entry settled by a customer's credit notes (PAY/…): received from them,
+ * by their credit notes, against each invoice. No money came in: it says so, so it isn't read as cash.
+ */
+export async function creditReceiptHtml(db: DbOrTx, company: CompanyRow, r: Schema<'CreditNoteReceipt'>): Promise<string> {
+  const [party] = await db.select().from(schema.parties).where(eq(schema.parties.id, r.partyId));
+  const notes = [...new Set(r.applications.map((a) => a.noteNumber))];
+  const rows = r.applications
+    .map((a) => `<tr><td>${esc(a.documentNumber)}</td><td>${esc(a.noteNumber)}</td><td class="num">${formatMoney(a.amount)}</td></tr>`)
+    .join('');
+  const body = `
+  <h1>PAYMENT RECEIPT</h1>
+  <div><span class="strong">${esc(r.number)}</span> · ${formatDate(r.date)}</div>
+  <p>Received from <span class="strong">${esc(party?.name ?? r.partyName)}</span>${party?.taxId ? `, GSTIN ${esc(party.taxId)}` : ''}
+     the sum of <span class="strong">${formatMoney(r.amount)}</span> by adjustment of credit note${notes.length > 1 ? 's' : ''} <span class="strong">${esc(notes.join(', '))}</span>.</p>
+  <p class="muted">${esc(amountInWords(r.amount))}</p>
+  <table><thead><tr><th>Against</th><th>Credit note</th><th class="num">Amount</th></tr></thead><tbody>
+    ${rows}
+    <tr><td class="strong" colspan="2">Total</td><td class="num strong">${formatMoney(r.amount)}</td></tr>
+  </tbody></table>
+  <p class="muted">Settled by credit notes issued to the customer earlier; no money was received in cash or bank.</p>
+  <p style="margin-top:40px;text-align:right" class="muted">For ${esc(company.name)}<br/><br/>Authorised signatory</p>`;
+  return printablePage(r.number, company, body);
+}
+
 /** The printed receipt for a payment. */
 export async function receiptHtml(db: DbOrTx, company: CompanyRow, p: Schema<'Payment'>): Promise<string> {
   const [party] = await db.select().from(schema.parties).where(eq(schema.parties.id, p.partyId));

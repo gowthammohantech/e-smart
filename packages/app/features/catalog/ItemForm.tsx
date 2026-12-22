@@ -170,7 +170,8 @@ function ItemFormFields({ item }: { item?: Item }) {
       // Capital goods are goods; a service never is one.
       // Capital goods are goods, and only a service follows the highest rate.
       gst: gst ? { ...gst, ...(type === 'service' && { capitalGoods: undefined }), ...(type !== 'service' && { followsHighestRate: undefined }) } : gst,
-      openingStock: Number(openingStock) || 0,
+      // A service keeps no stock (the server refuses one with any): what was typed while it was goods goes.
+      openingStock: type === 'goods' ? Number(openingStock) || 0 : 0,
       openingStockDate: takesOpeningStock ? openingStockDate : item?.openingStockDate,
       reorderLevel: Number(reorderLevel) || 0,
       imageUri: item?.imageUri,

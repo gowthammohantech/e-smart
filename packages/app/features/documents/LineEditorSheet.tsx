@@ -14,7 +14,7 @@ import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { DocumentLine, GstFlags, TaxCategory } from '@esmart/core/types';
 import { formatMoney, formatPercent, toAmountInput } from '@esmart/core/lib/format';
 import { fromMajor, subtract, toMajor, type Money } from '@esmart/core/lib/money';
-import { calculateLine } from '@esmart/core/domain/lineCalc';
+import { calculateLine, gstForRate } from '@esmart/core/domain/lineCalc';
 import { shownError, validHsn } from '@esmart/core/lib/validators';
 import { TaxContext } from '@esmart/core/domain/taxEngine';
 import { unitDecimals, unitShortName, unitsFor } from '@esmart/core/data/masters';
@@ -434,7 +434,12 @@ function LineEditorForm({
           ...(c.id === line?.taxCategoryId ? {} : taxBlock?.(c)),
         }))}
         value={taxCategoryId}
-        onSelect={setTaxCategoryId}
+        onSelect={(id) => {
+          setTaxCategoryId(id);
+          // The supply type moves with the rate: a nil-rated item's line given 18% is taxed at 18%.
+          const c = taxCategories.find((x) => x.id === id);
+          if (c) setFlags((f) => gstForRate(f, c));
+        }}
         searchable={false}
       />
     </Sheet>

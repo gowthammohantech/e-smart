@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import type { DocumentLine, GstFlags, ItcEligibility, StockCondition, TaxCategory } from '@esmart/core/types';
 import type { Money } from '@esmart/core/lib/money';
 import { STOCK_CONDITIONS } from '@esmart/core/types';
-import { calculateLine, shownCessRate } from '@esmart/core/domain/lineCalc';
+import { calculateLine, gstForRate, shownCessRate } from '@esmart/core/domain/lineCalc';
 import type { TaxContext } from '@esmart/core/domain/taxEngine';
 import { formatMoney, formatPercent, sanitizeAmountInput, toAmountInput } from '@esmart/core/lib/format';
 import { lineRateLabel } from './lineRate';
@@ -634,7 +634,8 @@ export function LineGrid({
         value={taxFor?.taxCategoryId ?? ''}
         onSelect={(id) => {
           const cat = taxCategories.find((c) => c.id === id);
-          if (taxFor && cat) onUpdate(taxFor.id, { taxCategoryId: cat.id, taxRate: cat.rate });
+          // The supply type moves with the rate: a nil-rated item's line given 18% is taxed at 18%.
+          if (taxFor && cat) onUpdate(taxFor.id, { taxCategoryId: cat.id, taxRate: cat.rate, gst: gstForRate(taxFor.gst, cat) });
           setTaxFor(null);
         }}
       />
@@ -804,7 +805,9 @@ function GridInput({
       autoCorrect={false}
       accessibilityLabel={label}
       aria-invalid={invalid || undefined}
-      placeholder={placeholder}
+      // A number cell is right-aligned, so an empty one's caret sits after its placeholder ("0|"):
+      // focused, the placeholder goes and the caret stands alone where the figure will be typed.
+      placeholder={numeric && draft !== null ? undefined : placeholder}
       placeholderTextColor={t.c.muted}
       selectTextOnFocus
       style={{

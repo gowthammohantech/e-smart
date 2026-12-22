@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { Schema } from '@esmart/api-contract';
 import { addDaysISO, businessDate, financialYearOf } from '@esmart/core/lib/date';
-import { cashMovement, cashSeries, deadStock, filingCalendar, type Period } from '@esmart/core/domain/dashboard';
+import { cashMovement, cashSeries, deadStock, filingCalendar, filingStatus, periodStart, type FilingAnswer, type Period } from '@esmart/core/domain/dashboard';
 import { balanceSheet, trialBalance } from '@esmart/core/domain/ledger/reports';
 import { hasModule } from '@esmart/core/domain/plan';
 import { summarizeStock, summarizeTax } from '@esmart/core/domain/reports';
@@ -9,6 +9,8 @@ import { isLowStock } from '@esmart/core/domain/stockLedger';
 import { tdsPayableSummary } from '@esmart/core/domain/tdsReports';
 import { schema } from '@esmart/db';
 import { defineHandlers, type AuthUser, type CompanyRow, type ResponseBody } from '../../context';
+import { invalid } from '../../http/errors';
+import type { DbOrTx } from '../../lib/audit';
 import { compact, money } from '../../lib/wire';
 import { loadBook } from '../books/book';
 import { stockOnHand } from '../catalog/stock';
@@ -40,6 +42,47 @@ type ComplianceHub = ResponseBody<'getComplianceHub'>;
 
 /** The company's role for the user, where it differs from their own. */
 const roleIn = (user: AuthUser, company: CompanyRow) => user.companyRoles?.[company.id] ?? user.role;
+
+const A = schema.filingAnswers;
+/** Who may tell the filing reminder what was filed elsewhere: the roles that work with GST returns. */
+const ANSWERS: string[] = ['owner', 'admin', 'accountant'];
+
+/**
+ * The day the filing reminder started watching each GSTIN. One it hasn't seen before starts today:
+ * the business has just joined, or just added it.
+ */
+async function trackedSince(db: DbOrTx, companyId: string, gstins: string[], today: string): Promise<Map<string, string>> {
+  if (!gstins.length) return new Map();
+  const T = schema.gstinTracking;
+  await db.insert(T).values(gstins.map((gstin) => ({ companyId, gstin, since: today }))).onConflictDoNothing();
+  const rows = await db.select({ gstin: T.gstin, since: T.since }).from(T).where(and(eq(T.companyId, companyId), inArray(T.gstin, gstins)));
+  return new Map(rows.map((r) => [r.gstin, r.since]));
+}
+
+/** Sales and purchase documents: a month with none had nothing to report. */
+const RETURN_KINDS = ['invoice', 'salesReturn', 'creditNote', 'debitNote', 'purchaseBill', 'purchaseReturn', 'supplierCreditNote', 'supplierDebitNote'] as const;
+
+/**
+ * The months (`yyyy-mm`) from `from` up to `before` with a sales or purchase document in the books, by
+ * the GSTIN it was issued under: its branch's own, else the business's.
+ */
+async function activeMonths(db: DbOrTx, company: CompanyRow, from: string, before: string): Promise<Map<string, Set<string>>> {
+  const D = schema.documents;
+  const B = schema.branches;
+  const rows = await db
+    .selectDistinct({ gstin: B.gstin, month: sql<string>`to_char(${D.date}, 'YYYY-MM')` })
+    .from(D)
+    .innerJoin(B, eq(B.id, D.branchId))
+    .where(and(eq(D.companyId, company.id), inArray(D.kind, [...RETURN_KINDS]), notInArray(D.status, ['draft', 'cancelled']), gte(D.date, from), lt(D.date, before)));
+  const out = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const gstin = r.gstin && r.gstin.length === 15 ? r.gstin : company.taxIdentifier;
+    if (!gstin) continue;
+    if (!out.has(gstin)) out.set(gstin, new Set());
+    out.get(gstin)!.add(r.month);
+  }
+  return out;
+}
 
 /** Tracked, active items with a reorder level that are at or under it. */
 async function lowStock(ctx: { db: metrics.MetricsCtx['db']; company: CompanyRow }, branchId?: string): Promise<number> {
@@ -414,35 +457,61 @@ export const dashboardHandlers = defineHandlers({
       gstins = gstins.filter((g) => g === own);
     }
 
+    // This and the last financial year (GST's runs April to March, whatever the books' year): a return
+    // still unfiled stays on the reminder that long, rather than dropping off after a few weeks.
+    const from = `${Number(financialYearOf(today, 4).start.slice(0, 4)) - 1}-04-01`;
+    // Filed ones only show while recent, as Home's calendar lists them.
+    const recent = addDaysISO(today, -45);
+
     // TDS from the books: what each month deducted still owes, which only a user who sees every branch can read.
     const withTds = books && !!ctx.company.tan && hasModule(plan, 'payables');
     const tdsRows = withTds
       ? tdsPayableSummary(
           (await loadBook({ db: ctx.db, company: ctx.company, user: ctx.user, now: ctx.now, from: '1900-01-01', to: today })).postings,
-          { from: financialYearOf(addDaysISO(today, -45), ctx.company.fiscalYearStartMonth).start, to: today },
+          { from: financialYearOf(from, ctx.company.fiscalYearStartMonth).start, to: today },
           today,
         )
       : [];
 
-    const window = { from: addDaysISO(today, -45), to: addDaysISO(today, 60) };
+    const window = { from, to: addDaysISO(today, 60) };
     const calendar: Schema<'FilingDue'>[] = [];
+    const frequency = ctx.company.returnFrequency;
     const due = gstins.flatMap((gstin) =>
-      filingCalendar({ ...window, frequency: ctx.company.returnFrequency, stateCode: gstin.slice(0, 2), deductsTds: false })
-        // GST returns come with the paid plans: Free's calendar leaves GSTR-3B out.
-        .filter((f) => !(plan === 'free' && f.kind === 'gstr3b'))
+      filingCalendar({ ...window, frequency, stateCode: gstin.slice(0, 2), deductsTds: false, composition: ctx.company.compositionScheme })
+        // Returns for a period in this or the last financial year only.
+        .filter((f) => periodStart(f.period) >= from)
         .map((f) => ({ ...f, gstin })),
     );
-    const recorded = gstins.length
-      ? await ctx.db
-          .select({ gstin: R.gstin, returnType: R.returnType, period: R.period, status: R.status })
-          .from(R)
-          .where(and(eq(R.companyId, ctx.company.id), inArray(R.gstin, gstins), inArray(R.period, [...new Set(due.map((d) => d.period))])))
-      : [];
+    const since = await trackedSince(ctx.db, ctx.company.id, gstins, today);
+    const [recorded, answered] = gstins.length
+      ? await Promise.all([
+          ctx.db
+            .select({ gstin: R.gstin, returnType: R.returnType, period: R.period, status: R.status })
+            .from(R)
+            .where(and(eq(R.companyId, ctx.company.id), inArray(R.gstin, gstins), inArray(R.period, [...new Set(due.map((d) => d.period))]))),
+          ctx.db
+            .select({ gstin: A.gstin, kind: A.kind, period: A.period, answer: A.answer })
+            .from(A)
+            .where(and(eq(A.companyId, ctx.company.id), inArray(A.gstin, gstins))),
+        ])
+      : [[], []];
     const filed = new Set(recorded.filter((r) => r.status === 'filed').map((r) => `${r.gstin}|${r.returnType}|${r.period}`));
+    const answers = new Map(answered.map((a) => [`${a.gstin}|${a.kind}|${a.period}`, a.answer as FilingAnswer]));
+    const active = gstins.length ? await activeMonths(ctx.db, ctx.company, from, [...since.values()].sort().pop() ?? today) : new Map<string, Set<string>>();
     for (const d of due) {
       const type = d.kind === 'iff' ? 'gstr1' : d.kind;
-      const done = filed.has(`${d.gstin}|${type}|${d.period}`);
-      calendar.push({ ...d, status: done ? 'filed' : d.due < today ? 'overdue' : 'pending' });
+      // GSTR-3B on Free (no GST returns on the plan), and a composition dealer's returns, are filed on the GST website.
+      const onPortal = d.kind === 'cmp08' || d.kind === 'gstr4' || (plan === 'free' && d.kind === 'gstr3b');
+      const status = filingStatus(d, {
+        today,
+        since: since.get(d.gstin) ?? today,
+        frequency,
+        recorded: filed.has(`${d.gstin}|${type}|${d.period}`),
+        answer: answers.get(`${d.gstin}|${d.kind}|${d.period}`),
+        active: (month) => active.get(d.gstin)?.has(month) ?? false,
+      });
+      if (!status || (status === 'filed' && d.due < recent)) continue;
+      calendar.push({ ...d, status, ...(onPortal && { onPortal }) });
     }
     if (withTds) {
       for (const f of filingCalendar({ ...window, frequency: 'monthly', stateCode: '', deductsTds: true }).filter((x) => x.kind === 'tds')) {
@@ -450,6 +519,7 @@ export const dashboardHandlers = defineHandlers({
         // A month nothing was deducted in has nothing to deposit.
         if (!rows.some((r) => r.deductedMinor > 0)) continue;
         const owing = rows.some((r) => r.balanceMinor > 0);
+        if (!owing && f.due < recent) continue;
         calendar.push({ ...f, status: !owing ? 'filed' : f.due < today ? 'overdue' : 'pending' });
       }
     }
@@ -488,6 +558,7 @@ export const dashboardHandlers = defineHandlers({
     const owing = tdsRows.filter((r) => r.balanceMinor > 0);
     return compact({
       calendar,
+      canAnswer: ANSWERS.includes(roleIn(ctx.user, ctx.company)),
       itc,
       tdsDue: withTds
         ? {
@@ -497,6 +568,19 @@ export const dashboardHandlers = defineHandlers({
           }
         : undefined,
     });
+  },
+
+  async answerFilings(ctx) {
+    const gstins = await companyGstins(ctx.db, ctx.company);
+    const stray = ctx.body.items.find((i) => !gstins.includes(i.gstin));
+    if (stray) throw invalid('items', `${stray.gstin} is not a GSTIN of this business`);
+    // One row per return, the last said of it winning.
+    const items = [...new Map(ctx.body.items.map((i) => [`${i.gstin}|${i.kind}|${i.period}`, i])).values()];
+    await ctx.db
+      .insert(A)
+      .values(items.map((i) => ({ companyId: ctx.company.id, gstin: i.gstin, kind: i.kind, period: i.period, answer: ctx.body.answer, answeredBy: ctx.user.id, answeredAt: ctx.now })))
+      .onConflictDoUpdate({ target: [A.companyId, A.gstin, A.kind, A.period], set: { answer: ctx.body.answer, answeredBy: ctx.user.id, answeredAt: ctx.now } });
+    return undefined;
   },
 
   async getDashboard(ctx) {

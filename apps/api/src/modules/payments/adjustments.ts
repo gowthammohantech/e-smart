@@ -20,8 +20,9 @@ type AnyCtx = Pick<Ctx<'listAdjustments'>, 'company' | 'user' | 'db'>;
 /**
  * Every adjustment the filters match, newest first. An advance used on a document: a payment's
  * allocation to one dated after it (money put on an invoice of that day or earlier settled it and was
- * never an advance), on the document's date, as the GST rules read it (RULES 8.13). A direct note
- * applied to a document: its credit application, on the date applied. Refunds aside.
+ * never an advance), on the document's date, as the GST rules read it (RULES 8.13). A supplier's direct
+ * note applied to a bill: its credit application, on the date applied. Refunds aside. A customer's credit
+ * note used on an invoice is listed with the receipts instead.
  */
 async function adjustments(ctx: AnyCtx, q: Filters): Promise<Adjustment[]> {
   const base = ctx.company.baseCurrency.trim();
@@ -90,6 +91,8 @@ async function adjustments(ctx: AnyCtx, q: Filters): Promise<Adjustment[]> {
     .where(
       and(
         eq(CA.companyId, ctx.company.id),
+        // A customer's credit note used on an invoice is a receipt entry (the money-in list), not an adjustment.
+        eq(N.kind, 'supplierCreditNote'),
         q.partyId ? eq(N.partyId, q.partyId) : undefined,
         q.branchId ? eq(N.branchId, q.branchId) : undefined,
         branches.length ? inArray(N.branchId, branches) : undefined,

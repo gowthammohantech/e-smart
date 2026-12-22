@@ -3200,8 +3200,10 @@ paths:
       description: |
         The Receipts screen's list: payments received (`direction=received`) and receipt vouchers, merged
         by date, newest first, paged by one cursor. Receipt vouchers are the books' and come only where
-        the `books` module is on; on a plan without it the list is payments alone. `type` narrows it to
-        one kind.
+        the `books` module is on; on a plan without it the list is payments alone. A customer's credit
+        note used on an invoice from the receipt entry is listed too (`creditNote`), as a receipt from that
+        customer. `type` narrows it: `payment` is what customers settled (payments and credit notes),
+        `receipt` the vouchers.
       parameters:
         - { name: type, in: query, schema: { type: string, enum: [payment, receipt] } }
         - { name: partyId, in: query, schema: { type: string } }
@@ -3227,7 +3229,7 @@ paths:
       tags: [Payments]
       operationId: summarizeMoneyIn
       summary: How many entries the money-in list's filters match, and what they add up to in base currency
-      description: Takes the filters of `listMoneyIn`. `payments` and `receipts` total each kind; `byAccount` totals the receipt vouchers by the account credited (what the money was for).
+      description: Takes the filters of `listMoneyIn`. `payments`, `receipts` and `creditNotes` total each kind (`count` and `total` include all three); `byAccount` totals the receipt vouchers by the account credited (what the money was for).
       parameters:
         - { name: type, in: query, schema: { type: string, enum: [payment, receipt] } }
         - { name: partyId, in: query, schema: { type: string } }
@@ -3252,6 +3254,11 @@ paths:
                     properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
                   receipts:
                     type: object
+                    required: [count, total]
+                    properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
+                  creditNotes:
+                    type: object
+                    description: Customers' credit notes used as receipts on their invoices
                     required: [count, total]
                     properties: { count: { type: integer }, total: { $ref: '#/components/schemas/Money' } }
                   byAccount:
@@ -3401,6 +3408,9 @@ paths:
                 allocations:
                   type: array
                   items: { $ref: '#/components/schemas/AdjustmentAllocation' }
+                asReceipt:
+                  type: boolean
+                  description: "A customer's notes used from the receipt entry: their applications are one receipt, numbered from the payments series (CreditNoteReceipt)"
       responses:
         '200':
           description: Applied; what is left on both sides
@@ -3413,7 +3423,56 @@ paths:
                     required: [applied]
                     properties:
                       applied: { type: array, items: { $ref: '#/components/schemas/AdjustmentAllocation' } }
+                      receipt:
+                        type: object
+                        description: With asReceipt, the receipt the notes' applications make
+                        required: [id, number]
+                        properties:
+                          id: { type: string }
+                          number: { type: string }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/credit-receipts/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Payments]
+      operationId: getCreditReceipt
+      summary: A receipt entry settled by credit notes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreditNoteReceipt' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Payments]
+      operationId: deleteCreditReceipt
+      summary: Deletes a receipt entry settled by credit notes
+      description: |
+        Takes every note's credit in it back from the invoices: they owe that much again and the notes have it
+        to use elsewhere. Refused in a closed period (409 PERIOD_LOCKED).
+      x-roles: [owner, admin, accountant]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}/credit-receipts/{id}/pdf:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [Payments]
+      operationId: getCreditReceiptPdf
+      summary: The printed receipt for a receipt entry settled by credit notes
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
   /companies/{companyId}/payments:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
     get:
@@ -6111,11 +6170,14 @@ paths:
       operationId: getComplianceHub
       summary: What's due to the tax department, and where the credit stands
       description: |
-        Returns and deposits due in the 45 days behind and 60 ahead (GSTR-1 or IFF and GSTR-3B or
-        PMT-06 for each GSTIN, by its filing frequency, and the TDS deposit for a business with a TAN),
-        with whether each was filed as recorded here; the last month's GSTR-2B against the purchase
-        register (on a plan with purchases); and the TDS still to deposit (for a user who sees the books).
-        Informational: it files nothing.
+        Returns and deposits for this and the last financial year up to 60 days ahead (GSTR-1 or IFF and
+        GSTR-3B or PMT-06 for each GSTIN, by its filing frequency, or CMP-08 and GSTR-4 under the composition
+        scheme, and the TDS deposit for a business with a TAN), with where each stands. Counted from the day
+        the business joined, or added the GSTIN: a return for a period after it stays until it is filed; one
+        for a period before it is asked about (`ask`) and is late only when answered "not yet"; one before it
+        with nothing in the books (but the month just before joining) is left out. IFF, being optional, is
+        never late. Also the last month's GSTR-2B against the purchase register (on a plan with purchases),
+        and the TDS still to deposit (for a user who sees the books). Informational: it files nothing.
       parameters:
         - { $ref: '#/components/parameters/BranchIdQuery' }
       responses:
@@ -6125,9 +6187,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [calendar]
+                required: [calendar, canAnswer]
                 properties:
                   calendar: { type: array, items: { $ref: '#/components/schemas/FilingDue' } }
+                  canAnswer: { type: boolean, description: 'Whether this user may answer for the business (answerFilings): owners, admins and accountants' }
                   itc:
                     type: object
                     description: The latest period fetched in the last three months, or last month's when none is
@@ -6160,6 +6223,41 @@ paths:
                             balance: { $ref: '#/components/schemas/Money' }
                             dueDate: { type: string, format: date }
                             overdue: { type: boolean }
+  /companies/{companyId}/hubs/compliance/answers:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    post:
+      tags: [Dashboard]
+      operationId: answerFilings
+      summary: Says whether returns the filing reminder asks about were filed elsewhere
+      description: >-
+        For returns the reminder can't know of: those due before the business joined (`ask` in the
+        calendar), and those filed only on the GST website (`onPortal`). "filed" takes them off the
+        reminder; "notFiled" shows them as due or late. Only the reminder reads it: it records no return
+        and closes nothing in the books, so invoices can still be added for the period. A later answer
+        replaces an earlier one.
+      x-roles: [owner, admin, accountant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer, items]
+              properties:
+                answer: { type: string, enum: [filed, notFiled] }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [gstin, kind, period]
+                    properties:
+                      gstin: { type: string, minLength: 15, maxLength: 15 }
+                      kind: { type: string, enum: [gstr1, gstr3b, pmt06, cmp08, gstr4] }
+                      period: { type: string, pattern: '^(0[1-9]|1[0-2])[0-9]{4}$' }
+      responses:
+        '204': { description: Recorded }
   /companies/{companyId}/search:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
     get:
@@ -7823,7 +7921,11 @@ components:
               entityType: { type: string, enum: [document, payment, voucher, opening] }
               entityId: { type: string }
               number: { type: string }
-              kind: { type: string, description: "What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, or a journal" }
+              kind: { type: string, description: "What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, a journal, or a credit note used as a receipt on an invoice (creditNoteReceipt)" }
+              amount: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A creditNoteReceipt's amount. It has no debit or credit and leaves the balance as it was: the note credited the account when it was issued." }
+              appliedTo: { type: string, description: "A creditNoteReceipt's invoice numbers" }
+              notesUsed: { type: string, description: "A creditNoteReceipt's credit note numbers" }
+              receiptId: { type: string, description: "A creditNoteReceipt's receipt entry (getCreditReceipt), when it has one; entityId is then that receipt's id" }
               taxable: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A document's taxable value" }
               tax: { allOf: [{ $ref: '#/components/schemas/Money' }], description: "A document's GST" }
               method: { $ref: '#/components/schemas/PaymentMethod' }
@@ -8053,12 +8155,35 @@ components:
         costCentreId: { type: string }
     MoneyInEntry:
       type: object
-      description: One row of the money-in list - a payment received (`payment`) or a receipt voucher (`voucher`), as `type` says.
+      description: One row of the money-in list - a payment received (`payment`), a receipt voucher (`voucher`) or a customer's credit note used as a receipt on an invoice (`creditNote`), as `type` says.
       required: [type]
       properties:
-        type: { type: string, enum: [payment, receipt] }
+        type: { type: string, enum: [payment, receipt, creditNote] }
         payment: { $ref: '#/components/schemas/Payment' }
         voucher: { $ref: '#/components/schemas/Voucher' }
+        creditNote: { $ref: '#/components/schemas/CreditNoteReceipt' }
+    CreditNoteReceipt:
+      type: object
+      description: |
+        A receipt entry settled by a customer's credit notes: the credit applications it made, numbered from the
+        payments series (PAY/…). No money moves and nothing is posted: the notes credited the customer when they
+        were issued. A note applied before receipts were numbered is one on its own, with the note's number and
+        no `receiptId`.
+      required: [id, number, date, amount, partyId, applications]
+      properties:
+        id: { type: string, description: "The receipt's id (crc_…); for an older application on its own, the application's" }
+        receiptId: { type: string, description: "A numbered receipt entry's id, which getCreditReceipt opens" }
+        number: { type: string, description: "PAY/…; for an older application on its own, the note's number" }
+        date: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money' }
+        partyId: { type: string }
+        partyName: { type: string }
+        branchId: { type: string }
+        createdAt: { type: string, format: date-time }
+        applications:
+          type: array
+          description: Each credit note on each invoice, oldest first
+          items: { $ref: '#/components/schemas/CreditApplication' }
     Voucher:
       allOf:
         - $ref: '#/components/schemas/Versioned'
@@ -8657,8 +8782,11 @@ components:
         noteNumber: { type: string }
         documentId: { type: string }
         documentNumber: { type: string }
+        documentKind: { $ref: '#/components/schemas/DocumentKind', description: "What it was applied to (an invoice, a debit note, a bill), so it opens on its own page" }
         amount: { $ref: '#/components/schemas/Money' }
         date: { type: string, format: date }
+        receiptId: { type: string, description: "The receipt entry it was made in (a CreditNoteReceipt), when made from one" }
+        receiptNumber: { type: string, description: "That receipt's number (PAY/…)" }
     NoteCredit:
       type: object
       readOnly: true
@@ -10077,12 +10205,18 @@ components:
       type: object
       required: [kind, period, due, optional, status]
       properties:
-        kind: { type: string, enum: [gstr1, iff, gstr3b, pmt06, tds] }
-        period: { type: string, description: 'MMYYYY for GST; yyyy-mm (the month deducted) for TDS' }
+        kind: { type: string, enum: [gstr1, iff, gstr3b, pmt06, cmp08, gstr4, tds] }
+        period: { type: string, description: 'MMYYYY for GST (a quarter''s or year''s last month for CMP-08, a QRMP quarter''s GSTR-1 and GSTR-3B, and GSTR-4); yyyy-mm (the month deducted) for TDS' }
         gstin: { type: string, description: 'The registration it is for; absent for TDS' }
         due: { type: string, format: date }
         optional: { type: boolean, description: 'IFF is a choice under QRMP' }
-        status: { type: string, enum: [filed, pending, overdue], description: 'Filed as recorded here; TDS is filed once the month''s deductions are deposited; PMT-06 shows pending or overdue only' }
+        status:
+          type: string
+          enum: [filed, pending, overdue, ask]
+          description: >-
+            Filed as recorded here, or as the business answered; TDS is filed once the month's deductions are
+            deposited. `ask`: due for a period before the business joined, not yet answered (answerFilings).
+        onPortal: { type: boolean, description: 'Filed on the GST website, not through this app (GSTR-3B on Free, CMP-08, GSTR-4): the business says when it is filed (answerFilings)' }
 
     # ---------------------------------------------------------------- assistant
     LixiChatRequest:

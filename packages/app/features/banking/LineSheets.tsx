@@ -24,6 +24,7 @@ import { useAccountName, useGroupName } from '../books/names';
 import { useExpenseCategories, useHasModule } from '../../store/selectors';
 import { SignedAmount, signedMoney, useBankAction, useRecordLabel } from './parts';
 import { AddPartyButton, useAddParty } from '../contacts/AddPartyButton';
+import { partyLine } from '../contacts/partyLine';
 
 /*
  * Each sheet is mounted for one line (BankLinesView keys it by the line), so it opens empty every time.
@@ -193,9 +194,11 @@ export function RecordPaymentSheet({ line, onClose }: { line: BankLine | null; o
         visible={partyOpen}
         onClose={() => setPartyOpen(false)}
         title={tr(into ? 'banking:record.customer' : 'banking:record.supplier')}
-        options={allowed.map((p) => ({ value: p.id!, label: p.name! }))}
+        options={allowed.map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
         onQueryChange={setPartyQuery}
-        loading={parties.isFetching}
+        loading={parties.isFetching && !parties.isFetchingNextPage}
+        onMore={parties.more}
+        loadingMore={parties.isFetchingNextPage}
         value={partyId}
         emptyMessage={tr('banking:record.noParty')}
         onSelect={(v) => {
@@ -300,9 +303,11 @@ export function RecordExpenseSheet({ line, onClose }: { line: BankLine | null; o
         visible={supplierOpen}
         onClose={() => setSupplierOpen(false)}
         title={tr('banking:record.supplier')}
-        options={allowed.map((p) => ({ value: p.id!, label: p.name! }))}
+        options={allowed.map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p) }))}
         onQueryChange={setSupplierQuery}
-        loading={suppliers.isFetching}
+        loading={suppliers.isFetching && !suppliers.isFetchingNextPage}
+        onMore={suppliers.more}
+        loadingMore={suppliers.isFetchingNextPage}
         value={supplierId}
         emptyMessage={tr('banking:record.noParty')}
         onSelect={(v) => {

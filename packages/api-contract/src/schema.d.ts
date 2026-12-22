@@ -2214,8 +2214,10 @@ export interface paths {
          * Money received, newest first - payments from customers and receipt vouchers in one list
          * @description The Receipts screen's list: payments received (`direction=received`) and receipt vouchers, merged
          *     by date, newest first, paged by one cursor. Receipt vouchers are the books' and come only where
-         *     the `books` module is on; on a plan without it the list is payments alone. `type` narrows it to
-         *     one kind.
+         *     the `books` module is on; on a plan without it the list is payments alone. A customer's credit
+         *     note used on an invoice from the receipt entry is listed too (`creditNote`), as a receipt from that
+         *     customer. `type` narrows it: `payment` is what customers settled (payments and credit notes),
+         *     `receipt` the vouchers.
          */
         get: operations["listMoneyIn"];
         put?: never;
@@ -2237,7 +2239,7 @@ export interface paths {
         };
         /**
          * How many entries the money-in list's filters match, and what they add up to in base currency
-         * @description Takes the filters of `listMoneyIn`. `payments` and `receipts` total each kind; `byAccount` totals the receipt vouchers by the account credited (what the money was for).
+         * @description Takes the filters of `listMoneyIn`. `payments`, `receipts` and `creditNotes` total each kind (`count` and `total` include all three); `byAccount` totals the receipt vouchers by the account credited (what the money was for).
          */
         get: operations["summarizeMoneyIn"];
         put?: never;
@@ -2365,6 +2367,51 @@ export interface paths {
          *     no GST on advance moves (RULES 8.13). Refused in a closed period.
          */
         post: operations["adjustAdvances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/credit-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** A receipt entry settled by credit notes */
+        get: operations["getCreditReceipt"];
+        put?: never;
+        post?: never;
+        /**
+         * Deletes a receipt entry settled by credit notes
+         * @description Takes every note's credit in it back from the invoices: they owe that much again and the notes have it
+         *     to use elsewhere. Refused in a closed period (409 PERIOD_LOCKED).
+         */
+        delete: operations["deleteCreditReceipt"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/credit-receipts/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** The printed receipt for a receipt entry settled by credit notes */
+        get: operations["getCreditReceiptPdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4142,15 +4189,40 @@ export interface paths {
         };
         /**
          * What's due to the tax department, and where the credit stands
-         * @description Returns and deposits due in the 45 days behind and 60 ahead (GSTR-1 or IFF and GSTR-3B or
-         *     PMT-06 for each GSTIN, by its filing frequency, and the TDS deposit for a business with a TAN),
-         *     with whether each was filed as recorded here; the last month's GSTR-2B against the purchase
-         *     register (on a plan with purchases); and the TDS still to deposit (for a user who sees the books).
-         *     Informational: it files nothing.
+         * @description Returns and deposits for this and the last financial year up to 60 days ahead (GSTR-1 or IFF and
+         *     GSTR-3B or PMT-06 for each GSTIN, by its filing frequency, or CMP-08 and GSTR-4 under the composition
+         *     scheme, and the TDS deposit for a business with a TAN), with where each stands. Counted from the day
+         *     the business joined, or added the GSTIN: a return for a period after it stays until it is filed; one
+         *     for a period before it is asked about (`ask`) and is late only when answered "not yet"; one before it
+         *     with nothing in the books (but the month just before joining) is left out. IFF, being optional, is
+         *     never late. Also the last month's GSTR-2B against the purchase register (on a plan with purchases),
+         *     and the TDS still to deposit (for a user who sees the books). Informational: it files nothing.
          */
         get: operations["getComplianceHub"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/hubs/compliance/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Says whether returns the filing reminder asks about were filed elsewhere
+         * @description For returns the reminder can't know of: those due before the business joined (`ask` in the calendar), and those filed only on the GST website (`onPortal`). "filed" takes them off the reminder; "notFiled" shows them as due or late. Only the reminder reads it: it records no return and closes nothing in the books, so invoices can still be added for the period. A later answer replaces an earlier one.
+         */
+        post: operations["answerFilings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5633,8 +5705,16 @@ export interface components {
                 entityType?: "document" | "payment" | "voucher" | "opening";
                 entityId?: string;
                 number?: string;
-                /** @description What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, or a journal */
+                /** @description What the line is: a document's kind (invoice, debitNote, creditNote…), its TDS line (tds), a receipt, an advance receipt, a payment, a refund, a journal, or a credit note used as a receipt on an invoice (creditNoteReceipt) */
                 kind?: string;
+                /** @description A creditNoteReceipt's amount. It has no debit or credit and leaves the balance as it was: the note credited the account when it was issued. */
+                amount?: components["schemas"]["Money"];
+                /** @description A creditNoteReceipt's invoice numbers */
+                appliedTo?: string;
+                /** @description A creditNoteReceipt's credit note numbers */
+                notesUsed?: string;
+                /** @description A creditNoteReceipt's receipt entry (getCreditReceipt), when it has one; entityId is then that receipt's id */
+                receiptId?: string;
                 /** @description A document's taxable value */
                 taxable?: components["schemas"]["Money"];
                 /** @description A document's GST */
@@ -5867,12 +5947,37 @@ export interface components {
             narration?: string;
             costCentreId?: string;
         };
-        /** @description One row of the money-in list - a payment received (`payment`) or a receipt voucher (`voucher`), as `type` says. */
+        /** @description One row of the money-in list - a payment received (`payment`), a receipt voucher (`voucher`) or a customer's credit note used as a receipt on an invoice (`creditNote`), as `type` says. */
         MoneyInEntry: {
             /** @enum {string} */
-            type: "payment" | "receipt";
+            type: "payment" | "receipt" | "creditNote";
             payment?: components["schemas"]["Payment"];
             voucher?: components["schemas"]["Voucher"];
+            creditNote?: components["schemas"]["CreditNoteReceipt"];
+        };
+        /**
+         * @description A receipt entry settled by a customer's credit notes: the credit applications it made, numbered from the
+         *     payments series (PAY/…). No money moves and nothing is posted: the notes credited the customer when they
+         *     were issued. A note applied before receipts were numbered is one on its own, with the note's number and
+         *     no `receiptId`.
+         */
+        CreditNoteReceipt: {
+            /** @description The receipt's id (crc_…); for an older application on its own, the application's */
+            id: string;
+            /** @description A numbered receipt entry's id, which getCreditReceipt opens */
+            receiptId?: string;
+            /** @description PAY/…; for an older application on its own, the note's number */
+            number: string;
+            /** Format: date */
+            date: string;
+            amount: components["schemas"]["Money"];
+            partyId: string;
+            partyName?: string;
+            branchId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** @description Each credit note on each invoice, oldest first */
+            applications: components["schemas"]["CreditApplication"][];
         };
         Voucher: components["schemas"]["Versioned"] & {
             readonly id?: string;
@@ -6542,9 +6647,15 @@ export interface components {
             noteNumber: string;
             documentId: string;
             documentNumber: string;
+            /** @description What it was applied to (an invoice, a debit note, a bill), so it opens on its own page */
+            documentKind?: components["schemas"]["DocumentKind"];
             amount: components["schemas"]["Money"];
             /** Format: date */
             date: string;
+            /** @description The receipt entry it was made in (a CreditNoteReceipt), when made from one */
+            receiptId?: string;
+            /** @description That receipt's number (PAY/…) */
+            receiptNumber?: string;
         };
         /** @description A credit note's own account of its credit: what it was for, what was adjusted (on its own invoice or applied to others), what was paid back, and what is left. Open while nothing is used, partly used, closed at nothing left. */
         NoteCredit: {
@@ -7985,8 +8096,8 @@ export interface components {
         };
         FilingDue: {
             /** @enum {string} */
-            kind: "gstr1" | "iff" | "gstr3b" | "pmt06" | "tds";
-            /** @description MMYYYY for GST; yyyy-mm (the month deducted) for TDS */
+            kind: "gstr1" | "iff" | "gstr3b" | "pmt06" | "cmp08" | "gstr4" | "tds";
+            /** @description MMYYYY for GST (a quarter's or year's last month for CMP-08, a QRMP quarter's GSTR-1 and GSTR-3B, and GSTR-4); yyyy-mm (the month deducted) for TDS */
             period: string;
             /** @description The registration it is for; absent for TDS */
             gstin?: string;
@@ -7995,10 +8106,12 @@ export interface components {
             /** @description IFF is a choice under QRMP */
             optional: boolean;
             /**
-             * @description Filed as recorded here; TDS is filed once the month's deductions are deposited; PMT-06 shows pending or overdue only
+             * @description Filed as recorded here, or as the business answered; TDS is filed once the month's deductions are deposited. `ask`: due for a period before the business joined, not yet answered (answerFilings).
              * @enum {string}
              */
-            status: "filed" | "pending" | "overdue";
+            status: "filed" | "pending" | "overdue" | "ask";
+            /** @description Filed on the GST website, not through this app (GSTR-3B on Free, CMP-08, GSTR-4): the business says when it is filed (answerFilings) */
+            onPortal?: boolean;
         };
         LixiChatRequest: {
             /** @description The conversation so far, oldest first, ending with the user's question. */
@@ -10470,7 +10583,7 @@ export interface operations {
             query?: {
                 kind?: components["schemas"]["PartyKind"];
                 status?: "active" | "inactive";
-                /** @description Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note. `advance` on each row says how much is left */
+                /** @description Only parties that may hold something to adjust: a receipt or payment with money not yet allocated, or a credit note (credit); only the receipt or payment (advance). `advance` on each row says how much is left */
                 holding?: "credit" | "advance";
                 /** @description Free-text search */
                 q?: components["parameters"]["Q"];
@@ -12737,6 +12850,11 @@ export interface operations {
                             count: number;
                             total: components["schemas"]["Money"];
                         };
+                        /** @description Customers' credit notes used as receipts on their invoices */
+                        creditNotes?: {
+                            count: number;
+                            total: components["schemas"]["Money"];
+                        };
                         byAccount: {
                             account: string;
                             total: components["schemas"]["Money"];
@@ -12914,6 +13032,8 @@ export interface operations {
                     /** @enum {string} */
                     side?: "customer" | "supplier";
                     allocations?: components["schemas"]["AdjustmentAllocation"][];
+                    /** @description A customer's notes used from the receipt entry: their applications are one receipt, numbered from the payments series (CreditNoteReceipt) */
+                    asReceipt?: boolean;
                 };
             };
         };
@@ -12926,10 +13046,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Adjustable"] & {
                         applied: components["schemas"]["AdjustmentAllocation"][];
+                        /** @description With asReceipt, the receipt the notes' applications make */
+                        receipt?: {
+                            id: string;
+                            number: string;
+                        };
                     };
                 };
             };
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCreditReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteReceipt"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCreditReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCreditReceiptPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     listPayments: {
@@ -16478,6 +16674,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         calendar: components["schemas"]["FilingDue"][];
+                        /** @description Whether this user may answer for the business (answerFilings): owners, admins and accountants */
+                        canAnswer: boolean;
                         /** @description The latest period fetched in the last three months, or last month's when none is */
                         itc?: {
                             gstin: string;
@@ -16512,6 +16710,39 @@ export interface operations {
                         };
                     };
                 };
+            };
+        };
+    };
+    answerFilings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    answer: "filed" | "notFiled";
+                    items: {
+                        gstin: string;
+                        /** @enum {string} */
+                        kind: "gstr1" | "gstr3b" | "pmt06" | "cmp08" | "gstr4";
+                        period: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

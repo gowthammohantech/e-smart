@@ -86,7 +86,10 @@ export default function TaxSettings() {
   // rate may start on a later day. Until the count is in, an existing one is taken as used.
   const used = !!editing?.id && (usagePending || usageOf(editing.id) > 0);
   const newRate = !!editing?.id && rate.trim() !== '' && Number(rate) !== editing.rate;
-  const fromLocked = used && !newRate;
+  // Used, at the same rate and with no earlier ones, it may still start earlier: documents already made
+  // are dated on or after its start, so none changes (the server allows the same).
+  const earlierOnly = used && !newRate && !!editing?.id && !editing.history?.length;
+  const fromLocked = used && !newRate && !earlierOnly;
   const datesLockedHint = editing?.id ? tr('settings:taxes.datesLocked', { count: usageOf(editing.id) }) : undefined;
 
   const save = async () => {
@@ -309,9 +312,10 @@ export default function TaxSettings() {
               label={tr('settings:taxes.effectiveFrom')}
               value={effectiveFrom}
               onChange={setEffectiveFrom}
-              // A used tax's new rate starts after its current one.
-              minimumDate={used && editing ? new Date(`${editing.effectiveFrom}T00:00:00`) : undefined}
-              hint={used ? tr('settings:taxes.newRateFrom') : tr('settings:taxes.effectiveHint')}
+              // A used tax's new rate starts after its current one; at its own rate it may only start earlier.
+              minimumDate={used && editing && !earlierOnly ? new Date(`${editing.effectiveFrom}T00:00:00`) : undefined}
+              maximumDate={earlierOnly && editing ? new Date(`${editing.effectiveFrom}T00:00:00`) : undefined}
+              hint={earlierOnly ? tr('settings:taxes.earlierOnly') : used ? tr('settings:taxes.newRateFrom') : tr('settings:taxes.effectiveHint')}
             />
           )}
           </FieldRow>

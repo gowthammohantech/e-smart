@@ -26,6 +26,7 @@ import { deliverFile, deliverPdf, isUserCancel } from './exportFiles';
 import { presetParam, useQueryParams } from '../../navigation/queryParams';
 import { ReportTable, XLSX_MIME, exportName, tableHtml, toCsv, xlsxBytes } from './reportTable';
 import { ReportSkeleton } from '../../components/ScreenSkeleton';
+import { partyLine } from '../contacts/partyLine';
 import { Skeleton, SkeletonGroup } from '@esmart/ui/components/Skeleton';
 
 export type ReportScope = {
@@ -513,9 +514,11 @@ export function ReportShell({
         onClose={() => setPartyOpen(false)}
         title={tr('reports:shell.contact')}
         subtitle={tr('reports:shell.pickContacts')}
-        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: tr(p.kind === 'supplier' ? 'common:table.supplier' : 'common:table.customer') }))}
+        options={(partySearch.data ?? []).map((p) => ({ value: p.id!, label: p.name!, description: partyLine(p, tr(p.kind === 'supplier' ? 'common:table.supplier' : 'common:table.customer')) }))}
         onQueryChange={setPartyQuery}
-        loading={partySearch.isFetching}
+        loading={partySearch.isFetching && !partySearch.isFetchingNextPage}
+        onMore={partySearch.more}
+        loadingMore={partySearch.isFetchingNextPage}
         // Tick one or several; none confirmed is every contact again.
         multiple
         confirmLabel={(count) => (count ? tr('reports:shell.showContacts', { count }) : tr('reports:shell.allContacts'))}

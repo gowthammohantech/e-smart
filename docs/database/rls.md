@@ -5,7 +5,7 @@ Each business's data is separated twice:
 - **In the API:** every query filters by `company_id`, and the guards check membership.
 - **In Postgres:** row-level security (RLS). If a query forgets its filter, the request role still sees and writes only the businesses of the current request. With no request scope set, it sees no business at all.
 
-RLS covers 64 tables: every table with company data. That is the 52 tables with a `company_id` column, `companies` itself (by `id`), and 11 child tables that follow their parent row. Account and user tables, the job queue, platform records and reference data are global and stay outside RLS. Branch limits are enforced in the API only.
+RLS covers 68 tables: every table with company data. That is the 56 tables with a `company_id` column, `companies` itself (by `id`), and 11 child tables that follow their parent row. Account and user tables, the job queue, platform records and reference data are global and stay outside RLS. Branch limits are enforced in the API only.
 
 ## Roles
 
