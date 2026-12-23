@@ -63,6 +63,7 @@ export function LineGrid({
   billedRate,
   quantityLocked,
   taxLocked,
+  stockOf,
   blankRows = [],
   onPickBlank,
   onRemoveBlank,
@@ -104,6 +105,8 @@ export function LineGrid({
   quantityLocked?: (line: DocumentLine) => boolean;
   /** Lines whose tax is fixed (a debit note's invoice item, charged as the invoice charged it). */
   taxLocked?: (line: DocumentLine) => boolean;
+  /** What the branch holds of a line's item, shown beside its HSN: out, low or how many. */
+  stockOf?: (line: DocumentLine) => { text: string; tone: 'good' | 'warn' | 'bad' } | undefined;
   /**
    * Empty lines under the others, by id: an item dropdown and nothing else until an item is picked
    * in it, when the line it makes takes the row. They aren't lines of the document, so they count
@@ -231,6 +234,7 @@ export function LineGrid({
         // A debit note's new-supply row of an invoice item goes when its quantity is taken to 0; an item the
         // invoice didn't carry stops at 1, and is removed from its menu.
         const dropsAtZero = !!billedRate?.(line) && !!fullRate?.(line);
+        const stock = stockOf?.(line);
         const n = row + 1;
         const label = (column: string) => tr('sales:grid.cellLabel', { column, n });
         return (
@@ -297,7 +301,8 @@ export function LineGrid({
                 </Text>
               ) : null}
             </View>
-            <View role="cell" style={{ width: W.qty, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <View role="cell" style={{ width: W.qty, paddingHorizontal: 4, gap: 3 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               {readOnly || quantityLocked?.(line) ? (
                 <ReadCell text={`${line.quantity} ${unitShortName(line.unit)}`} label={label(tr('sales:line.quantity'))} />
               ) : (
@@ -363,6 +368,13 @@ export function LineGrid({
               </Text>
               </>
               )}
+            </View>
+            {/* What the branch holds of the item, under how many this line takes. */}
+            {stock ? (
+              <Text variant="micro" tone={stock.tone} numberOfLines={2} style={{ paddingHorizontal: 6 }}>
+                {stock.text}
+              </Text>
+            ) : null}
             </View>
             {stockOnly ? (
               <View role="cell" style={{ width: W.condition, paddingHorizontal: 4 }}>

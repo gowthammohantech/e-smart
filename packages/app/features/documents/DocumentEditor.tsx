@@ -677,20 +677,25 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const sourceMoved = useStockMovedBy(draft.sourceDocumentId).data ?? false;
   const movesStock = ['invoice', 'delivery', 'goodsReceipt', 'purchaseBill', 'salesReturn', 'purchaseReturn'].includes(kind) && !sourceMoved;
   // What the branch can give on the document date, not today, as finalising will check it.
-  const available = useStockAvailable(branchId, draft.date, movesStock && hasInventory).data;
+  // Asked on every document with inventory: each goods line shows what the branch holds beside its HSN.
+  const available = useStockAvailable(branchId, draft.date, hasInventory).data;
   const stockByItem = itemOpen && movesStock ? available : undefined;
   /** Tracked goods going out beyond what the server says is there; it refuses them on finalising too. */
   const shortfalls = () =>
     available && movesStock && !company?.allowNegativeStock && OUTBOUND_KINDS.includes(kind) ? shortfallsAgainst(available, draft.lines, allItems) : [];
-  const stockNote = (item: (typeof items)[number]) => {
-    if (!stockByItem || !item.trackInventory || item.type !== 'goods') return undefined;
-    const qty = stockByItem[item.id] ?? 0;
+  /** What a stock of `qty` reads as: out, low or how many, coloured to match. Tracked goods only. */
+  const stockText = (item: (typeof allItems)[number] | undefined, stock: Record<string, number> | undefined) => {
+    if (!stock || !item?.trackInventory || item.type !== 'goods') return undefined;
+    const qty = stock[item.id] ?? 0;
     if (qty <= 0) return { text: tr('sales:editor.itemOutOfStock'), tone: 'bad' as const };
     const args = { qty: formatQty(qty), unit: item.unit };
     return isLowStock(item, qty)
       ? { text: tr('sales:editor.itemLowStock', args), tone: 'warn' as const }
       : { text: tr('sales:editor.itemInStock', args), tone: 'good' as const };
   };
+  const stockNote = (item: (typeof items)[number]) => stockText(item, stockByItem);
+  /** Beside a line's HSN: what the branch holds of its item on the document's date. */
+  const lineStock = (line: DocumentLine) => (line.itemId ? stockText(allItems.find((i) => i.id === line.itemId), available) : undefined);
   // Where finalising would refuse it anyway (stock goes out, negative stock
   // not allowed), an item with nothing on hand can't be picked at all.
   const outOfStockBlock = (item: (typeof items)[number]) => {
@@ -1809,6 +1814,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           billedRate={debitSplits ? (line) => invoiceLineOf(line)?.unitPrice : undefined}
           quantityLocked={quantityLocked}
           taxLocked={taxLocked}
+          stockOf={lineStock}
           blankRows={shownBlanks}
           onPickBlank={(id) => {
             setBlankPickId(id);
@@ -1841,6 +1847,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             const lineTotal = subtract(calc.gross, calc.discount);
             const maxQty = maxReturnQty(line);
             const minQty = minNoteQty(line);
+            const stock = lineStock(line);
             return (
               <View key={line.id} style={{ borderBottomWidth: i < draft.lines.length - 1 ? 0.5 : 0, borderBottomColor: t.c.line }}>
                 <Pressable
@@ -1860,7 +1867,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                     <Text variant="body" weight="600" numberOfLines={1}>
                       {line.name || tr('sales:editor.untitledLine')}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 5 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                       {/* An export without tax charges none on any line, whatever its item's rate. */}
                       <Badge label={docTaxContext.zeroRated ? formatPercent(0) : lineRateLabel(line)} tone="neutral" size="sm" />
                       {line.taxInclusive ? <Badge label={tr('sales:editor.inclusive')} tone="info" size="sm" /> : null}
@@ -1920,6 +1927,12 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                       ? ` · −${line.discountMode === 'percent' ? formatPercent(line.discountValue) : formatMoney(fromMajor(String(line.discountValue), draft.currency))}`
                       : ''}
                   </Text>
+                  {/* What the branch holds of the item, on a line of its own under the quantity. */}
+                  {stock ? (
+                    <Text variant="caption" tone={stock.tone} style={{ width: '100%' }}>
+                      {stock.text}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             );
