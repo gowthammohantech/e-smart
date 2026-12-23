@@ -2208,7 +2208,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     ) : null;
 
   // A vehicle goes with goods on the move; Free keeps no vehicles.
-  const transportField = VEHICLE_KINDS.includes(kind) && hasVehicles(plan) ? <VehicleField value={draft.vehicleId} onChange={(vehicleId) => patch({ vehicleId })} /> : null;
+  // Only when there is a vehicle to pick (or one is already set): the field shows nothing otherwise,
+  // and More Details opened onto an empty panel for it.
+  const transportField = VEHICLE_KINDS.includes(kind) && hasVehicles(plan) && (vehicles.length > 0 || !!draft.vehicleId) ? <VehicleField value={draft.vehicleId} onChange={(vehicleId) => patch({ vehicleId })} /> : null;
 
   const renderExtras = () => {
     // Tax: reverse charge, TDS and TCS, closed to one line; open by itself when any of them is on,
