@@ -1,5 +1,5 @@
 import { and, count, desc, eq, exists, getTableColumns, gte, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
-import { isEInvoiceApplicable } from '@esmart/core/domain/eInvoice';
+import { E_INVOICE_KINDS, isEInvoiceApplicable } from '@esmart/core/domain/eInvoice';
 import { EWAY_MOVEMENT_KINDS } from '@esmart/core/domain/ewayBill';
 import type { EInvoiceStatus } from '@esmart/core/types';
 import { schema } from '@esmart/db';
@@ -16,8 +16,6 @@ const P = schema.parties;
 
 type Scope = { db: DbOrTx; company: CompanyRow; user: AuthUser; now: Date; branchId?: string };
 
-const E_INVOICE_KINDS = ['invoice', 'salesReturn'] as const;
-
 function docsInScope(s: Scope) {
   const branches = s.branchId ? [s.branchId] : s.user.branchIds;
   return and(eq(D.companyId, s.company.id), branches.length ? inArray(D.branchId, branches) : undefined);
@@ -26,7 +24,7 @@ function docsInScope(s: Scope) {
 const search = (q: string | undefined) => (q?.trim() ? or(ilike(D.number, `%${q.trim()}%`), ilike(P.name, `%${q.trim()}%`), ilike(E.irn, `%${q.trim()}%`)) : undefined);
 
 /**
- * Finalised invoices and credit notes with no e-invoice attempt that core
+ * Finalised invoices, credit notes (returns or value-only) and debit notes with no e-invoice attempt that core
  * says must be reported. Only a buyer with a GSTIN, an SEZ or an export can
  * need an IRN, so SQL narrows to those first.
  */
@@ -40,7 +38,7 @@ async function unattempted(s: Scope, settings: SettingsRow, extra?: SQL): Promis
     .where(
       and(
         docsInScope(s),
-        inArray(D.kind, [...E_INVOICE_KINDS]),
+        inArray(D.kind, E_INVOICE_KINDS),
         // A stock-only return is not e-invoiced: its credit note is.
         eq(D.stockOnly, false),
         notInArray(D.status, ['draft', 'requested']),
@@ -104,7 +102,7 @@ export const summaryHandlers = defineHandlers({
       .select({ status: E.status, n: count() })
       .from(E)
       .innerJoin(D, eq(D.id, E.documentId))
-      .where(and(docsInScope(s), inArray(D.kind, [...E_INVOICE_KINDS])))
+      .where(and(docsInScope(s), inArray(D.kind, E_INVOICE_KINDS)))
       .groupBy(E.status);
     for (const r of attempted) eInvoice[r.status] += Number(r.n);
     eInvoice.pending += (await unattempted(s, settings)).length;
@@ -160,7 +158,7 @@ export const summaryHandlers = defineHandlers({
         .from(D)
         .innerJoin(P, eq(P.id, D.partyId))
         .innerJoin(E, eq(E.documentId, D.id))
-        .where(and(docsInScope(s), inArray(D.kind, [...E_INVOICE_KINDS]), q.status ? eq(E.status, q.status) : inArray(E.status, statuses), search(q.q)))
+        .where(and(docsInScope(s), inArray(D.kind, E_INVOICE_KINDS), q.status ? eq(E.status, q.status) : inArray(E.status, statuses), search(q.q)))
         .orderBy(desc(D.date), desc(D.createdAt), desc(D.id))
         .limit(limit)) as SummaryRow[];
       const pending = (q.status ?? 'pending') === 'pending' && statuses.includes('pending') ? await unattempted(s, settings, search(q.q)) : [];

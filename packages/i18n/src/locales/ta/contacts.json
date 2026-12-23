@@ -43,6 +43,8 @@
     "otherCount_other": "{{count}} தொடர்புகள்",
     "noOther": "வேறு தொடர்புகள் இன்னும் இல்லை",
     "searchOther": "தொடர்புகளைத் தேடு",
+    "balanceColumn": "இருப்பு",
+    "dueAmount": "{{amount}} நிலுவை",
     "advanceAmount": "{{amount}} முன்பணம்",
     "inAdvance": "முன்பணமாக",
     "newCustomer": "புதிய வாடிக்கையாளர்",

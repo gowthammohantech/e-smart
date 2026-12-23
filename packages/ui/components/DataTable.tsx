@@ -53,6 +53,9 @@ function cellStyle<T>(column: Pick<Column<T>, 'width' | 'flex' | 'align'>) {
   return {
     ...(column.width ? { width: column.width } : { flex: column.flex ?? 1, minWidth: 120 }),
     paddingHorizontal: 12,
+    // What a cell holds stays inside it: anything wider than the column is cut at its edge, never drawn
+    // over the next one (badges and text end in "…" on their own).
+    overflow: 'hidden' as const,
     alignItems: column.align === 'right' ? ('flex-end' as const) : column.align === 'center' ? ('center' as const) : ('flex-start' as const),
   };
 }

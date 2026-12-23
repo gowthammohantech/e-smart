@@ -33,6 +33,8 @@ export function BarChart({
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const [selected, setSelected] = useState<number | null>(null);
+  // The bars' row width, for how many labels fit under it.
+  const [rowWidth, setRowWidth] = useState(0);
   const desktop = useIsDesktop();
   const barColor = color ?? t.c.primary;
 
@@ -60,6 +62,12 @@ export function BarChart({
   // Where zero sits, from the top: the floor when nothing is negative.
   const zeroY = 2 + (posMax / span) * usable;
   const hasNegative = negMax > 0;
+  // Labels under the bars: with many bars a slot is a few pixels wide, so only every `step`th bar is
+  // labelled, each label at its full width centred under its bar (the picked one is named up top).
+  const GAP = 2;
+  const slot = rowWidth ? (rowWidth - GAP * (data.length - 1)) / data.length : 0;
+  const labelWidth = Math.max(...data.map((d) => d.label.length)) * t.fontSize.micro * 0.62 + 8;
+  const step = slot ? Math.max(1, Math.ceil(labelWidth / (slot + GAP))) : 1;
 
   return (
     <View>
@@ -79,7 +87,7 @@ export function BarChart({
         </Text>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: plotHeight }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: GAP, height: plotHeight }} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
         {/* On a desktop the bars are narrower than their slot, so the zero line runs under the whole row. */}
         {desktop && hasNegative ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: zeroY, height: 1, backgroundColor: t.c.lineStrong }} />
@@ -117,14 +125,28 @@ export function BarChart({
         })}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 2, marginTop: 6 }}>
-        {data.map((d, i) => (
-          <View key={`${d.label}-lbl-${i}`} style={{ flex: 1, alignItems: 'center' }}>
-            <Text variant="micro" tone={i === active ? 'default' : 'muted'} numberOfLines={1}>
-              {d.label}
-            </Text>
-          </View>
-        ))}
+      <View style={{ height: t.fontSize.micro + 6, marginTop: 6 }}>
+        {slot
+          ? data.map((d, i) =>
+              i % step ? null : (
+                <Text
+                  key={`${d.label}-lbl-${i}`}
+                  variant="micro"
+                  tone={i === active ? 'default' : 'muted'}
+                  numberOfLines={1}
+                  style={{
+                    position: 'absolute',
+                    width: labelWidth,
+                    textAlign: 'center',
+                    // Centred under its bar, kept inside the chart at either end.
+                    left: Math.min(Math.max(0, i * (slot + GAP) + slot / 2 - labelWidth / 2), Math.max(0, rowWidth - labelWidth)),
+                  }}
+                >
+                  {d.label}
+                </Text>
+              ),
+            )
+          : null}
       </View>
     </View>
   );

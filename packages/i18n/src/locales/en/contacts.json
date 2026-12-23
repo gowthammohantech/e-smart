@@ -43,6 +43,8 @@
     "otherCount_other": "{{count}} contacts",
     "noOther": "No other contacts yet",
     "searchOther": "Search contacts",
+    "balanceColumn": "Balance",
+    "dueAmount": "{{amount}} due",
     "advanceAmount": "{{amount}} advance",
     "inAdvance": "in advance",
     "newCustomer": "New customer",
