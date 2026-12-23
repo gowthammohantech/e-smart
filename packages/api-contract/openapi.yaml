@@ -8831,6 +8831,7 @@ components:
         eInvoiceStatus: { $ref: '#/components/schemas/EInvoiceStatus' }
         irn: { type: string, description: The IRN once one is issued }
         ewayBillStatus: { type: string, enum: [notApplicable, notRequired, pending, generated, cancelled, expired] }
+        ewayBillNumber: { type: string, description: Its own current e-way bill's number }
         credit: { $ref: '#/components/schemas/NoteCredit' }
     ApprovalDocument:
       description: A document waiting for approval, as the waiting list shows it
@@ -8990,8 +8991,40 @@ components:
         ewayBillId: { type: string }
         ewayBillNumber: { type: string }
         ewayBillValidUpto: { type: string, format: date-time }
+        ewayLinks:
+          type: array
+          description: |
+            The e-way bills of linked documents, worked out on every read. On an invoice, each delivery
+            challan it was made from (source, then merged), with its bill or none; on a challan, each
+            invoice made from it that has a live bill of its own. `ewayBill*` above is the document's own.
+          items: { $ref: '#/components/schemas/EwayLink' }
+        eInvoiceVia:
+          type: array
+          description: On a goods-only sales return, the credit notes made from it (the ones e-invoiced), with their e-invoice state
+          items: { $ref: '#/components/schemas/EInvoiceLink' }
         lastMessage: { type: string }
         lastAttemptAt: { type: string, format: date-time }
+    EwayLink:
+      type: object
+      required: [relation, documentId, documentKind, documentNumber]
+      properties:
+        relation: { type: string, enum: [challan, invoice], description: 'challan: a challan the invoice was made from. invoice: an invoice made from the challan' }
+        documentId: { type: string }
+        documentKind: { $ref: '#/components/schemas/DocumentKind' }
+        documentNumber: { type: string }
+        ewayBillId: { type: string, description: None when no bill was raised on that document }
+        ewayBillNumber: { type: string }
+        ewayBillStatus: { type: string, enum: [generated, expired, cancelled] }
+        ewayBillValidUpto: { type: string, format: date-time }
+    EInvoiceLink:
+      type: object
+      required: [documentId, documentKind, documentNumber]
+      properties:
+        documentId: { type: string }
+        documentKind: { $ref: '#/components/schemas/DocumentKind' }
+        documentNumber: { type: string }
+        eInvoiceStatus: { $ref: '#/components/schemas/EInvoiceStatus' }
+        irn: { type: string }
     EwayBillStatus: { type: string, enum: [active, expired, cancelled] }
     EwayPlace:
       type: object

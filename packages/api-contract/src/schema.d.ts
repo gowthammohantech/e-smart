@@ -6705,6 +6705,8 @@ export interface components {
             irn?: string;
             /** @enum {string} */
             ewayBillStatus?: "notApplicable" | "notRequired" | "pending" | "generated" | "cancelled" | "expired";
+            /** @description Its own current e-way bill's number */
+            ewayBillNumber?: string;
             credit?: components["schemas"]["NoteCredit"];
         };
         /** @description A document waiting for approval, as the waiting list shows it */
@@ -6852,9 +6854,41 @@ export interface components {
             ewayBillNumber?: string;
             /** Format: date-time */
             ewayBillValidUpto?: string;
+            /**
+             * @description The e-way bills of linked documents, worked out on every read. On an invoice, each delivery
+             *     challan it was made from (source, then merged), with its bill or none; on a challan, each
+             *     invoice made from it that has a live bill of its own. `ewayBill*` above is the document's own.
+             */
+            ewayLinks?: components["schemas"]["EwayLink"][];
+            /** @description On a goods-only sales return, the credit notes made from it (the ones e-invoiced), with their e-invoice state */
+            eInvoiceVia?: components["schemas"]["EInvoiceLink"][];
             lastMessage?: string;
             /** Format: date-time */
             lastAttemptAt?: string;
+        };
+        EwayLink: {
+            /**
+             * @description challan: a challan the invoice was made from. invoice: an invoice made from the challan
+             * @enum {string}
+             */
+            relation: "challan" | "invoice";
+            documentId: string;
+            documentKind: components["schemas"]["DocumentKind"];
+            documentNumber: string;
+            /** @description None when no bill was raised on that document */
+            ewayBillId?: string;
+            ewayBillNumber?: string;
+            /** @enum {string} */
+            ewayBillStatus?: "generated" | "expired" | "cancelled";
+            /** Format: date-time */
+            ewayBillValidUpto?: string;
+        };
+        EInvoiceLink: {
+            documentId: string;
+            documentKind: components["schemas"]["DocumentKind"];
+            documentNumber: string;
+            eInvoiceStatus?: components["schemas"]["EInvoiceStatus"];
+            irn?: string;
         };
         /** @enum {string} */
         EwayBillStatus: "active" | "expired" | "cancelled";

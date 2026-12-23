@@ -41,6 +41,9 @@ export function Badge({ label, tone = 'neutral', icon, size = 'md', count, style
           gap: 4,
           alignSelf: count ? 'center' : 'flex-start',
           flexShrink: count ? 0 : 1,
+          // Never wider than its box (a table cell sizes its content, not to itself): a long label, as in
+          // Tamil, ends in "…" instead of running into the next column.
+          ...(count ? null : { maxWidth: '100%' as const, minWidth: 0 }),
           ...(count ? { minWidth: size === 'sm' ? 20 : 24, justifyContent: 'center' as const } : null),
         },
         style,

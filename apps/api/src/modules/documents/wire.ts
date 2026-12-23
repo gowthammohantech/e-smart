@@ -1,5 +1,5 @@
 import { businessDate } from '@esmart/core/lib/date';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, arrayOverlaps, eq, inArray, ne, notInArray, or } from 'drizzle-orm';
 import type { Schema } from '@esmart/api-contract';
 import { isPayableDocument } from '@esmart/core/domain/documentStates';
 import { taxedCharges } from '@esmart/core/domain/lineCalc';
@@ -15,7 +15,7 @@ type Compliance = Schema<'ComplianceInfo'>;
 
 /** Tax components in the order an invoice prints them: centre and state, or integrated, then cess. */
 const TAX_ORDER: string[] = ['CGST', 'SGST', 'IGST', 'VAT', 'GST', 'CESS', 'NONE'];
-type EwayRow = Pick<typeof schema.ewayBills.$inferSelect, 'id' | 'ewayBillNumber' | 'validUpto' | 'status'>;
+type EwayRow = Pick<typeof schema.ewayBills.$inferSelect, 'id' | 'ewayBillNumber' | 'validUpto' | 'status' | 'documentId'>;
 type EInvoiceRow = typeof schema.eInvoices.$inferSelect;
 
 /**
@@ -30,8 +30,9 @@ function ewayStatus(e: EwayRow | undefined, now: Date): Compliance['ewayBillStat
   return e.validUpto < now ? 'expired' : 'generated';
 }
 
-function complianceOf(row: DocRow, e: EInvoiceRow | undefined, eway: EwayRow | undefined, now: Date): Compliance | undefined {
+function complianceOf(row: DocRow, e: EInvoiceRow | undefined, eway: EwayRow | undefined, now: Date, links?: Pick<Compliance, 'ewayLinks' | 'eInvoiceVia'>): Compliance | undefined {
   const out = compact({
+    ...links,
     eInvoiceStatus: e?.status,
     eInvoiceDocType: e?.docType,
     eInvoiceSupplyType: e?.supplyType,
@@ -59,13 +60,91 @@ async function complianceRows(db: DbOrTx, rows: DocRow[]) {
   const ewayIds = rows.map((r) => r.currentEwayBillId).filter((x): x is string => !!x);
   // Sequential on purpose: `db` may be a transaction, which runs one query at a time.
   const einv = ids.length ? await db.select().from(schema.eInvoices).where(inArray(schema.eInvoices.documentId, ids)) : [];
-  const eway = ewayIds.length
-    ? await db
-        .select({ id: schema.ewayBills.id, ewayBillNumber: schema.ewayBills.ewayBillNumber, validUpto: schema.ewayBills.validUpto, status: schema.ewayBills.status })
-        .from(schema.ewayBills)
-        .where(inArray(schema.ewayBills.id, ewayIds))
-    : [];
+  const eway = ewayIds.length ? await ewayBillsById(db, ewayIds) : [];
   return { einv: new Map(einv.map((e) => [e.documentId, e])), eway: new Map(eway.map((e) => [e.id, e])) };
+}
+
+function ewayBillsById(db: DbOrTx, ids: string[]): Promise<EwayRow[]> {
+  const W = schema.ewayBills;
+  return db.select({ id: W.id, ewayBillNumber: W.ewayBillNumber, validUpto: W.validUpto, status: W.status, documentId: W.documentId }).from(W).where(inArray(W.id, ids));
+}
+
+/**
+ * A document's own current bill. An invoice made from a challan once took the challan's bill as its own;
+ * that bill is the challan's, and the invoice now shows it among its challans' (`ewayLinks`).
+ */
+function ownBill(row: DocRow, bills: Map<string, EwayRow>): EwayRow | undefined {
+  const bill = row.currentEwayBillId ? bills.get(row.currentEwayBillId) : undefined;
+  return bill && bill.documentId === row.id ? bill : undefined;
+}
+
+/**
+ * What the full documents' linked documents say about their compliance, worked out on every read:
+ * - an invoice: each delivery challan it was made from (source, then merged, in order), with its bill or none;
+ * - a challan: each invoice made from it with a live bill of its own;
+ * - a goods-only sales return: its credit notes, which are what is e-invoiced, with their e-invoice state.
+ */
+async function linkedCompliance(db: DbOrTx, rows: DocRow[], now: Date): Promise<Map<string, Pick<Compliance, 'ewayLinks' | 'eInvoiceVia'>>> {
+  const D = schema.documents;
+  const out = new Map<string, Pick<Compliance, 'ewayLinks' | 'eInvoiceVia'>>();
+  const sourcesOf = (r: DocRow) => [r.sourceDocumentId, ...(r.mergedSourceIds ?? [])].filter((id): id is string => !!id);
+  const invoices = rows.filter((r) => r.kind === 'invoice' && sourcesOf(r).length);
+  const challanIds = rows.filter((r) => r.kind === 'delivery').map((r) => r.id);
+  const returnIds = rows.filter((r) => r.kind === 'salesReturn' && r.stockOnly).map((r) => r.id);
+  // Sequential on purpose: `db` may be a transaction, which runs one query at a time.
+  const pick = { id: D.id, kind: D.kind, number: D.number, bill: D.currentEwayBillId, sourceDocumentId: D.sourceDocumentId, mergedSourceIds: D.mergedSourceIds };
+  const challans = invoices.length ? await db.select(pick).from(D).where(and(inArray(D.id, invoices.flatMap(sourcesOf)), eq(D.kind, 'delivery'))) : [];
+  const madeFrom = challanIds.length
+    ? await db.select(pick).from(D).where(and(eq(D.kind, 'invoice'), ne(D.status, 'cancelled'), or(inArray(D.sourceDocumentId, challanIds), arrayOverlaps(D.mergedSourceIds, challanIds))))
+    : [];
+  const billIds = [...challans, ...madeFrom].map((d) => d.bill).filter((id): id is string => !!id);
+  const bills = new Map((billIds.length ? await ewayBillsById(db, billIds) : []).map((b) => [b.id, b]));
+  const link = (relation: 'challan' | 'invoice', d: (typeof challans)[number]) => {
+    // Only a bill raised on that document itself: an older invoice may still point at its challan's.
+    const bill = d.bill ? bills.get(d.bill) : undefined;
+    const own = bill && bill.documentId === d.id ? bill : undefined;
+    return compact({
+      relation,
+      documentId: d.id,
+      documentKind: d.kind,
+      documentNumber: d.number.trim(),
+      ewayBillId: own?.id,
+      ewayBillNumber: own?.ewayBillNumber.trim(),
+      ewayBillStatus: ewayStatus(own, now),
+      ewayBillValidUpto: iso(own?.validUpto),
+    }) as NonNullable<Compliance['ewayLinks']>[number];
+  };
+  for (const r of invoices) {
+    const ewayLinks = sourcesOf(r).flatMap((id) => {
+      const c = challans.find((x) => x.id === id);
+      return c ? [link('challan', c)] : [];
+    });
+    if (ewayLinks.length) out.set(r.id, { ewayLinks });
+  }
+  for (const id of challanIds) {
+    const ewayLinks = madeFrom
+      .filter((i) => i.sourceDocumentId === id || i.mergedSourceIds.includes(id))
+      .map((i) => link('invoice', i))
+      .filter((l) => l.ewayBillNumber && l.ewayBillStatus !== 'cancelled');
+    if (ewayLinks.length) out.set(id, { ewayLinks });
+  }
+  if (returnIds.length) {
+    const notes = await db
+      .select({ id: D.id, kind: D.kind, number: D.number, returnDocumentId: D.returnDocumentId })
+      .from(D)
+      .where(and(inArray(D.returnDocumentId, returnIds), eq(D.kind, 'creditNote'), notInArray(D.status, ['cancelled', 'rejected'])));
+    const einv = notes.length ? await db.select().from(schema.eInvoices).where(inArray(schema.eInvoices.documentId, notes.map((n) => n.id))) : [];
+    for (const id of returnIds) {
+      const eInvoiceVia = notes
+        .filter((n) => n.returnDocumentId === id)
+        .map((n) => {
+          const e = einv.find((x) => x.documentId === n.id);
+          return compact({ documentId: n.id, documentKind: n.kind, documentNumber: n.number.trim(), eInvoiceStatus: e?.status, irn: e?.irn?.trim() }) as NonNullable<Compliance['eInvoiceVia']>[number];
+        });
+      if (eInvoiceVia.length) out.set(id, { eInvoiceVia });
+    }
+  }
+  return out;
 }
 
 /** A stored bill of entry on the wire: amounts in base currency, as customs assessed them. */
@@ -88,6 +167,7 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
     .where(and(eq(schema.attachments.entityType, 'document'), inArray(schema.attachments.entityId, ids)))
     .orderBy(schema.attachments.uploadedAt);
   const compliance = await complianceRows(db, rows);
+  const links = await linkedCompliance(db, rows, now);
   const components = taxLines.length
     ? await db.select().from(schema.documentTaxComponents).where(inArray(schema.documentTaxComponents.taxLineId, taxLines.map((t) => t.id))).orderBy(schema.documentTaxComponents.label)
     : [];
@@ -221,7 +301,7 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
         grandTotal: m(row.grandTotalMinor),
         grandTotalBase: money(row.grandTotalBaseMinor, baseCurrency),
       },
-      compliance: complianceOf(row, compliance.einv.get(row.id), row.currentEwayBillId ? compliance.eway.get(row.currentEwayBillId) : undefined, now),
+      compliance: complianceOf(row, compliance.einv.get(row.id), ownBill(row, compliance.eway), now, links.get(row.id)),
       createdBy: row.createdBy,
       ...versioned(row),
     });
@@ -267,7 +347,8 @@ export async function summariesToWire(db: DbOrTx, rows: SummaryRow[], now: Date)
       tdsExpected: row.kind === 'invoice' && row.tdsSection && row.tdsAmountMinor ? { section: row.tdsSection as Schema<'TdsSectionCode'>, rate: Number(row.tdsRate), amount: money(row.tdsAmountMinor, currency) } : undefined,
       eInvoiceStatus: compliance.einv.get(row.id)?.status,
       irn: compliance.einv.get(row.id)?.irn?.trim(),
-      ewayBillStatus: ewayStatus(row.currentEwayBillId ? compliance.eway.get(row.currentEwayBillId) : undefined, now),
+      ewayBillStatus: ewayStatus(ownBill(row, compliance.eway), now),
+      ewayBillNumber: ownBill(row, compliance.eway)?.ewayBillNumber.trim(),
       credit: noteCreditToWire(credits.get(row.id), currency),
     });
   });

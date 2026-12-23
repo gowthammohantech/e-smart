@@ -286,13 +286,14 @@ export default function ContactsTab() {
               { key: 'email', secondary: true, header: tr('common:table.email'), flex: 1.5, render: (p) => <Cell tone="muted">{p.email || '—'}</Cell> },
               {
                 key: 'outstanding',
-                header: tr('common:table.outstanding'),
-                width: 150,
+                // "Balance", not "Balance due": the column also carries advances, so each amount says which it is.
+                header: tr('contacts:hub.balanceColumn'),
+                width: 170,
                 align: 'right',
                 render: (p) =>
                   owed(p) > 0 ? (
                     <Cell weight="700" tone={asCustomer ? 'warn' : 'bad'} mono>
-                      {formatMoney(p.outstanding!)}
+                      {tr('contacts:hub.dueAmount', { amount: formatMoney(p.outstanding!) })}
                     </Cell>
                   ) : ahead(p) > 0 ? (
                     <Cell tone="good" mono>
