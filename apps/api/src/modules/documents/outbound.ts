@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne } from 'drizzle-orm';
 import { NOTE_SOURCE } from '@esmart/core/domain/documentStates';
 import { i18nInstance as i18n } from '@esmart/i18n';
 import type { LanguageCode } from '@esmart/i18n/config';
@@ -63,7 +63,13 @@ export async function renderDocumentHtml(
   // Made from several orders or challans: the header names them all, dated from the first.
   const ordered = sourceIds.map((id) => sources.find((s) => s.id === id)).filter((s) => !!s);
   const source = ordered[0] && { ...ordered[0], number: ordered.map((s) => s.number).join(', ') };
-  const eway = row.currentEwayBillId ? await db.select().from(schema.ewayBills).where(eq(schema.ewayBills.id, row.currentEwayBillId)) : [];
+  // Its own bill; an invoice made from challans prints theirs (each number, the rest from one alone).
+  const own = row.currentEwayBillId ? await db.select().from(schema.ewayBills).where(and(eq(schema.ewayBills.id, row.currentEwayBillId), eq(schema.ewayBills.documentId, row.id))) : [];
+  const challanIds = row.kind === 'invoice' && !own.length ? ordered.filter((s) => s.kind === 'delivery').map((s) => s.id) : [];
+  const challanBills = challanIds.length
+    ? (await db.select().from(schema.ewayBills).where(and(inArray(schema.ewayBills.documentId, challanIds), ne(schema.ewayBills.status, 'cancelled')))).sort((a, b) => challanIds.indexOf(a.documentId) - challanIds.indexOf(b.documentId))
+    : [];
+  const eway = own.length ? own : challanBills.length > 1 ? [{ ...challanBills[0], ewayBillNumber: challanBills.map((b) => b.ewayBillNumber.trim()).join(', '), vehicleNumber: null, transporterName: null }] : challanBills;
   const language: LanguageCode = opts.locale ?? 'en';
   const coreBranch: Branch | undefined = branch
     ? { id: branch.id, companyId: branch.companyId, name: branch.name, code: branch.code, address: requiredAddressFrom(branch, 'address'), isPrimary: branch.isPrimary, phone: branch.phone ?? undefined, gstin: branch.gstin ?? undefined }

@@ -679,9 +679,40 @@ export type ComplianceInfo = {
   ewayBillId?: string;
   ewayBillNumber?: string;
   ewayBillValidUpto?: string;
+  /**
+   * The e-way bills of the documents it is linked to, worked out on every read (never copied): on an invoice,
+   * each delivery challan it was made from, with or without a bill of its own; on a challan, each invoice made
+   * from it that has a live bill of its own.
+   */
+  ewayLinks?: EwayLink[];
+  /** A goods-only sales return: the credit notes made from it, which are the ones e-invoiced. */
+  eInvoiceVia?: EInvoiceLink[];
 
   lastMessage?: string;
   lastAttemptAt?: string;
+};
+
+/** A linked document's e-way bill, as `Compliance.ewayLinks` carries it. */
+export type EwayLink = {
+  /** challan: a challan the invoice was made from. invoice: an invoice made from the challan. */
+  relation: 'challan' | 'invoice';
+  documentId: string;
+  documentKind: DocumentKind;
+  documentNumber: string;
+  /** None when the challan has no bill raised on it. */
+  ewayBillId?: string;
+  ewayBillNumber?: string;
+  ewayBillStatus?: 'generated' | 'expired' | 'cancelled';
+  ewayBillValidUpto?: string;
+};
+
+/** A credit note made from a goods-only return, with its e-invoice state. */
+export type EInvoiceLink = {
+  documentId: string;
+  documentKind: DocumentKind;
+  documentNumber: string;
+  eInvoiceStatus?: EInvoiceStatus;
+  irn?: string;
 };
 
 /* ------------------------------------------------------------------ */

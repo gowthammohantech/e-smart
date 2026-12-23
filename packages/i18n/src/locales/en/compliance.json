@@ -122,6 +122,14 @@
     "a11yBill": "E-way bill {{number}}",
     "cancelledOn": "Cancelled {{date}}",
     "validUntilDate": "Valid until {{date}}",
+    "challansTitle": "Goods moved under these delivery challans",
+    "challanNoBill": "No e-way bill raised on this challan",
+    "challanBillCancelled": "Its e-way bill {{number}} was cancelled: no live bill on this challan",
+    "coveredByThisInvoice": "No bill of its own: its goods moved under this invoice's bill",
+    "raiseOnChallans": "Raise the missing bills on their own challans: the goods moved under them.",
+    "raiseCoversAll_one": "Its challan has no bill: one raised here covers it.",
+    "raiseCoversAll_other": "None of its {{count}} challans has a bill: one raised here covers all of them.",
+    "raisedOnInvoice": "Raised on invoice {{number}}",
     "raiseNew": "Raise a new e-way bill",
     "raiseFailed": "The e-way bill couldn’t be created",
     "transporterIdHint": "Transporter’s 15-character GSTIN or transporter ID",
@@ -186,6 +194,9 @@
     "generating": "Generating the IRN…",
     "cancelling": "Cancelling the IRN…",
     "cancelledOnPortal": "This IRN was cancelled on the portal.",
+    "onCreditNote": "On credit note",
+    "viaCreditNote": "A sales return records goods only: its credit note is what is e-invoiced.",
+    "viaNoNoteYet": "It is e-invoiced on its credit note, once one is made from it.",
     "onDate": "on {{date}}",
     "cancellableUntil": "Cancellable until {{date}}, {{time}}",
     "refused": "The GST e-invoice portal rejected this invoice. See the reasons below and fix them.",
@@ -519,7 +530,8 @@
       "pending": "Not raised",
       "generated": "Raised",
       "cancelled": "Cancelled",
-      "expired": "Expired"
+      "expired": "Expired",
+      "covered": "Covered"
     }
   },
   "filter": {

@@ -289,17 +289,6 @@ function checkRequestedStatus(kind: DocumentKind, status: string): DocStatus {
  * transaction when asked. Shared by create, convert and duplicate.
  */
 /**
- * The live e-way bill of the delivery challan an invoice is made from: the goods moved under it, so the
- * invoice takes it (shows it, and raises no second one). None for any other source, or a cancelled bill.
- */
-async function challanEwayBill(db: DbOrTx, companyId: string, sourceId: string): Promise<string | null> {
-  const [src] = await db.select({ kind: D.kind, bill: D.currentEwayBillId }).from(D).where(and(eq(D.companyId, companyId), eq(D.id, sourceId)));
-  if (!src || src.kind !== 'delivery' || !src.bill) return null;
-  const [bill] = await db.select({ status: schema.ewayBills.status }).from(schema.ewayBills).where(eq(schema.ewayBills.id, src.bill));
-  return bill && bill.status !== 'cancelled' ? src.bill : null;
-}
-
-/**
  * What only one kind carries, left off a document made from it as another kind: an export invoice's
  * shipping bill, and an import bill's bill of entry or ISD flag (a note or return against them has none).
  */
@@ -366,7 +355,6 @@ export async function insertDocument(
   const row = await ctx.db.transaction(async (tx) => {
     // A customer on credit hold isn't given a new sale, not even a draft (made, converted, copied or recurring).
     await checkCreditHold(tx, { companyId: ctx.company.id, kind: f.kind, partyId: prepared.columns.partyId }, ctx.now);
-    const challanBill = f.kind === 'invoice' && f.sourceDocumentId ? await challanEwayBill(tx, ctx.company.id, f.sourceDocumentId) : null;
     const [created] = await tx
       .insert(D)
       .values({
@@ -376,8 +364,8 @@ export async function insertDocument(
         status: draftStatus,
         createdBy: ctx.user.id,
         ...prepared.columns,
+        // An invoice from challans takes no bill of theirs: it shows each challan's, worked out as it is read.
         mergedSourceIds: extra.mergedSourceIds ?? [],
-        ...(challanBill && { currentEwayBillId: challanBill }),
         createdAt: ctx.now,
         updatedAt: ctx.now,
       })
@@ -458,7 +446,8 @@ async function changeStatus(ctx: AnyCtx, id: string, target: DocStatus, reason?:
       if (allocation) throw conflict('DOCUMENT_HAS_PAYMENTS', 'Remove the payments allocated to this document before cancelling it');
       if (locked.currentEwayBillId) {
         const [bill] = await tx.select().from(schema.ewayBills).where(eq(schema.ewayBills.id, locked.currentEwayBillId));
-        if (bill && bill.status === 'active' && bill.validUpto >= ctx.now) {
+        // Its own bill only: an older invoice may still point at its challan's, which stays with the challan.
+        if (bill && bill.documentId === locked.id && bill.status === 'active' && bill.validUpto >= ctx.now) {
           throw conflict('EWAY_BILL_ACTIVE', `Cancel e-way bill ${bill.ewayBillNumber.trim()} before cancelling the document`);
         }
       }

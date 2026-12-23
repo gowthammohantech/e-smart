@@ -320,7 +320,8 @@ export const eInvoiceHandlers = defineHandlers({
       if (!allowed.allowed) throw conflict(allowed.deadline ? 'EINVOICE_CANCEL_WINDOW_CLOSED' : 'EINVOICE_NOT_ACTIVE', allowed.reason);
       if (row.currentEwayBillId) {
         const [bill] = await tx.select().from(schema.ewayBills).where(eq(schema.ewayBills.id, row.currentEwayBillId));
-        if (bill && bill.status === 'active' && bill.validUpto >= ctx.now) {
+        // Its own bill only: an older invoice may still point at its challan's, which stays with the challan.
+        if (bill && bill.documentId === row.id && bill.status === 'active' && bill.validUpto >= ctx.now) {
           throw conflict('EWAY_BILL_ACTIVE', `Cancel e-way bill ${bill.ewayBillNumber.trim()} before cancelling the e-invoice`);
         }
       }

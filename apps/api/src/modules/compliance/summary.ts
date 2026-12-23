@@ -1,5 +1,6 @@
 import { and, count, desc, eq, exists, getTableColumns, gte, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { E_INVOICE_KINDS, isEInvoiceApplicable } from '@esmart/core/domain/eInvoice';
+import { alias } from 'drizzle-orm/pg-core';
 import { EWAY_MOVEMENT_KINDS } from '@esmart/core/domain/ewayBill';
 import type { EInvoiceStatus } from '@esmart/core/types';
 import { schema } from '@esmart/db';
@@ -77,6 +78,19 @@ function needingEwayBill(s: Scope, settings: SettingsRow) {
     .select({ one: sql`1` })
     .from(W)
     .where(and(eq(W.documentId, D.id), ne(W.status, 'cancelled'), gte(W.validUpto, s.now)));
+  // Core's `ewayCover`: an invoice whose challans have a bill, or a challan an invoice with its own bill was made from.
+  const L2 = alias(D, 'linked_doc');
+  const W2 = alias(W, 'linked_bill');
+  const covered = s.db
+    .select({ one: sql`1` })
+    .from(L2)
+    .innerJoin(W2, and(eq(W2.documentId, L2.id), ne(W2.status, 'cancelled')))
+    .where(
+      or(
+        and(eq(D.kind, 'invoice'), eq(L2.kind, 'delivery'), or(eq(L2.id, D.sourceDocumentId), sql`${L2.id} = any(${D.mergedSourceIds})`)),
+        and(eq(D.kind, 'delivery'), eq(L2.kind, 'invoice'), ne(L2.status, 'cancelled'), or(eq(L2.sourceDocumentId, D.id), sql`${D.id} = any(${L2.mergedSourceIds})`)),
+      ),
+    );
   return and(
     docsInScope(s),
     inArray(D.kind, EWAY_MOVEMENT_KINDS),
@@ -84,6 +98,7 @@ function needingEwayBill(s: Scope, settings: SettingsRow) {
     sql`round(${D.grandTotalMinor} * ${D.exchangeRate}) > ${settings.ewayBillThresholdMinor}`,
     exists(goods),
     sql`not exists (${live})`,
+    sql`not exists (${covered})`,
   );
 }
 

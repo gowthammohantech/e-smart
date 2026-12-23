@@ -9,6 +9,7 @@ import {
   EwayBillStatus,
   EwayDocType,
   EwayExtendReasonCode,
+  EwayLink,
   EwayPartBReasonCode,
   EwayPlace,
   EwaySubSupplyType,
@@ -157,6 +158,17 @@ export function hasGoods(doc: BusinessDocument, items: Pick<Item, 'id' | 'type'>
 }
 
 /**
+ * The linked bill this document's goods moved under, if any (not cancelled; an expired one still covered the
+ * journey). An invoice made from challans is covered by any of its challans' bills: the challans that have none
+ * get theirs on the challan, and the invoice raises its own only when none of them has one, which then covers
+ * every challan. A challan is covered by a bill raised on an invoice made from it.
+ */
+export function ewayCover(doc: Pick<BusinessDocument, 'kind' | 'compliance'>): EwayLink | undefined {
+  const relation = doc.kind === 'invoice' ? 'challan' : doc.kind === 'delivery' ? 'invoice' : undefined;
+  return doc.compliance?.ewayLinks?.find((l) => l.relation === relation && l.ewayBillNumber && l.ewayBillStatus !== 'cancelled');
+}
+
+/**
  * Whether this consignment needs an e-way bill. Returns the first failing
  * condition so the card can explain itself.
  */
@@ -172,6 +184,9 @@ export function isEwayBillRequired(args: {
   if (!EWAY_MOVEMENT_KINDS.includes(doc.kind)) {
     return no('Only invoices and delivery challans carry a movement of goods');
   }
+  // The goods moved under a linked document's bill: an invoice whose challans have one, a challan whose invoice has.
+  const cover = ewayCover(doc);
+  if (cover) return no(`Covered by e-way bill ${cover.ewayBillNumber} on ${cover.documentNumber}`);
   if (doc.status === 'draft' || doc.status === 'requested') {
     return no('The document has not been finalised yet');
   }

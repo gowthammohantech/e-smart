@@ -18,17 +18,17 @@ import { Skeleton, SkeletonGroup } from '@esmart/ui/components/Skeleton';
 import {
   useActiveCompany,
   useActiveEwayBill,
-  useEwayBill,
   useEwayBillsForDocument,
   useComplianceSettings,
 } from '../../store/selectors';
 import { canCancelEInvoice, isEInvoiceApplicable } from '@esmart/core/domain/eInvoice';
-import { ewayBillStatusAt, hoursUntilExpiry, isEwayBillRequired } from '@esmart/core/domain/ewayBill';
+import { ewayBillStatusAt, ewayCover, hoursUntilExpiry, isEwayBillRequired } from '@esmart/core/domain/ewayBill';
 import { formatDate, nowISO } from '@esmart/core/lib/date';
 import { EInvoiceSheet } from './EInvoiceSheet';
 import { usePrintEwayBill } from './EwayBillDetail';
 import { useEwayLoginGate } from './useEwayLoginGate';
-import { EWAY_STATUS_META, E_INVOICE_STATUS_META, expiryPhrase } from './complianceMeta';
+import { DOCUMENT_EWAY_STATUS_META, EWAY_STATUS_META, E_INVOICE_STATUS_META, expiryPhrase } from './complianceMeta';
+import { detailRouteFor } from '../documents/DocumentEditor';
 
 /**
  * The compliance block on a document (FRD 16).
@@ -54,14 +54,19 @@ export function ComplianceCard({
   const ewayGate = useEwayLoginGate();
   const parties = useAppStore((s) => s.parties);
   const items = useAppStore((s) => s.items);
-  const ownBill = useActiveEwayBill(doc.id);
-  // A document that has a bill shows it once it's here, never "Pending" and a button to raise another meanwhile.
+  // Its own bill. A document that has one shows it once it's here, never "Pending" and a button to raise another meanwhile.
+  const bill = useActiveEwayBill(doc.id);
   const billQuery = useEwayBillRecord(doc.compliance?.ewayBillId);
-  // An invoice made from a delivery challan carries the challan's bill: raised on the challan, it is the
-  // one the goods moved under, so the invoice shows it as its own.
-  const recorded = useEwayBill(doc.compliance?.ewayBillId);
-  const linkedBill = recorded && recorded.documentId !== doc.id && recorded.status !== 'cancelled' ? recorded : undefined;
-  const bill = ownBill ?? linkedBill;
+  // The linked documents' bills: an invoice lists every challan it was made from, with its bill or none;
+  // a challan, the invoices made from it that raised one. Either covers it (core's `ewayCover`).
+  const links = doc.compliance?.ewayLinks ?? [];
+  const challanLinks = doc.kind === 'invoice' ? links.filter((l) => l.relation === 'challan') : [];
+  const invoiceLinks = doc.kind === 'delivery' ? links.filter((l) => l.relation === 'invoice') : [];
+  const cover = ewayCover(doc);
+  const challansWithout = challanLinks.filter((l) => !l.ewayBillNumber || l.ewayBillStatus === 'cancelled').length;
+  // A goods-only return is e-invoiced on its credit notes.
+  const goodsOnlyReturn = doc.kind === 'salesReturn' && !!doc.stockOnly;
+  const via = doc.compliance?.eInvoiceVia ?? [];
   // With no live bill, whether the last one was cancelled: it says Cancelled, not Not raised.
   const lastBill = useEwayBillsForDocument(doc.id)[0];
   const cancelledBill = !bill && lastBill?.status === 'cancelled' ? lastBill : undefined;
@@ -102,6 +107,44 @@ export function ComplianceCard({
   // Nothing to say at all on a quotation to a consumer.
   if (!applicability.applicable && !requirement.required && !doc.compliance && !bill) return null;
 
+  /** A linked document's row: its number and badge, then its bill or what it lacks. Opens the bill, or the document to raise one. */
+  const linkRow = (key: string, opts: { title: string; badge: React.ReactNode; line: string; lineTone: 'muted' | 'warn'; mono?: boolean; onPress: () => void; a11y: string }) => (
+    <Pressable
+      key={key}
+      onPress={opts.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={opts.a11y}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.spacing.md,
+        paddingVertical: t.spacing.sm,
+        paddingHorizontal: t.spacing.md,
+        borderRadius: t.radius.md,
+        backgroundColor: t.c.card2,
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.sm, justifyContent: 'space-between' }}>
+          <Text variant="small" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {opts.title}
+          </Text>
+          {opts.badge}
+        </View>
+        <Text variant={opts.mono ? 'mono' : 'caption'} tone={opts.lineTone} numberOfLines={2} style={opts.mono ? { fontSize: 12 } : undefined}>
+          {opts.line}
+        </Text>
+      </View>
+      <Icon name="chevron-right" size={18} color={t.c.muted} />
+    </Pressable>
+  );
+  const linkBadge = (status: 'generated' | 'expired' | 'cancelled' | undefined) => {
+    const meta = DOCUMENT_EWAY_STATUS_META[status ?? 'pending'];
+    return <Badge label={keyLabel(tr, meta.labelKey)} tone={meta.tone} icon={meta.icon} size="sm" />;
+  };
+  const viaMeta = via.some((v) => v.eInvoiceStatus === 'generated') ? E_INVOICE_STATUS_META.generated : undefined;
+
   return (
     <>
       <Text
@@ -121,10 +164,32 @@ export function ComplianceCard({
         <View style={{ gap: t.spacing.md }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: t.spacing.md }}>
             <Text variant="small" weight="600" style={{ flex: 1 }}>{tr('compliance:einv.eInvoice')}</Text>
-            <Badge label={keyLabel(tr, eInvoiceMeta.labelKey)} tone={eInvoiceMeta.tone} icon={eInvoiceMeta.icon} />
+            {goodsOnlyReturn && via.length ? (
+              <Badge label={tr('compliance:einv.onCreditNote')} tone={viaMeta ? 'success' : 'info'} icon={viaMeta?.icon ?? 'file-document-outline'} />
+            ) : (
+              <Badge label={keyLabel(tr, eInvoiceMeta.labelKey)} tone={eInvoiceMeta.tone} icon={eInvoiceMeta.icon} />
+            )}
           </View>
 
-          {eInvoiceStatus === 'notApplicable' ? (
+          {goodsOnlyReturn ? (
+            <View style={{ gap: t.spacing.sm }}>
+              <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+                {via.length ? tr('compliance:einv.viaCreditNote') : tr('compliance:einv.viaNoNoteYet')}
+              </Text>
+              {via.map((v) => {
+                const meta = E_INVOICE_STATUS_META[v.eInvoiceStatus ?? 'pending'];
+                return linkRow(v.documentId, {
+                  title: v.documentNumber,
+                  badge: <Badge label={keyLabel(tr, meta.labelKey)} tone={meta.tone} icon={meta.icon} size="sm" />,
+                  line: v.irn ? `IRN ${v.irn}` : keyLabel(tr, meta.labelKey),
+                  lineTone: 'muted',
+                  mono: !!v.irn,
+                  onPress: () => router.push(detailRouteFor(v.documentKind, v.documentId) as never),
+                  a11y: v.documentNumber,
+                });
+              })}
+            </View>
+          ) : eInvoiceStatus === 'notApplicable' ? (
             <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
               {applicability.reason}.
             </Text>
@@ -258,6 +323,8 @@ export function ComplianceCard({
               <Skeleton height={22} width={80} radius={11} />
             ) : billMeta ? (
               <Badge label={keyLabel(tr, billMeta.labelKey)} tone={expiringSoon ? 'warning' : billMeta.tone} icon={billMeta.icon} />
+            ) : cover ? (
+              <Badge label={tr('compliance:status.docEway.covered')} tone="success" icon="truck-check-outline" />
             ) : cancelledBill ? (
               <Badge label={tr('compliance:status.docEway.cancelled')} tone="neutral" icon="close-octagon-outline" />
             ) : (
@@ -274,11 +341,60 @@ export function ComplianceCard({
             </SkeletonGroup>
           ) : null}
 
-          {!requirement.required && !bill && !billLoading ? (
+          {!requirement.required && !bill && !billLoading && !cover ? (
             <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
               {requirement.reason}.
             </Text>
           ) : null}
+
+          {/* An invoice from challans: every challan, with the bill its goods moved under, or plainly none. */}
+          {challanLinks.length ? (
+            <View style={{ gap: t.spacing.sm }}>
+              <Text variant="caption" tone="muted" weight="600">
+                {tr('compliance:ewb.challansTitle')}
+              </Text>
+              {challanLinks.map((l) => {
+                const has = !!l.ewayBillNumber && l.ewayBillStatus !== 'cancelled';
+                // No live bill of its own: covered by the invoice's own bill, or plainly none (a cancelled one named).
+                const missing = bill
+                  ? tr('compliance:ewb.coveredByThisInvoice')
+                  : l.ewayBillStatus === 'cancelled'
+                    ? tr('compliance:ewb.challanBillCancelled', { number: l.ewayBillNumber })
+                    : tr('compliance:ewb.challanNoBill');
+                return linkRow(l.documentId, {
+                  title: l.documentNumber,
+                  badge: !has && bill ? <Badge label={tr('compliance:status.docEway.covered')} tone="success" icon="truck-check-outline" size="sm" /> : linkBadge(l.ewayBillNumber ? l.ewayBillStatus : undefined),
+                  line: has ? `${l.ewayBillNumber} · ${tr('compliance:ewb.validUntilDate', { date: formatDate(l.ewayBillValidUpto!.slice(0, 10)) })}` : missing,
+                  lineTone: has || bill ? 'muted' : 'warn',
+                  onPress: () => router.push((has ? `/(app)/compliance/eway/${l.ewayBillId}` : detailRouteFor(l.documentKind, l.documentId)) as never),
+                  a11y: has ? tr('compliance:ewb.a11yBill', { number: l.ewayBillNumber }) : `${l.documentNumber}: ${missing}`,
+                });
+              })}
+              {cover && challansWithout ? (
+                <Text variant="caption" tone="warn" style={{ lineHeight: 18 }}>
+                  {tr('compliance:ewb.raiseOnChallans')}
+                </Text>
+              ) : !cover && !bill && requirement.required ? (
+                <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
+                  {tr('compliance:ewb.raiseCoversAll', { count: challanLinks.length })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* A challan: the bill raised on an invoice made from it, which its goods moved under. */}
+          {!bill
+            ? invoiceLinks.map((l) =>
+                linkRow(l.documentId, {
+                  title: tr('compliance:ewb.raisedOnInvoice', { number: l.documentNumber }),
+                  badge: linkBadge(l.ewayBillStatus),
+                  line: `${l.ewayBillNumber} · ${tr('compliance:ewb.validUntilDate', { date: formatDate(l.ewayBillValidUpto!.slice(0, 10)) })}`,
+                  lineTone: 'muted',
+                  onPress: () => router.push(`/(app)/compliance/eway/${l.ewayBillId}` as never),
+                  a11y: tr('compliance:ewb.a11yBill', { number: l.ewayBillNumber }),
+                }),
+              )
+            : null}
 
           {bill ? (
             <Pressable

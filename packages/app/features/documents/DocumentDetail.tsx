@@ -26,7 +26,7 @@ import { useSingleFlight } from '../../components/useSingleFlight';
 import { useLogoSrc } from '../../remote/logoSrc';
 import { useCessRows } from './cessRows';
 
-import { BusinessDocument, DocStatus, DocumentKind, DocumentLine } from '@esmart/core/types';
+import { BusinessDocument, DocStatus, DocumentKind, DocumentLine, EInvoiceStatus } from '@esmart/core/types';
 import { tdsSection } from '@esmart/core/data/tdsSections';
 import { CREDIT_KINDS, NOTE_SOURCE, RECEIVABLE_KINDS, STATUS_TONE, canCancelDocument, canMerge, conversionBlock, isAwaitingApproval, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { documentKindLabel, paymentMethodLabel, statusLabel } from '@esmart/core/labels';
@@ -55,6 +55,8 @@ import { fetchDocumentRecord, queryClient, useAdjustable, useDocumentRecord, use
 import { detailRouteFor, finaliseActionLabel, listRouteFor } from './DocumentEditor';
 import { useCustomFields } from '../customFields/CustomFieldsSection';
 import { ComplianceCard } from '../compliance/ComplianceCard';
+import { E_INVOICE_STATUS_META } from '../compliance/complianceMeta';
+import { keyLabel } from '@esmart/core/labels';
 import { RefundNoteSheet } from '../payments/RefundNoteSheet';
 import { usePrintEwayBill } from '../compliance/EwayBillDetail';
 import { useEwayLoginGate } from '../compliance/useEwayLoginGate';
@@ -1425,10 +1427,10 @@ ${url}`;
   );
   // What stands against an invoice or bill, a table each beside its lines: the returns and credit notes
   // made from it and the direct notes applied to it, the debit notes made from it, and the payments on it.
-  type RelatedRow = { id: string; kind?: DocumentKind; number: string; date?: string; status?: DocStatus; total?: Money; outstanding?: Money; applicationId?: string };
+  type RelatedRow = { id: string; kind?: DocumentKind; number: string; date?: string; status?: DocStatus; total?: Money; outstanding?: Money; applicationId?: string; eInvoiceStatus?: EInvoiceStatus };
   const madeFromThis: RelatedRow[] = (record?.linkedDocuments ?? allDocuments.filter((d) => d.sourceDocumentId === doc.id).map((d) => ({ id: d.id, kind: d.kind, number: d.number, date: d.date, status: d.status, grandTotal: d.totals.grandTotal })))
     .filter((d) => d.id && d.number)
-    .map((d) => ({ id: d.id!, kind: d.kind as DocumentKind | undefined, number: d.number!, date: d.date, status: d.status as DocStatus | undefined, total: d.grandTotal as Money | undefined, outstanding: (d as { outstanding?: Money }).outstanding }))
+    .map((d) => ({ id: d.id!, kind: d.kind as DocumentKind | undefined, number: d.number!, date: d.date, status: d.status as DocStatus | undefined, total: d.grandTotal as Money | undefined, outstanding: (d as { outstanding?: Money }).outstanding, eInvoiceStatus: (d as { eInvoiceStatus?: EInvoiceStatus }).eInvoiceStatus }))
     .sort(newestFirst);
   // Returns are goods back, apart from the credit notes that carry the money (an older return carried its own).
   const returnRows = madeFromThis.filter((d) => d.kind === 'salesReturn' || d.kind === 'purchaseReturn');
@@ -1458,6 +1460,17 @@ ${url}`;
       width: 140,
       // A direct note applied here has no status of its own on this invoice: it was applied.
       render: (r: RelatedRow) => (r.applicationId ? <Badge label={tr('sales:detail.related.applied')} tone="neutral" size="sm" /> : r.status ? <StatusBadge status={r.status} /> : null),
+    },
+    // Each note's own e-invoice: reported or not, without opening it.
+    {
+      key: 'eInvoice',
+      header: tr('compliance:einv.eInvoice'),
+      width: 150,
+      secondary: true,
+      render: (r: RelatedRow) => {
+        const meta = r.eInvoiceStatus ? E_INVOICE_STATUS_META[r.eInvoiceStatus] : undefined;
+        return meta ? <Badge label={keyLabel(tr, meta.labelKey)} tone={meta.tone} icon={meta.icon} size="sm" /> : <Cell tone="muted">—</Cell>;
+      },
     },
     ...(withOutstanding ? [{ key: 'outstanding', header: tr('common:table.outstanding'), width: 140, align: 'right' as const, render: (r: RelatedRow) => <Cell mono tone="muted">{r.outstanding ? formatMoney(r.outstanding) : '—'}</Cell> }] : []),
     { key: 'amount', header: tr('common:table.amount'), width: 150, align: 'right' as const, render: (r: RelatedRow) => <Cell weight="700" mono>{r.total ? formatMoney(r.total) : ''}</Cell> },
