@@ -27,6 +27,12 @@ const ALLOWED = [
   // streaming reader, which we don't use. Goes when exceljs moves to unzipper 0.12.4+.
   'node_modules/exceljs',
   'node_modules/unzipper',
+  // domutils <=4.0.2 (GHSA-42h4-gpjh-8xhf and others: CPU or stack use on deeply nested documents):
+  // react-native-svg 15, the latest, still requires css-select ^5 > domutils ^3; the fixed domutils 4.1 and
+  // css-select 7 are ESM-only. It parses only the app's own SVG strings, on the device, never on the
+  // server. Goes when react-native-svg moves to css-select 7+.
+  'node_modules/css-select',
+  'node_modules/domutils',
 ];
 
 let report;
