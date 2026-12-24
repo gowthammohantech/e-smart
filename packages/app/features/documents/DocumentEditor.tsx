@@ -67,6 +67,7 @@ import { partyLine } from '../contacts/partyLine';
 import { useCostCentres } from '../../store/books';
 import { addChargeName, useChargeNames } from '../../remote/chargeNames';
 import { describeError } from '../../remote/errors';
+import { BillAttachmentField } from './BillAttachmentField';
 import {
   DraftState,
   atRate,
@@ -590,6 +591,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       : undefined;
 
   const kindName = documentKindLabel(tr, kind, 1);
+  // In a field's label each word starts with a capital: Purchase Bill Date. (A script without capitals is left as it is.)
+  const kindTitle = kindName.replace(/(^|\s)(\p{Ll})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());
   const party = parties.find((p) => p.id === draft.partyId);
   // An import bill: goods from an overseas supplier, with a bill of entry for the IGST paid at customs.
   const imported = party?.gstRegistrationType === 'overseas' || draft.placeOfSupplyStateCode === '96';
@@ -914,6 +917,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // until one is picked (it is on the first step), as it does until the party is; on a desktop's one
   // page Finalise and Save & send do. A draft may still be kept without one.
   const reasonMissing = (isNote && !draft.noteReason) || (stockOnly && !draft.returnReason);
+  // A purchase bill is issued with the date on the supplier's own bill: GSTR-2B is matched on it. A draft can wait.
+  const supplierDateMissing = kind === 'purchaseBill' && !draft.supplierDocDate;
   const canAdvance = step === 0 ? !!draft.partyId && !reasonMissing : step === 1 ? draft.lines.length > 0 && !linesIssue : true;
   // With the party picked, the reason is what those buttons wait on: its field says so.
   const markReason = showFieldErrors || (!!draft.partyId && (desktop || step === 0));
@@ -988,6 +993,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     if (portMissing) {
       setShowFieldErrors(true);
       return tr('sales:shippingBill.portRequired');
+    }
+    if (supplierDateMissing) {
+      setShowFieldErrors(true);
+      return tr('sales:editor.supplierDocDateRequired');
     }
     // The lines' own checks (name, quantity, value, HSN), as the phone's Continue from the items has them.
     if (linesIssue) return linesIssue;
@@ -1374,7 +1383,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     // An issued invoice keeps its date when edited (the server holds it too): shown, not changed.
     const dateField = editingIssued ? (
       <TextField
-        label={tr('common:documentEditor.dateLabel', { kind: kindName })}
+        label={tr('common:documentEditor.dateLabel', { kind: kindTitle })}
         value={formatDate(draft.date)}
         editable={false}
         icon="lock-outline"
@@ -1382,7 +1391,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       />
     ) : (
       <DateField
-        label={tr('common:documentEditor.dateLabel', { kind: kindName })}
+        label={tr('common:documentEditor.dateLabel', { kind: kindTitle })}
         value={draft.date}
         // The due date (or validity) keeps its distance from the document date when that moves.
         onChange={(date) =>
@@ -1428,7 +1437,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         onChange={(supplierDocDate) => patch({ supplierDocDate })}
         maximumDate={parseDate(draft.date)}
         hint={tr('sales:editor.supplierDocDateHint')}
-        error={draft.supplierDocDate && draft.supplierDocDate > draft.date ? tr('sales:editor.supplierDocDateAfter', { date: formatDate(draft.date) }) : undefined}
+        required={kind === 'purchaseBill'}
+        error={
+          draft.supplierDocDate && draft.supplierDocDate > draft.date
+            ? tr('sales:editor.supplierDocDateAfter', { date: formatDate(draft.date) })
+            : showFieldErrors && supplierDateMissing
+              ? tr('sales:editor.supplierDocDateRequired')
+              : undefined
+        }
       />
     ) : null;
     const supplierDocField = isPurchase ? (
@@ -1440,6 +1456,9 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         icon="pound"
       />
     ) : null;
+    // The supplier's own bill, a PDF or photo kept on it: shown on the bill's page, not in the list.
+    const billAttachmentField =
+      kind === 'purchaseBill' ? <BillAttachmentField ids={draft.attachmentIds} onChange={(attachmentIds) => patch({ attachmentIds })} /> : null;
     const referenceField = (
       <TextField
         label={tr('sales:editor.reference')}
@@ -1702,6 +1721,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           {validField}
           {supplierDocField}
           {referenceField}
+          {billAttachmentField}
           {noteReasonField}
           {returnReasonField}
           {directNoteBlock}
@@ -1714,7 +1734,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     return (
       <View style={{ gap: t.spacing.lg }}>
         {partyCard}
-        {gridRows([dateField, supplierDateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField])}
+        {gridRows([dateField, supplierDateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField, billAttachmentField])}
         {directNoteBlock}
         {supplyFold}
       </View>
@@ -2433,7 +2453,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ gap: 3 }}>
             <Text variant="caption" tone="muted">
-              {tr('common:documentEditor.numberLabel', { kind: kindName })}
+              {tr('common:documentEditor.numberLabel', { kind: kindTitle })}
             </Text>
             <Text variant="title" weight="700">
               {/* An issued document keeps its number; a draft gets one when it is finalised. */}

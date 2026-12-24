@@ -1,4 +1,13 @@
 {
+  "billAttachment": {
+    "label": "Reference Bill Attachment",
+    "hint": "The supplier's bill as a PDF or photo. Shown on the bill, not in the list",
+    "attach": "Attach their bill",
+    "change": "Change file",
+    "uploading": "Uploading…",
+    "remove": "Remove this file",
+    "title": "Reference bill"
+  },
   "hub": {
     "title": "Purchases",
     "subtitle": "Orders, bills, expenses and payments out",

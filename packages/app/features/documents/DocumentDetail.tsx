@@ -17,7 +17,6 @@ import { Avatar } from '@esmart/ui/components/Avatar';
 import { Skeleton } from '@esmart/ui/components/Skeleton';
 import { TotalsPanel } from '@esmart/ui/components/TotalsPanel';
 import { Sheet } from '@esmart/ui/components/Sheet';
-import { DateField } from '@esmart/ui/components/pickers/DateField';
 import { ConfirmDialog } from '@esmart/ui/components/ConfirmDialog';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { useToast, type ToastIcon } from '@esmart/ui/components/Toast';
@@ -29,12 +28,12 @@ import { useCessRows } from './cessRows';
 
 import { BusinessDocument, DocStatus, DocumentKind, DocumentLine, EInvoiceStatus } from '@esmart/core/types';
 import { tdsSection } from '@esmart/core/data/tdsSections';
-import { CREDIT_KINDS, NOTE_SOURCE, RECEIVABLE_KINDS, STATUS_TONE, SUPPLIER_DATED_KINDS, canCancelDocument, canMerge, conversionBlock, isAwaitingApproval, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, NOTE_SOURCE, RECEIVABLE_KINDS, STATUS_TONE, canCancelDocument, canMerge, conversionBlock, isAwaitingApproval, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { documentKindLabel, paymentMethodLabel, statusLabel } from '@esmart/core/labels';
 import { outstandingOf } from '@esmart/core/domain/receivables';
 import { OUTBOUND_KINDS, shortfallsAgainst } from '@esmart/core/domain/stockLedger';
 import { formatMoney, formatPercent, formatQty } from '@esmart/core/lib/format';
-import { creditNoteDeadline, daysBetween, formatDate, newestFirst, parseDate, today } from '@esmart/core/lib/date';
+import { creditNoteDeadline, daysBetween, formatDate, newestFirst, today } from '@esmart/core/lib/date';
 import { fromMajor, inclusiveTax, money, subtract, type Money } from '@esmart/core/lib/money';
 import { INDIAN_STATES, unitShortName } from '@esmart/core/data/masters';
 import { buildDocumentHtml, buildEInvoiceHtml } from '@esmart/core/render/documentHtml';
@@ -59,6 +58,7 @@ import { ComplianceCard } from '../compliance/ComplianceCard';
 import { E_INVOICE_STATUS_META } from '../compliance/complianceMeta';
 import { keyLabel } from '@esmart/core/labels';
 import { RefundNoteSheet } from '../payments/RefundNoteSheet';
+import { AttachmentLinks } from '../expenses/AttachmentLinks';
 import { usePrintEwayBill } from '../compliance/EwayBillDetail';
 import { useEwayLoginGate } from '../compliance/useEwayLoginGate';
 import { hasIrn } from '@esmart/core/render/docView';
@@ -76,8 +76,7 @@ import { StatusBar } from '@esmart/ui/components/charts/StatusBar';
 import { seriesColor } from '@esmart/ui/theme/chartColors';
 import { HtmlPreview } from './HtmlPreview';
 import { deliverFile, deliverPdf, isUserCancel } from '../reports/exportFiles';
-import { documentPdf, paymentLink, pdfFileName, pdfLink, removeCreditApplication, sendDocument, setSupplierDocDate, shareLink, shareLinks, type SendChannel } from '../../remote/documents';
-import { applyEntity } from '../../remote/apply';
+import { documentPdf, paymentLink, pdfFileName, pdfLink, removeCreditApplication, sendDocument, shareLink, shareLinks, type SendChannel } from '../../remote/documents';
 import { describeError } from '../../remote/errors';
 import { RecurrenceSheet } from './RecurrenceSheet';
 import { MergeSourcesSheet, type MergeSource } from './MergeSourcesSheet';
@@ -186,9 +185,6 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [noteRefundOpen, setNoteRefundOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
-  // The supplier's date on an issued bill or note, set without opening the editor; the day being picked.
-  const [supplierDateOpen, setSupplierDateOpen] = useState(false);
-  const [supplierDate, setSupplierDate] = useState('');
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -620,8 +616,6 @@ ${url}`;
     : offered.filter((c) => (!allowed || allowed.includes(c.target)) && !conversionBlock(doc, c.target, allDocuments));
 
   const transitions = nextStatuses(doc.kind, doc.status).filter((s) => s !== 'cancelled');
-  // An issued purchase bill or supplier note: its supplier's date (what GSTR-2B matches on) can still be set. A draft sets it in the editor.
-  const supplierDated = SUPPLIER_DATED_KINDS.includes(doc.kind) && isFinalized(doc.status) && doc.status !== 'cancelled';
   // What Finalise moves a draft to (issued, received, sent…), as the editor's Finalise does.
   const finaliseTo = isFinalized(doc.status) ? undefined : transitions.find(isFinalized);
 
@@ -1347,6 +1341,13 @@ ${url}`;
   const notesCard = (
     <>
       {customFieldsCard}
+      {/* The supplier's own bill, kept on it: each file opens itself. */}
+      {doc.kind === 'purchaseBill' && doc.attachmentIds.length ? (
+        <Card style={{ marginTop: t.spacing.md, gap: t.spacing.xs }}>
+          <Text variant="caption" tone="muted" weight="600">{tr('purchases:billAttachment.title')}</Text>
+          <AttachmentLinks ids={doc.attachmentIds} />
+        </Card>
+      ) : null}
       {/* Notes */}
       {doc.notes || doc.terms ? (
         <Card style={{ marginTop: t.spacing.md, gap: t.spacing.md }}>
@@ -1777,14 +1778,6 @@ ${url}`;
       });
     } },
     ...(transitions.length ? [{ label: tr('common:documentDetail.changeStatus'), icon: 'swap-vertical' as const, onPress: openStatus }] : []),
-    // An issued bill or note isn't edited, but the date on the supplier's own copy (what GSTR-2B matches on) moves nothing: it is set here.
-    ...(supplierDated
-      ? [{ label: tr('sales:detail.supplierDate'), icon: 'calendar-edit' as const, onPress: () => {
-          setActionsOpen(false);
-          setSupplierDate(doc.supplierDocDate ?? doc.date);
-          setSupplierDateOpen(true);
-        } }]
-      : []),
     // Only where the server would allow it: not a sent quote, a delivered note, a fulfilled order, a
     // processed return, or anything money has been paid against.
     ...(canCancelDocument(doc, { paidMinor: isPayable ? paid.minor : 0, ownTdsMinor: doc.tds?.amount.minor }, today())
@@ -2028,44 +2021,6 @@ ${url}`;
             </Text>
           </Pressable>
         ))}
-      </Sheet>
-
-      {/* The supplier's date on an issued bill or note: a small dialog, nothing else on it changes. */}
-      <Sheet
-        visible={supplierDateOpen}
-        onClose={() => setSupplierDateOpen(false)}
-        title={tr(doc.kind === 'purchaseBill' ? 'sales:editor.supplierBillDate' : 'sales:editor.supplierDocDate')}
-        subtitle={doc.supplierDocNumber ? tr('sales:detail.theirNumber', { number: doc.supplierDocNumber }) : doc.number}
-        desktopWidth={DIALOG_WIDTH.sm}
-        footer={
-          <Button
-            title={tr('common:action.save')}
-            icon="check"
-            fullWidth
-            disabled={!supplierDate || supplierDate > doc.date}
-            onPress={() => {
-              setSupplierDateOpen(false);
-              runRemote(
-                async () => {
-                  applyEntity('document', await setSupplierDocDate(doc.companyId, doc.id, supplierDate));
-                },
-                { loading: tr('common:action.save'), success: tr('sales:detail.supplierDateSaved'), icon: 'calendar-check' },
-              );
-            }}
-          />
-        }
-      >
-        {/* Inset as the sheet's title and footer are. */}
-        <View style={{ gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.md }}>
-          <DateField
-            label={tr(doc.kind === 'purchaseBill' ? 'sales:editor.supplierBillDate' : 'sales:editor.supplierDocDate')}
-            value={supplierDate}
-            onChange={setSupplierDate}
-            maximumDate={parseDate(doc.date)}
-            hint={tr('sales:editor.supplierDocDateHint')}
-            error={supplierDate > doc.date ? tr('sales:editor.supplierDocDateAfter', { date: formatDate(doc.date) }) : undefined}
-          />
-        </View>
       </Sheet>
 
       {/* Status sheet */}

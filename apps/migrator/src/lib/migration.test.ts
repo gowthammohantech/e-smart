@@ -286,7 +286,8 @@ describe('dates as people write them', () => {
   });
 });
 
-describe('the demo sample is different each time and always valid', () => {
+// Eighty loads parsed in full per test: seconds of work, more on a busy machine, as the template's tests.
+describe('the demo sample is different each time and always valid', { timeout: 30_000 }, () => {
   // Many different tags: each is a different load, and every one must read cleanly, be recognised, and
   // (with mistakes) go wrong only where meant.
   const tags = Array.from({ length: 80 }, (_, i) => `${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + ((i * 7) % 26))}${i % 10}`);

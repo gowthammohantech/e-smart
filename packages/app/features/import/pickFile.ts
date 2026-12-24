@@ -12,6 +12,8 @@ export type PickedFile = {
   name: string;
   /** Bytes. */
   size: number;
+  /** Where the file can be read from, for an upload (a cached file on a phone, a blob URL in a browser). */
+  uri?: string;
   /** The file as UTF-8 text (a CSV). */
   text: () => Promise<string>;
   /** The file as base64, for the server to read (an Excel workbook). */
@@ -39,6 +41,7 @@ export async function pickFile(accept: string[]): Promise<PickedFile | null> {
   return {
     name: asset.name,
     size: asset.size ?? file.size ?? 0,
+    uri: asset.uri,
     text: () => file.text(),
     base64: () => file.base64(),
   };
