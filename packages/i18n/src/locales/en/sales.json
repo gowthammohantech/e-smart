@@ -40,6 +40,7 @@
     },
     "fold": {
       "supply": "Supply Details",
+      "purchaseSupply": "Purchase Details",
       "tax": "Tax",
       "notesTerms": "Notes & Terms",
       "more": "More Details",
@@ -156,6 +157,7 @@
     "creditLimitProceed": "Continue Anyway",
     "returnFrom": "Lines from {{number}}",
     "otherCountry": "Other country (export)",
+    "otherCountryImport": "Other country (import)",
     "zeroRated": "Zero-rated",
     "itemBeforeOpeningStock": "{{name}}'s opening stock is dated {{date}}. Date this document {{date}} or later to add it.",
     "dateBeforeOpeningStock": "Can't be before {{date}}, the opening stock date of {{name}}",

@@ -242,6 +242,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const allTaxCategories = useTaxCategories();
   const exchangeRates = useExchangeRates();
   const isPurchase = PURCHASE_KINDS.includes(kind);
+  // Place of supply outside India: goods come in on a purchase, go out on a sale.
+  const otherCountryLabel = tr(isPurchase ? 'sales:editor.otherCountryImport' : 'sales:editor.otherCountry');
   const parties = useParties(isPurchase ? 'supplier' : 'customer');
   const items = useItems({ activeOnly: true });
   const allItems = useItems();
@@ -1451,7 +1453,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           label={tr('sales:editor.placeOfSupply')}
           value={
             draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
-              ? tr('sales:editor.otherCountry')
+              ? otherCountryLabel
               : INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode)?.name
           }
           onPress={() => setPosOpen(true)}
@@ -1642,7 +1644,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const posState = INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode);
     const posName = posField
       ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
-        ? tr('sales:editor.otherCountry')
+        ? otherCountryLabel
         : posState
           ? `${posState.name} (${posState.code})`
           : undefined
@@ -1659,7 +1661,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const supplyFold =
       supplyCells.some(Boolean) || crossBorderBlock || shipBlock || boeBlock || isdField || shippingBillBlock ? (
         <FoldRow
-          title={tr('sales:editor.fold.supply')}
+          title={tr(isPurchase ? 'sales:editor.fold.purchaseSupply' : 'sales:editor.fold.supply')}
           summary={supplySummary}
           open={!!shipTo || !!crossBorder || showBillOfEntry || showShippingBill || !!draft.isdInvoice || supplyToFix > 0}
           badge={supplyToFix ? { label: tr('sales:editor.fold.toFix', { count: supplyToFix }), tone: 'danger' } : undefined}
@@ -3011,7 +3013,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           subtitle={tr('sales:editor.posHint')}
           options={[
             ...INDIAN_STATES.map((s) => ({ value: s.code, label: s.name, trailing: s.code })),
-            { value: OTHER_COUNTRY_CODE, label: tr('sales:editor.otherCountry'), trailing: OTHER_COUNTRY_CODE },
+            { value: OTHER_COUNTRY_CODE, label: otherCountryLabel, trailing: OTHER_COUNTRY_CODE },
           ]}
           value={draft.placeOfSupplyStateCode}
           onSelect={(placeOfSupplyStateCode) => patch({ placeOfSupplyStateCode })}

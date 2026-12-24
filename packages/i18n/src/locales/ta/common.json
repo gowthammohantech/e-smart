@@ -202,6 +202,8 @@
     "subtotal": "கூட்டுத்தொகை",
     "lineDiscounts": "வரிசைத் தள்ளுபடிகள்",
     "taxableValue": "வரி விதிக்கத்தக்க மதிப்பு",
+    "taxAndCess": "GST மற்றும் செஸ்",
+    "taxes": "வரி",
     "discountOnTotal": "மொத்தத்தில் தள்ளுபடி",
     "otherCharges": "பிற கட்டணங்கள்",
     "chargesTaxed": "சரக்கு மற்றும் பிற கட்டணங்கள் (வரிக்குட்பட்டது)",

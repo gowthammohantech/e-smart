@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
+import { Collapse } from './Collapse';
 import { Icon } from './Icon';
 import { useTheme } from '../theme/ThemeProvider';
 import { useIsDesktop } from '../theme/breakpoints';
@@ -8,7 +9,7 @@ import { Text } from './Text';
 import { DocumentTotals } from '@esmart/core/types';
 import { formatMoney } from '@esmart/core/lib/format';
 import { flattenTaxComponents } from '@esmart/core/domain/lineCalc';
-import { Money, isZero, subtract } from '@esmart/core/lib/money';
+import { Money, add, isZero, money, subtract } from '@esmart/core/lib/money';
 
 /** The totals' widest on a desktop: labels and amounts stay close enough to read across. */
 export const TOTALS_MAX_WIDTH = 420;
@@ -57,6 +58,16 @@ function Row({
     </Pressable>
   ) : (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>{body}</View>
+  );
+}
+
+/** A fold's chevron, turning from down to up as it opens. */
+function Chevron({ progress }: { progress: Animated.Value }) {
+  const t = useTheme();
+  return (
+    <Animated.View style={{ transform: [{ rotate: progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}>
+      <Icon name="chevron-down" size={14} color={t.c.muted} />
+    </Animated.View>
   );
 }
 
@@ -112,6 +123,16 @@ export function TotalsPanel({
   const components = flattenTaxComponents(totals.taxLines, currency);
   const showFx = !!baseCurrency && baseCurrency !== currency;
   const desktop = useIsDesktop();
+  const [cessOpen, setCessOpen] = useState(false);
+  const [taxOpen, setTaxOpen] = useState(false);
+  // Drive the slide and the chevron's turn together; in state, read while rendering.
+  const [taxProgress] = useState(() => new Animated.Value(0));
+  const [cessProgress] = useState(() => new Animated.Value(0));
+  // Plain CGST and SGST (or one IGST) stay as they are; anything more folds to one line.
+  const foldTax = components.length > 2;
+  const taxSum = components.reduce((sum, c) => add(sum, c.amount), money(0, currency));
+  const taxTitle = tr(components.some((c) => c.type === 'CESS') ? 'common:totals.taxAndCess' : 'common:totals.taxes');
+  const cessTotal = (cess?.rows ?? []).reduce((sum, r) => add(sum, r.amount), money(0, currency));
 
   return (
     // On a desktop a wide card keeps the totals at its right edge, as on a printed invoice.
@@ -125,14 +146,42 @@ export function TotalsPanel({
       {totals.chargesTaxed && !isZero(totals.chargesTaxed) ? (
         // Taxed charges (inside the taxable value) open the same editor as untaxed ones: once set, their "+ Add"
         // link is gone, so this row is the only way back to change or remove them.
-        <Row label={tr('common:totals.chargesTaxed')} value={formatMoney(totals.chargesTaxed)} onPress={onEditCharges} />
+        // Named as picked in the charges editor (Handling, Packing…).
+        <Row label={chargesLabel ?? tr('common:totals.chargesTaxed')} value={formatMoney(totals.chargesTaxed)} onPress={onEditCharges} />
       ) : null}
 
       <Row label={tr('common:totals.taxableValue')} value={formatMoney(totals.taxableAmount)} />
 
-      {components.map((c) => (
-        <Row key={c.label} label={c.label} value={formatMoney(c.amount)} />
-      ))}
+      {foldTax ? (
+        // More than CGST and SGST (cess, or several rates): one line with the tax in all, opened for each rate.
+        <>
+          <Pressable
+            onPress={() => setTaxOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: taxOpen }}
+            accessibilityLabel={`${taxTitle} ${formatMoney(taxSum)}`}
+            style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+              <Text variant="small" tone="muted">
+                {taxTitle}
+              </Text>
+              <Chevron progress={taxProgress} />
+            </View>
+            <Text variant="small" weight="500" style={{ fontVariant: ['tabular-nums'] }}>
+              {formatMoney(taxSum)}
+            </Text>
+          </Pressable>
+          {/* Slides open and shut as Notes & Terms does. */}
+          <Collapse open={taxOpen} progress={taxProgress} style={{ gap: compact ? 6 : 8, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: t.c.line }}>
+            {components.map((c) => (
+              <Row key={c.label} label={c.label} value={formatMoney(c.amount)} />
+            ))}
+          </Collapse>
+        </>
+      ) : (
+        components.map((c) => <Row key={c.label} label={c.label} value={formatMoney(c.amount)} />)
+      )}
 
       {!isZero(totals.documentDiscount) ? (
         <Row label={discountLabel ?? tr('common:totals.discountOnTotal')} value={`− ${formatMoney(totals.documentDiscount)}`} tone="good" onPress={onEditDiscount} />
@@ -177,9 +226,27 @@ export function TotalsPanel({
 
       {cess && cess.rows.length ? (
         <View style={{ gap: 6, marginTop: 4 }}>
-          <Text variant="micro" tone="muted" weight="600">
-            {cess.title}
-          </Text>
+          {/* Folded by default: one line with the cess in all, opened for the item-by-item rows. */}
+          <Pressable
+            onPress={() => setCessOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: cessOpen }}
+            accessibilityLabel={`${cess.title} ${formatMoney(cessTotal)}`}
+            style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, opacity: pressed ? 0.6 : 1 })}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+              <Text variant="micro" tone="muted" weight="600">
+                {cess.title}
+              </Text>
+              <Chevron progress={cessProgress} />
+            </View>
+            {cessOpen ? null : (
+              <Text variant="small" weight="500" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatMoney(cessTotal)}
+              </Text>
+            )}
+          </Pressable>
+          <Collapse open={cessOpen} progress={cessProgress} style={{ gap: 6 }}>
           {cess.rows.map((r) => (
             <View key={r.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <View style={{ flexShrink: 1 }}>
@@ -195,6 +262,7 @@ export function TotalsPanel({
               </Text>
             </View>
           ))}
+          </Collapse>
         </View>
       ) : null}
 
