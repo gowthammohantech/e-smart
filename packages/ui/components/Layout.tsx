@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FORM_MAX_WIDTH, WIDE_FORM_MAX_WIDTH, useIsDesktop, useIsXL } from '../theme/breakpoints';
@@ -205,6 +205,25 @@ export function SplitPane({
 }) {
   const t = useTheme();
   const desktop = useIsDesktop();
+  const sticky = !!stickySide && Platform.OS === 'web' && desktop && !!side;
+  const sideRef = useRef<View>(null);
+  const [sideHeight, setSideHeight] = useState(0);
+  const [viewHeight, setViewHeight] = useState(0);
+  // The height of what scrolls the page: the nearest scrolling box above the side column, kept as it resizes.
+  useEffect(() => {
+    if (!sticky || typeof window === 'undefined') return;
+    let box = (sideRef.current as unknown as HTMLElement | null)?.parentElement ?? null;
+    while (box && !/(auto|scroll)/.test(window.getComputedStyle(box).overflowY)) box = box.parentElement;
+    const measure = () => setViewHeight(box ? box.clientHeight : window.innerHeight);
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' && box ? new ResizeObserver(measure) : null;
+    if (observer && box) observer.observe(box);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [sticky]);
   if (!desktop) {
     return (
       <View style={[{ gap: t.spacing.lg }, style]}>
@@ -213,15 +232,20 @@ export function SplitPane({
       </View>
     );
   }
+  // A side column taller than the view sticks by its foot, not its head (a negative top): it scrolls up with the
+  // page until its last row is in view, then stays. Pinned by its head it hid whatever ran past the bottom.
+  const top = viewHeight && sideHeight ? Math.min(t.spacing.lg, viewHeight - sideHeight - t.spacing.lg) : t.spacing.lg;
   return (
     <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: t.spacing.xl }, style]}>
       <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch' }}>{main}</View>
       {side ? (
         <View
+          ref={sideRef}
+          onLayout={sticky ? (e) => setSideHeight(Math.round(e.nativeEvent.layout.height)) : undefined}
           style={[
             { width: sideWidth, gap: t.spacing.lg },
             // RN's types don't list 'sticky'; react-native-web passes it through to CSS.
-            stickySide && Platform.OS === 'web' ? ({ position: 'sticky', top: t.spacing.lg } as unknown as ViewStyle) : null,
+            sticky ? ({ position: 'sticky', top } as unknown as ViewStyle) : null,
           ]}
         >
           {side}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Icon, type IconName } from './Icon';
+import { ScrollCue, useScrollCue } from './ScrollCue';
 import { useTheme } from '../theme/ThemeProvider';
 import { focusRing, type WebPressState } from '../theme/interaction';
 import { Text } from './Text';
@@ -124,9 +125,24 @@ export function Menu({
           t.shadow.sheet,
         ]}
       >
-        <ScrollView contentContainerStyle={{ paddingVertical: t.spacing.xs }}>{children}</ScrollView>
+        <MenuBody>{children}</MenuBody>
       </View>
     </Modal>
+  );
+}
+
+/** The menu's list; mounted with each opening, so it starts from the top. */
+function MenuBody({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  const cue = useScrollCue();
+  return (
+    <>
+      <ScrollView {...cue.scrollProps} contentContainerStyle={{ paddingVertical: t.spacing.xs }}>
+        {children}
+      </ScrollView>
+      {/* More items below the fold: say so, or the last one seen reads as the end of the list. */}
+      <ScrollCue visible={cue.more} onPress={cue.scrollDown} />
+    </>
   );
 }
 

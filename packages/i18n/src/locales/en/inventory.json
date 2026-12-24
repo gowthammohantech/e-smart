@@ -29,7 +29,7 @@
   "form": {
     "name": "Name",
     "namePlaceholder": "What you sell",
-    "sku": "SKU / item code",
+    "sku": "SKU",
     "skuHint": "Auto-generated if left blank",
     "description": "Description",
     "descriptionHint": "Shown on documents",
@@ -66,13 +66,25 @@
     "type": "Type",
     "status": "Status",
     "section": {
-      "details": "Item details",
+      "details": "Item Details",
       "detailsHint": "What you sell and how it is identified",
-      "pricing": "Pricing and tax",
+      "pricing": "Pricing and Tax",
       "pricingHint": "What you charge and what it costs you",
       "summary": "Summary",
-      "unitStock": "Unit and stock",
+      "unitStock": "Unit and Stock",
       "unit": "Unit"
+    },
+    "fold": {
+      "more": "More Details",
+      "moreEmpty": "SKU, Barcode, Category, Brand",
+      "gst": "GST Treatment",
+      "gstStandard": "Taxable, credit can be claimed",
+      "cess": "Cess {{rate}}",
+      "tracked": "Tracked",
+      "notTracked": "Not tracked",
+      "opening": "Opening {{qty}}",
+      "reorder": "Reorder at {{qty}}",
+      "inactive": "Inactive"
     },
     "category": "Category",
     "brand": "Brand",
@@ -108,7 +120,7 @@
     "capitalGoodsHint": "Machinery or equipment you keep and use. Its input tax credit is reported separately.",
     "followsHighestRate": "Charge at the highest GST rate in the document",
     "followsHighestRateHint": "On an invoice, bill or any document, this service's GST rate becomes the highest rate among its lines. The service keeps its own rate here.",
-    "itc": "Input tax credit",
+    "itc": "Input Tax Credit",
     "itcHint": "Whether the GST you pay when buying this can be claimed back.",
     "itcOption": {
       "eligible": "Can be claimed",

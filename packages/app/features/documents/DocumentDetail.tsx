@@ -58,6 +58,7 @@ import { ComplianceCard } from '../compliance/ComplianceCard';
 import { E_INVOICE_STATUS_META } from '../compliance/complianceMeta';
 import { keyLabel } from '@esmart/core/labels';
 import { RefundNoteSheet } from '../payments/RefundNoteSheet';
+import { AttachmentLinks } from '../expenses/AttachmentLinks';
 import { usePrintEwayBill } from '../compliance/EwayBillDetail';
 import { useEwayLoginGate } from '../compliance/useEwayLoginGate';
 import { hasIrn } from '@esmart/core/render/docView';
@@ -462,7 +463,11 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const compose = (channel: 'email' | 'whatsapp') =>
     runRemote(async () => {
       if (channel === 'email') {
-        await Linking.openURL(await mailtoLink());
+        const url = await mailtoLink();
+        // In a browser the mail app opens from this tab. Linking opens a new one, which the browser
+        // blocks as a pop-up once the links have been fetched, or leaves blank: nothing seemed to happen.
+        if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = url;
+        else await Linking.openURL(url);
         return;
       }
       const url = await shareLink(doc.companyId, doc.id);
@@ -834,7 +839,7 @@ ${url}`;
           ) : null}
           {doc.crossBorderTax ? <Badge label={tr(doc.crossBorderTax === 'withTax' ? 'sales:detail.crossBorderWithTax' : 'sales:detail.crossBorderWithoutTax')} tone="info" /> : null}
           {doc.reference ? <Badge label={tr('sales:detail.referenceBadge', { reference: doc.reference })} tone="neutral" /> : null}
-          {doc.supplierDocNumber ? <Badge label={tr('sales:detail.theirNumber', { number: doc.supplierDocNumber })} tone="neutral" /> : null}
+          {doc.supplierDocNumber ? <Badge label={`${tr('sales:detail.theirNumber', { number: doc.supplierDocNumber })}${doc.supplierDocDate ? ` · ${formatDate(doc.supplierDocDate)}` : ''}`} tone="neutral" /> : null}
           {costCentre ? <Badge label={costCentre.name} tone="neutral" icon="sitemap-outline" /> : null}
         </View>
       </Card>
@@ -1336,6 +1341,13 @@ ${url}`;
   const notesCard = (
     <>
       {customFieldsCard}
+      {/* The supplier's own bill, kept on it: each file opens itself. */}
+      {doc.kind === 'purchaseBill' && doc.attachmentIds.length ? (
+        <Card style={{ marginTop: t.spacing.md, gap: t.spacing.xs }}>
+          <Text variant="caption" tone="muted" weight="600">{tr('purchases:billAttachment.title')}</Text>
+          <AttachmentLinks ids={doc.attachmentIds} />
+        </Card>
+      ) : null}
       {/* Notes */}
       {doc.notes || doc.terms ? (
         <Card style={{ marginTop: t.spacing.md, gap: t.spacing.md }}>
@@ -1942,7 +1954,8 @@ ${url}`;
       ) : null}
 
       {desktop ? (
-        <Menu anchor={actionsRect} onClose={closeActionsMenu} align="right" width={menuKind === 'status' ? 240 : 280}>
+        // Tall enough for the whole list on most screens; past that the menu shows there is more below.
+        <Menu anchor={actionsRect} onClose={closeActionsMenu} align="right" width={menuKind === 'status' ? 240 : 280} maxHeight={640}>
           {menuKind === 'status' ? (
             <>
               <MenuSection title={tr('common:documentDetail.changeStatus')} />
@@ -1979,7 +1992,7 @@ ${url}`;
       ) : null}
 
       {/* Action sheet */}
-      <Sheet visible={actionsOpen} onClose={() => setActionsOpen(false)} title={shownNumber}>
+      <Sheet visible={actionsOpen} onClose={() => setActionsOpen(false)} title={shownNumber} scrollCue>
         {actionItems.map((a, i, all) => (
           <Pressable
             key={a.label}

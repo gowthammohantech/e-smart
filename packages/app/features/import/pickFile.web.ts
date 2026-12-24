@@ -23,6 +23,7 @@ export function pickFile(accept: string[]): Promise<PickedFile | null> {
       resolve({
         name: file.name,
         size: file.size,
+        uri: URL.createObjectURL(file),
         text: () => file.text(),
         base64: () =>
           new Promise<string>((ok, fail) => {

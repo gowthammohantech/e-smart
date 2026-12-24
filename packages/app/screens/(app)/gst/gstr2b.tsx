@@ -20,6 +20,7 @@ import { SearchBar } from '@esmart/ui/components/SearchBar';
 import { formatDate } from '@esmart/core/lib/date';
 import { formatMoney } from '@esmart/core/lib/format';
 import { api } from '../../../remote/api';
+import { setSupplierDocDate } from '../../../remote/documents';
 import { describeError } from '../../../remote/errors';
 import { useActiveCompany, useBranches } from '../../../store/selectors';
 import { CAN_PICK_FILES, pickFile } from '../../../features/import/pickFile';
@@ -49,6 +50,8 @@ const TONE: Record<Status, 'success' | 'warning' | 'danger' | 'neutral'> = {
   claimLater: 'neutral',
   notOurs: 'neutral',
 };
+/** Rows whose bill differs from 2B only in its date can take 2B's date as the supplier's. */
+const DATE_FIXABLE: Status[] = ['partial', 'matchedWithinTolerance'];
 /** Rows a person can still link to a bill of their own. */
 const LINKABLE: Status[] = ['partial', 'probable', 'missingInBooks', 'matchedWithinTolerance'];
 const KIND_OF = { I: 'purchaseBill', BOE: 'purchaseBill', ISD: 'purchaseBill', C: 'supplierCreditNote', D: 'supplierDebitNote' } as const;
@@ -194,12 +197,19 @@ export function Gstr2bView({ mode }: { mode: 'download' | 'reconcile' }) {
     () => (linking ? supplierBills.rows.filter((d) => !['draft', 'cancelled', 'rejected'].includes(d.status ?? '') && (!d.itcClaimPeriod || d.itcClaimPeriod === period)) : []),
     [linking, supplierBills.rows, period],
   );
+  // The bill was entered on another day than the supplier dated it: 2B's date goes on the bill as the supplier's.
+  const canUseDate = (row: Row) => DATE_FIXABLE.includes(row.status!) && !!row.bill?.documentId && !!row.date && !!row.reasons?.includes('date');
+  const take2bDate = (row: Row) =>
+    act(async () => {
+      await setSupplierDocDate(company.id, row.bill!.documentId!, row.date!);
+      return {};
+    }, tr('compliance:gstr2b.dateUsed'));
   const claim = () => gstin && act(() => api.POST('/companies/{companyId}/gst/gstr2b/claim', { params: { path }, body: { gstin, period } }), tr('compliance:gstr2b.claimed'));
   const addBill = async (row: Row) => {
     // The supplier, found on the server by its GSTIN.
     const { data } = await api.GET('/companies/{companyId}/parties', { params: { path, query: { kind: 'supplier', q: row.supplierGstin, limit: 5 } } });
     const party = (data?.data ?? []).find((s) => s.taxId === row.supplierGstin);
-    const q = new URLSearchParams({ ...(party && { partyId: party.id }), supplierDocNumber: row.number ?? '', date: row.date ?? '' });
+    const q = new URLSearchParams({ ...(party && { partyId: party.id }), supplierDocNumber: row.number ?? '', supplierDocDate: row.date ?? '', date: row.date ?? '' });
     router.push(`/(app)/purchases/bills/new?${q.toString()}` as never);
   };
   /** Every line of 2B with what it matched in the books and why it differs, for the CA's working file. */
@@ -261,6 +271,7 @@ export function Gstr2bView({ mode }: { mode: 'download' | 'reconcile' }) {
   /** What can still be done with a 2B line: the same choices as the buttons on a phone card. */
   const actionsFor = (row: Row): RowAction[] => [
     ...((row.status === 'partial' || row.status === 'probable') && row.bill ? [{ key: 'accept', label: tr('compliance:gstr2b.accept'), icon: 'check' as const, onPress: () => void decide(row, 'accepted') }] : []),
+    ...(canUseDate(row) ? [{ key: 'useDate', label: tr('compliance:gstr2b.useDate'), icon: 'calendar-sync' as const, onPress: () => void take2bDate(row) }] : []),
     ...(row.status === 'missingInBooks' ? [{ key: 'add', label: tr('compliance:gstr2b.addBill'), icon: 'plus' as const, onPress: () => void addBill(row) }] : []),
     ...(LINKABLE.includes(row.status!) ? [{ key: 'link', label: tr('compliance:gstr2b.link'), icon: 'link-variant' as const, onPress: () => setLinking(row) }] : []),
     ...(['partial', 'probable', 'missingInBooks'].includes(row.status!)
@@ -506,6 +517,7 @@ export function Gstr2bView({ mode }: { mode: 'download' | 'reconcile' }) {
                         ) : null}
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.spacing.sm }}>
                           {(row.status === 'partial' || row.status === 'probable') && row.bill ? <Button title={tr('compliance:gstr2b.accept')} size="sm" onPress={() => void decide(row, 'accepted')} /> : null}
+                          {canUseDate(row) ? <Button title={tr('compliance:gstr2b.useDate')} size="sm" icon="calendar-sync" onPress={() => void take2bDate(row)} /> : null}
                           {row.status === 'missingInBooks' ? <Button title={tr('compliance:gstr2b.addBill')} size="sm" onPress={() => void addBill(row)} /> : null}
                           {LINKABLE.includes(row.status!) ? <Button title={tr('compliance:gstr2b.link')} size="sm" variant="secondary" icon="link-variant" onPress={() => setLinking(row)} /> : null}
                           {['partial', 'probable', 'missingInBooks'].includes(row.status!) ? (
@@ -566,7 +578,7 @@ export function Gstr2bView({ mode }: { mode: 'download' | 'reconcile' }) {
               {candidates.map((d, i) => (
                 <ListRow
                   key={d.id}
-                  title={`${d.supplierDocNumber ?? d.number} · ${formatDate(d.date!)}`}
+                  title={`${d.supplierDocNumber ?? d.number} · ${formatDate(d.supplierDocDate ?? d.date!)}`}
                   subtitle={`${d.number} · ${d.totalTax ? formatMoney(d.totalTax) : ''}`}
                   divider={i < candidates.length - 1}
                   onPress={() => {
@@ -592,7 +604,7 @@ export function Gstr2bView({ mode }: { mode: 'download' | 'reconcile' }) {
         footer={linkSearching ? undefined : (moreBillsButton ?? undefined)}
         title={tr('compliance:gstr2b.linkTitle')}
         subtitle={linking ? `${linking.number} · ${formatMoney(linking.tax!)}` : undefined}
-        options={(linkSearching ? [] : candidates).map((d) => ({ value: d.id!, label: `${d.supplierDocNumber ?? d.number} · ${formatDate(d.date!)}`, description: `${d.number} · ${d.totalTax ? formatMoney(d.totalTax) : ''}` }))}
+        options={(linkSearching ? [] : candidates).map((d) => ({ value: d.id!, label: `${d.supplierDocNumber ?? d.number} · ${formatDate(d.supplierDocDate ?? d.date!)}`, description: `${d.number} · ${d.totalTax ? formatMoney(d.totalTax) : ''}` }))}
         loading={linkSearching}
         emptyMessage={tr('compliance:gstr2b.linkEmpty')}
         onSelect={(id) => {

@@ -667,6 +667,8 @@ export const documents = pgTable("documents", {
 	validUntil: date("valid_until"),
 	reference: varchar({ length: 100 }),
 	supplierDocNumber: varchar("supplier_doc_number", { length: 40 }),
+	// On a purchase: the date on the supplier's own bill, which GSTR-2B shows; null reads as the document date.
+	supplierDocDate: date("supplier_doc_date"),
 	currency: char({ length: 3 }).notNull(),
 	exchangeRate: numeric("exchange_rate", { precision: 18, scale:  8 }).default('1').notNull(),
 	documentDiscountMode: discountMode("document_discount_mode").default('amount').notNull(),

@@ -26,7 +26,7 @@ type Col = 'name' | 'qty' | 'rate' | 'discount';
 // Sized to fit the editor's main column (about 730px) with the item name taking the rest.
 // The discount takes its % / currency dropdown beside the box, so it is the widest of the three.
 // The quantity takes its - / + stepper; the tax keeps its rate and Incl. on one line.
-const W = { no: 32, qty: 128, rate: 108, discount: 124, tax: 100, amount: 116, actions: 40, condition: 160 };
+const W = { no: 32, qty: 128, rate: 108, discount: 124, tax: 100, taxWithCess: 128, amount: 116, actions: 40, condition: 160 };
 const ITEM_MIN = 100;
 /** A debit note from an invoice shows the rate and the difference in it side by side, each a little narrower. */
 const RATE_PAIR = 84;
@@ -124,7 +124,9 @@ export function LineGrid({
   const [taxFor, setTaxFor] = useState<DocumentLine | null>(null);
   const [conditionFor, setConditionFor] = useState<DocumentLine | null>(null);
   // A debit note from an invoice shows the rate and the difference in it side by side: one more column.
-  const minWidth = stockOnly ? STOCK_MIN_WIDTH : MIN_WIDTH + (billedRate ? 2 * RATE_PAIR - W.rate : 0);
+  // A little wider once a line carries cess, so "+ 100% cess" fits under the rate beside the arrow.
+  const taxW = !stockOnly && lines.some((l) => shownCessRate(l)) ? W.taxWithCess : W.tax;
+  const minWidth = stockOnly ? STOCK_MIN_WIDTH : MIN_WIDTH + (billedRate ? 2 * RATE_PAIR - W.rate : 0) + (taxW - W.tax);
   // An export (or SEZ supply) without tax: no line charges GST, whatever its item's rate. The rate
   // stays on the line, and shows again when the document is switched to with tax.
   const zeroRated = !!taxContext.zeroRated;
@@ -216,7 +218,7 @@ export function LineGrid({
               headerCell(tr(note ? 'sales:line.rateDiff' : 'sales:line.rate'), W.rate, 'right')
             )}
             {headerCell(tr('sales:line.discount'), W.discount, 'right')}
-            {headerCell(tr('sales:line.tax'), W.tax)}
+            {headerCell(tr('sales:line.tax'), taxW)}
             {headerCell(tr('sales:line.lineTotal'), W.amount, 'right')}
           </>
         )}
@@ -406,8 +408,8 @@ export function LineGrid({
                     align="right"
                   />
                 </View>
-                <View role="cell" style={{ width: W.tax, paddingHorizontal: 4 }}>
-                  <ReadCell text={formatPercent(zeroRated ? 0 : line.taxRate)} label={label(tr('sales:line.tax'))} />
+                <View role="cell" style={{ width: taxW, paddingHorizontal: 4 }}>
+                  <ReadCell text={zeroRated ? formatPercent(0) : lineRateLabel(line)} label={label(tr('sales:line.tax'))} />
                 </View>
                 <View role="cell" style={{ width: W.amount, paddingHorizontal: 8, alignItems: 'flex-end' }}>
                   <Text variant="small" weight="600" style={{ fontVariant: ['tabular-nums'] }} numberOfLines={1}>
@@ -481,7 +483,7 @@ export function LineGrid({
                 onChange={(m) => m !== line.discountMode && onUpdate(line.id, { discountMode: m })}
               />
             </View>
-            <View role="cell" style={{ width: W.tax, paddingHorizontal: 4 }}>
+            <View role="cell" style={{ width: taxW, paddingHorizontal: 4 }}>
               <Pressable
                 onPress={() => setTaxFor(line)}
                 // Without tax on an export, there is no rate to pick. A service following the highest rate
@@ -494,7 +496,8 @@ export function LineGrid({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 2,
-                    height: 32,
+                    // Grows for the line under the rate (its cess, or "No GST (export)").
+                    minHeight: 32,
                     paddingHorizontal: 6,
                     borderRadius: t.radius.sm,
                     borderWidth: 1,
@@ -514,6 +517,7 @@ export function LineGrid({
                       {tr('sales:line.zeroRatedShort')}
                     </Text>
                   ) : shownCessRate(line) ? (
+                    // The cess under the rate, in full: "+ 40% cess".
                     <Text variant="micro" tone="muted" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
                       {tr('sales:line.plusCess', { cess: formatPercent(shownCessRate(line)) })}
                     </Text>
@@ -591,7 +595,7 @@ export function LineGrid({
               />
             </View>
             {/* The other cells wait for the item: its quantity, rate and tax come with it. */}
-            <View style={{ width: stockOnly ? W.qty + W.condition : W.qty + (billedRate ? 2 * RATE_PAIR : W.rate) + W.discount + W.tax + W.amount }} />
+            <View style={{ width: stockOnly ? W.qty + W.condition : W.qty + (billedRate ? 2 * RATE_PAIR : W.rate) + W.discount + taxW + W.amount }} />
             <View role="cell" style={{ width: W.actions, alignItems: 'center' }}>
               <Pressable
                 onPress={() => onRemoveBlank?.(id)}

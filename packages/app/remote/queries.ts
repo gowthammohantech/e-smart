@@ -235,7 +235,16 @@ export async function fetchDocumentRecord(companyId: string, id: string, signal?
   const doc = data!;
   keep('party', companyId, [doc.party]);
   keep('payment', companyId, doc.payments ?? []);
-  keep('document', companyId, [doc]);
+  // An e-way bill or e-invoice made on a linked document (the invoice behind a challan, the credit
+  // note for a return) shows here as covered without this one's version moving: keep the store's
+  // copy at the same version anyway when what covers it has changed, or the page shows it only
+  // after a reload. A second read finds them equal, so it can't loop.
+  const held = useAppStore.getState().documents.find((d) => d.id === doc.id);
+  if (held && (doc as { version?: number }).version !== undefined && JSON.stringify(held.compliance ?? null) !== JSON.stringify(doc.compliance ?? null)) {
+    applyChanges([{ entityType: 'document', entityId: doc.id, op: 'upsert', data: doc }]);
+  } else {
+    keep('document', companyId, [doc]);
+  }
   return doc;
 }
 

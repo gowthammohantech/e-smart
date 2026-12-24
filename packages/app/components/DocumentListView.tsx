@@ -18,7 +18,7 @@ import { Avatar } from '@esmart/ui/components/Avatar';
 import { Cell, DataTable, type Column, type Sort } from '@esmart/ui/components/DataTable';
 import { FilterMenu } from '@esmart/ui/components/FilterMenu';
 import type { DocStatus, DocumentKind } from '@esmart/core/types';
-import { PURCHASE_KINDS, STATUS_TONE, conversionBlock, isFinalized, nextStatuses } from '@esmart/core/domain/documentStates';
+import { PURCHASE_KINDS, STATUS_TONE, SUPPLIER_DATED_KINDS, conversionBlock, isFinalized, nextStatuses } from '@esmart/core/domain/documentStates';
 import { dateRangeLabel, documentKindLabel, statusLabel } from '@esmart/core/labels';
 import { DATE_RANGE_PRESET_KEYS, DateRangePreset, formatDate, resolveRange } from '@esmart/core/lib/date';
 import { formatMoney } from '@esmart/core/lib/format';
@@ -62,7 +62,7 @@ const DEFAULT_FILTERS: DocumentListFilters = {
 };
 
 /** One row of a list: the server's summary of a document. */
-type Row = { id: string; number: string; date: string; dueDate?: string; status: DocStatus; partyId?: string; branchId?: string; partyName: string; grandTotal: Money; outstanding?: Money; supplierDocNumber?: string; creditState?: 'open' | 'partlyUsed' | 'closed' };
+type Row = { id: string; number: string; date: string; dueDate?: string; status: DocStatus; partyId?: string; branchId?: string; partyName: string; grandTotal: Money; outstanding?: Money; supplierDocNumber?: string; supplierDocDate?: string; creditState?: 'open' | 'partlyUsed' | 'closed' };
 const asRowData = (r: Row) => ({ number: r.number, date: r.date, status: r.status, totals: { grandTotal: r.grandTotal } });
 
 /** Kinds whose rows the table carries forward itself: sales orders into a delivery note, one or several merged. */
@@ -139,7 +139,7 @@ export function DocumentListView({
 
   const rows = useMemo<Row[]>(
     () =>
-      pages.rows.map((d) => ({ id: d.id!, number: d.number ?? '', date: d.date!, dueDate: d.dueDate, status: d.status as DocStatus, partyId: d.partyId, branchId: d.branchId, partyName: d.partyName ?? '—', grandTotal: d.grandTotal as Money, outstanding: d.outstanding as Money | undefined, supplierDocNumber: d.supplierDocNumber || undefined, creditState: d.credit?.state })),
+      pages.rows.map((d) => ({ id: d.id!, number: d.number ?? '', date: d.date!, dueDate: d.dueDate, status: d.status as DocStatus, partyId: d.partyId, branchId: d.branchId, partyName: d.partyName ?? '—', grandTotal: d.grandTotal as Money, outstanding: d.outstanding as Money | undefined, supplierDocNumber: d.supplierDocNumber || undefined, supplierDocDate: d.supplierDocDate || undefined, creditState: d.credit?.state })),
     [pages.rows],
   );
 
@@ -344,6 +344,9 @@ export function DocumentListView({
   };
 
   // On a phone row: what an issued invoice or bill still owes, and by when.
+  // The supplier's own number, with the date on their bill when it is known: a bill is looked up by either.
+  const theirLine = (d: Row) =>
+    d.supplierDocNumber ? `${d.supplierDocNumber}${d.supplierDocDate ? ` · ${formatDate(d.supplierDocDate)}` : ''}` : undefined;
   const owingLabel = (d: Row) => {
     if (!(kind === 'invoice' || kind === 'purchaseBill') || !isFinalized(d.status) || d.status === 'cancelled' || !d.outstanding || d.outstanding.minor <= 0) return undefined;
     return d.dueDate
@@ -371,12 +374,13 @@ export function DocumentListView({
       {
         key: 'number',
         header: tr('common:table.number'),
-        width: 170,
+        // Wide enough for the supplier's number and date under ours.
+        width: SUPPLIER_DATED_KINDS.includes(kind) ? 230 : 170,
         render: (d) => (
           <View style={{ gap: 2, maxWidth: '100%' }}>
             <Cell weight="600">{!d.number || (d.status === 'draft' && d.number.endsWith('-DRAFT')) ? tr('common:documentList.draftNumber') : d.number}</Cell>
             {/* A bill is looked up by the supplier's own number as often as by ours. */}
-            {d.supplierDocNumber ? <Cell tone="muted">{tr('sales:detail.theirNumber', { number: d.supplierDocNumber })}</Cell> : null}
+            {d.supplierDocNumber ? <Cell tone="muted">{theirLine(d)}</Cell> : null}
           </View>
         ),
         sortValue: (d) => d.number,
@@ -759,7 +763,7 @@ export function DocumentListView({
                 <DocumentRow
                   document={asRowData(d)}
                   partyName={d.partyName}
-                  detail={d.supplierDocNumber ? tr('sales:detail.theirNumber', { number: d.supplierDocNumber }) : undefined}
+                  detail={theirLine(d)}
                   outstandingLabel={owingLabel(d)}
                   divider={i < filtered.length - 1}
                   hideAmount={noAmounts}

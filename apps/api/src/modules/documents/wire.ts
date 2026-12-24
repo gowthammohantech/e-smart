@@ -200,6 +200,7 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
       validUntil: row.validUntil,
       reference: row.reference,
       supplierDocNumber: row.supplierDocNumber,
+      supplierDocDate: row.supplierDocDate,
       currency,
       exchangeRate: Number(row.exchangeRate),
       lines: lines
@@ -338,6 +339,7 @@ export async function summariesToWire(db: DbOrTx, rows: SummaryRow[], now: Date)
       dueDate: row.dueDate,
       reference: row.reference,
       supplierDocNumber: row.supplierDocNumber,
+      supplierDocDate: row.supplierDocDate,
       itcClaimPeriod: row.itcClaimPeriod,
       grandTotal: money(row.grandTotalMinor, currency),
       exchangeRate: Number(row.exchangeRate),

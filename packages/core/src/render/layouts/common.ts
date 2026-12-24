@@ -141,7 +141,7 @@ export function headerFacts(view: DocView): Fact[] {
     { label: bi('sales:pdf.number'), value: esc(view.shownNumber), strong: true },
     { label: bi('sales:pdf.dated'), value: esc(formatDate(doc.date)), strong: true },
     doc.reference ? { label: bi('sales:pdf.reference'), value: esc(doc.reference) } : null,
-    doc.supplierDocNumber ? { label: bi('sales:pdf.supplierDocument'), value: esc(doc.supplierDocNumber) } : null,
+    doc.supplierDocNumber ? { label: bi('sales:pdf.supplierDocument'), value: `${esc(doc.supplierDocNumber)}${doc.supplierDocDate ? ` · ${esc(formatDate(doc.supplierDocDate))}` : ''}` } : null,
     doc.dueDate ? { label: bi('sales:pdf.dueDate'), value: esc(formatDate(doc.dueDate)) } : null,
     doc.validUntil ? { label: bi('sales:pdf.validUntil'), value: esc(formatDate(doc.validUntil)) } : null,
     source ? { label: note ? bi('sales:pdf.againstInvoice') : bi('sales:pdf.orderChallan'), value: `${esc(source.number)} · ${esc(formatDate(source.date))}` } : null,

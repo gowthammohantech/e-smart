@@ -6,7 +6,7 @@ import type { CustomValues } from '@esmart/core/domain/customFields';
 import { cleanCustomValues, cleanCustomValuesWith, loadCustomFields } from '../settings/customFields';
 import { bankDetailsOf } from '../companies/wire';
 import { buysFrom, sellsTo } from '@esmart/core/domain/partyKinds';
-import { NOTE_KINDS, PURCHASE_KINDS, initialStatus, isPayableDocument } from '@esmart/core/domain/documentStates';
+import { NOTE_KINDS, PURCHASE_KINDS, SUPPLIER_DATED_KINDS, initialStatus, isPayableDocument } from '@esmart/core/domain/documentStates';
 import { resolveRate } from '@esmart/core/domain/fx';
 import { calculateDocument, calculateLine } from '@esmart/core/domain/lineCalc';
 import { FULL_PLAN, hasModule, saleTdsOnPlan, tcsOnPlan } from '@esmart/core/domain/plan';
@@ -157,6 +157,8 @@ export type DocFields = {
   validUntil: string | null;
   reference: string | null;
   supplierDocNumber: string | null;
+  /** On a purchase: the date on the supplier's own bill (what GSTR-2B shows); null reads as `date`. */
+  supplierDocDate: string | null;
   billOfEntry: { number: string; date: string; portCode: string; assessableMinor: number; igstMinor: number; cessMinor: number } | null;
   shippingBill: { portCode: string; number?: string; date?: string } | null;
   isdInvoice: boolean;
@@ -265,6 +267,7 @@ export function fieldsFromWire(body: Schema<'NewDocumentInput'>, base?: DocRow):
     validUntil: keep(body.validUntil, base?.validUntil),
     reference: keep(body.reference, base?.reference),
     supplierDocNumber: keep(body.supplierDocNumber, base?.supplierDocNumber),
+    supplierDocDate: keep(body.supplierDocDate, base?.supplierDocDate),
     billOfEntry:
       body.billOfEntry !== undefined
         ? body.billOfEntry && { number: body.billOfEntry.number.trim(), date: body.billOfEntry.date, portCode: body.billOfEntry.portCode.trim().toUpperCase(), assessableMinor: body.billOfEntry.assessableValue.minor, igstMinor: body.billOfEntry.igst.minor, cessMinor: body.billOfEntry.cess?.minor ?? 0 }
@@ -338,6 +341,7 @@ export function fieldsFromRow(row: DocRow): DocFields {
     validUntil: row.validUntil,
     reference: row.reference,
     supplierDocNumber: row.supplierDocNumber,
+    supplierDocDate: row.supplierDocDate,
     billOfEntry: (row.billOfEntry as DocFields['billOfEntry']) ?? null,
     shippingBill: (row.shippingBill as DocFields['shippingBill']) ?? null,
     isdInvoice: row.isdInvoice,
@@ -525,6 +529,8 @@ export async function prepareDocument(
   if (!curKnown) blocking('currency', 'Choose a currency from the list');
   if (f.chargesCurrency && f.chargesCurrency !== f.currency) blocking('charges.currency', `Must be in the document's currency (${f.currency})`);
 
+  // The supplier issues its bill before it reaches the books, never after.
+  if (f.supplierDocDate && SUPPLIER_DATED_KINDS.includes(f.kind) && f.supplierDocDate > f.date) blocking('supplierDocDate', `The supplier's bill date cannot be after the bill date (${f.date})`);
   // A document falls due, or a quote lapses, on or after the day it is dated.
   if (f.dueDate && f.dueDate < f.date) blocking('dueDate', `The due date cannot be before the document date (${f.date})`);
   if (f.validUntil && f.validUntil < f.date) blocking('validUntil', `Valid until cannot be before the document date (${f.date})`);
@@ -943,6 +949,7 @@ export async function prepareDocument(
       validUntil: f.validUntil,
       reference: f.reference,
       supplierDocNumber: f.supplierDocNumber,
+      supplierDocDate: SUPPLIER_DATED_KINDS.includes(f.kind) ? f.supplierDocDate : null,
       billOfEntry: f.kind === 'purchaseBill' ? f.billOfEntry : null,
       shippingBill: f.kind === 'invoice' ? f.shippingBill : null,
       isdInvoice: f.kind === 'purchaseBill' && f.isdInvoice,
