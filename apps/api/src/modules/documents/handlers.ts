@@ -1,7 +1,7 @@
 import { and, arrayContains, arrayOverlaps, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, lte, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { approvalRequestedAt, awaitingApproval, decide, needsApproval, notifyDecision, sendForApproval, type Approval } from './approvals';
-import { MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
+import { MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, SUPPLIER_DATED_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { hasModule } from '@esmart/core/domain/plan';
 import type { DocStatus, DocumentKind } from '@esmart/core/types';
 import { schema } from '@esmart/db';
@@ -503,6 +503,7 @@ function frozenChanges(row: DocRow, body: Schema<'NewDocumentInput'>, stored: Li
   cmp('roundOffManual', body.roundOffManual?.minor, row.roundOffManualMinor);
   cmp('placeOfSupplyStateCode', body.placeOfSupplyStateCode, row.placeOfSupplyStateCode);
   cmp('supplierDocNumber', body.supplierDocNumber, row.supplierDocNumber);
+  cmp('supplierDocDate', body.supplierDocDate, row.supplierDocDate);
   cmp('sourceDocumentId', body.sourceDocumentId, row.sourceDocumentId);
   cmp('noteGst', body.noteGst, row.noteGst ?? undefined);
   cmp('crossBorderTax', body.crossBorderTax, row.crossBorderTax ?? undefined);
@@ -872,6 +873,41 @@ export const documentsHandlers = defineHandlers({
     return toWire(ctx, row);
   },
 
+  /**
+   * The date on the supplier's own bill or note: what GSTR-2B shows, and what the 2B match reads. It moves
+   * no money, stock or tax, so an issued document takes it too, as it takes notes and a reference.
+   */
+  async setSupplierDocDate(ctx) {
+    const date = ctx.body.supplierDocDate ?? null;
+    const row = await ctx.db.transaction(async (tx) => {
+      const current = await findDocument(ctx, tx, ctx.params.id, { lock: true });
+      checkIfMatch(ctx.req, current.version);
+      if (!SUPPLIER_DATED_KINDS.includes(current.kind)) throw invalid('supplierDocDate', "Only a purchase bill or a supplier note carries the supplier's date");
+      if (current.status === 'cancelled') throw invalid('supplierDocDate', 'A cancelled document is not matched to GSTR-2B');
+      if (date && date > current.date) throw invalid('supplierDocDate', `The supplier's bill date cannot be after the bill date (${current.date})`);
+      if (date === current.supplierDocDate) return current;
+      const [updated] = await tx
+        .update(D)
+        .set({ supplierDocDate: date, version: current.version + 1, updatedAt: ctx.now })
+        .where(and(eq(D.id, current.id), eq(D.version, current.version)))
+        .returning();
+      if (!updated) throw preconditionFailed();
+      await recordChange(tx, ctx.user, {
+        companyId: ctx.company.id,
+        action: 'updated',
+        entityType: 'document',
+        entityId: updated.id,
+        entityLabel: updated.number,
+        version: updated.version,
+        before: { supplierDocDate: current.supplierDocDate },
+        after: { supplierDocDate: updated.supplierDocDate },
+      });
+      return updated;
+    });
+    setEtag(ctx.reply, row.version);
+    return toWire(ctx, row);
+  },
+
   async listApprovals(ctx) {
     const q = ctx.query;
     const kinds = splitList(q.kind);
@@ -1185,6 +1221,8 @@ export const documentsHandlers = defineHandlers({
       dueDate: null,
       validUntil: null,
       sourceDocumentId: src.id,
+      // The supplier's date belongs to its own bill or note: the one made from it is dated by its own.
+      supplierDocDate: null,
       tdsSection: undefined,
       stockOnly: target === 'salesReturn',
       returnReason: null,
@@ -1215,7 +1253,7 @@ export const documentsHandlers = defineHandlers({
     const src = await findDocument(ctx, ctx.db, ctx.params.id);
     const stored = linesFromRows(await ctx.db.select().from(schema.documentLines).where(eq(schema.documentLines.documentId, src.id)));
     // A copy is a new document: a sales return is stock-only now, and a copied credit note is no longer from its return.
-    const f: DocFields = { ...fieldsFromRow(src), date: today(ctx.now), dueDate: null, validUntil: null, sourceDocumentId: null, tdsSection: src.tdsSection ?? undefined, exchangeRate: null, stockOnly: src.kind === 'salesReturn', returnDocumentId: null };
+    const f: DocFields = { ...fieldsFromRow(src), date: today(ctx.now), dueDate: null, validUntil: null, sourceDocumentId: null, supplierDocDate: null, tdsSection: src.tdsSection ?? undefined, exchangeRate: null, stockOnly: src.kind === 'salesReturn', returnDocumentId: null };
     const row = await insertDocument(ctx, f, stored.map((l) => ({ ...l, id: undefined, taxRate: undefined })), requestedStatus(src.kind, 'draft') as DocStatus, {
       action: `duplicated from ${src.number}`,
     });

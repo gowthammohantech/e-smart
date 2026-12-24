@@ -10,12 +10,14 @@ import { LoadingView } from '../../../../components/LoadingView';
 export default function NewPurchaseBill() {
   const { t: tr } = useTranslation(['nav']);
   // Set by "Buy this item" on an item, by a scanned bill, or by a GSTR-2B line not in the books.
-  const { partyId, itemId, quantity, fromScan, supplierDocNumber, date } = useLocalSearchParams<{
+  // A 2B line also gives the date on the supplier's bill, which the 2B match reads.
+  const { partyId, itemId, quantity, fromScan, supplierDocNumber, supplierDocDate, date } = useLocalSearchParams<{
     partyId?: string;
     itemId?: string;
     quantity?: string;
     fromScan?: string;
     supplierDocNumber?: string;
+    supplierDocDate?: string;
     date?: string;
   }>();
   const scan = useOcrStore((s) => s.result);
@@ -28,6 +30,8 @@ export default function NewPurchaseBill() {
       ? {
           partyId: supplier.id,
           date: isoOrUndefined(field('date')),
+          // A scanned bill's date is the one the supplier printed on it.
+          supplierDocDate: isoOrUndefined(field('date')),
           supplierDocNumber: field('reference'),
           lines: scan.lines,
           attachmentIds: scan.attachmentId ? [scan.attachmentId] : undefined,
@@ -39,7 +43,7 @@ export default function NewPurchaseBill() {
       <Stack.Screen options={{ title: tr('nav:title.newPurchaseBill') }} />
       <DocumentEditor
         kind="purchaseBill"
-        prefill={scanned ?? (partyId || itemId || supplierDocNumber ? { partyId, itemId, quantity: Number(quantity) || 1, supplierDocNumber, date } : undefined)}
+        prefill={scanned ?? (partyId || itemId || supplierDocNumber ? { partyId, itemId, quantity: Number(quantity) || 1, supplierDocNumber, supplierDocDate, date } : undefined)}
       />
     </>
   );

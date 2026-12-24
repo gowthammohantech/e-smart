@@ -494,6 +494,8 @@ export type BusinessDocument = {
   reference?: string;
   /** Supplier's own bill number on purchase documents. */
   supplierDocNumber?: string;
+  /** The date on the supplier's own bill (what GSTR-2B shows); unset reads as `date`. */
+  supplierDocDate?: string;
   /** An import bill's bill of entry, with the IGST and cess paid at customs (base currency). */
   billOfEntry?: { number: string; date: string; portCode: string; assessableValue: Money; igst: Money; cess?: Money };
   /** An export invoice's shipping bill: the port the goods leave from, and the bill's number and date once filed. GSTR-1 EXP reports them. */

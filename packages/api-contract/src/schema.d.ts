@@ -1905,6 +1905,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/documents/{id}/supplier-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the date on the supplier's own bill or note
+         * @description A purchase bill or supplier note, issued or not: the date the supplier printed on it, which GSTR-2B shows and the 2B match reads. It moves no money, stock or tax, so an issued document takes it too. It cannot be after the document's own date (422). `null` clears it, and the document's date stands in.
+         */
+        put: operations["setSupplierDocDate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/documents/{id}/pdf": {
         parameters: {
             query?: never;
@@ -6476,6 +6499,11 @@ export interface components {
             terms?: string;
             reference?: string;
             supplierDocNumber?: string;
+            /**
+             * Format: date
+             * @description On a purchase: the date on the supplier's own bill, which GSTR-2B shows. Unset reads as the document date
+             */
+            supplierDocDate?: string;
             /** @description On an import bill (a purchase bill from an overseas supplier): the bill of entry customs assessed it on, with the IGST and cess paid there. That IGST is input credit, claimed in 3B 4A(1) once 2B shows the bill of entry. */
             billOfEntry?: {
                 number: string;
@@ -6691,6 +6719,11 @@ export interface components {
             reference?: string;
             /** @description On a purchase: the supplier's own number for it */
             supplierDocNumber?: string;
+            /**
+             * Format: date
+             * @description On a purchase: the date on the supplier's own bill
+             */
+            supplierDocDate?: string;
             /** @description The GSTR-2B period (MMYYYY) its credit was claimed in */
             itcClaimPeriod?: string;
             grandTotal?: components["schemas"]["Money"];
@@ -12263,6 +12296,41 @@ export interface operations {
                 "application/json": {
                     /** @enum {string|null} */
                     layout: "standard" | "classic" | "detailed" | "modern" | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessDocument"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSupplierDocDate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag from the last read */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    supplierDocDate: string | null;
                 };
             };
         };

@@ -2801,6 +2801,37 @@ paths:
               schema: { $ref: '#/components/schemas/BusinessDocument' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/documents/{id}/supplier-date:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Documents]
+      operationId: setSupplierDocDate
+      summary: Set the date on the supplier's own bill or note
+      description: >-
+        A purchase bill or supplier note, issued or not: the date the supplier printed on it, which GSTR-2B
+        shows and the 2B match reads. It moves no money, stock or tax, so an issued document takes it too.
+        It cannot be after the document's own date (422). `null` clears it, and the document's date stands in.
+      x-roles: [owner, admin, accountant, sales]
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [supplierDocDate]
+              properties:
+                supplierDocDate: { type: [string, 'null'], format: date }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BusinessDocument' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /companies/{companyId}/documents/{id}/pdf:
     parameters:
       - { $ref: '#/components/parameters/CompanyId' }
@@ -8625,6 +8656,7 @@ components:
         terms: { type: string }
         reference: { type: string }
         supplierDocNumber: { type: string }
+        supplierDocDate: { type: string, format: date, description: "On a purchase: the date on the supplier's own bill, which GSTR-2B shows. Unset reads as the document date" }
         billOfEntry:
           type: object
           description: "On an import bill (a purchase bill from an overseas supplier): the bill of entry customs assessed it on, with the IGST and cess paid there. That IGST is input credit, claimed in 3B 4A(1) once 2B shows the bill of entry."
@@ -8822,6 +8854,7 @@ components:
         dueDate: { type: string, format: date }
         reference: { type: string, description: 'The number the document had where it came from, as an import keeps it' }
         supplierDocNumber: { type: string, description: "On a purchase: the supplier's own number for it" }
+        supplierDocDate: { type: string, format: date, description: "On a purchase: the date on the supplier's own bill" }
         itcClaimPeriod: { type: string, description: The GSTR-2B period (MMYYYY) its credit was claimed in }
         grandTotal: { $ref: '#/components/schemas/Money' }
         exchangeRate: { type: number, description: To base currency }

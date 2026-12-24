@@ -25,7 +25,7 @@ import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { Avatar } from '@esmart/ui/components/Avatar';
 
 import { CHARGES_KINDS, ChargesKind, ShipTo, DocStatus, DocumentKind, DocumentLine, NoteReason, Party, RETURN_REASONS, ReturnReason, ShippingBill, TaxCategory } from '@esmart/core/types';
-import { NOTE_KINDS, PURCHASE_KINDS, isAwaitingApproval, isFinalized } from '@esmart/core/domain/documentStates';
+import { NOTE_KINDS, PURCHASE_KINDS, SUPPLIER_DATED_KINDS, isAwaitingApproval, isFinalized } from '@esmart/core/domain/documentStates';
 import { TDS_SECTIONS, tdsSection } from '@esmart/core/data/tdsSections';
 import { TCS_SECTIONS, partyTcsSection, tcsAskedOn, tcsRateFor, tcsSection } from '@esmart/core/data/tcsSections';
 import { documentKindLabel } from '@esmart/core/labels';
@@ -152,6 +152,8 @@ type EditorProps = {
     /** From a scanned bill: its date, the supplier's number and the lines read off it. */
     date?: string;
     supplierDocNumber?: string;
+    /** The date on the supplier's bill (a scan, or a GSTR-2B line). */
+    supplierDocDate?: string;
     lines?: { name: string; quantity: number; unitPrice: number; itemId?: string }[];
     /** The scanned image, kept on the bill. */
     attachmentIds?: string[];
@@ -309,6 +311,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       ...empty,
       date: prefill.date ?? empty.date,
       supplierDocNumber: prefill.supplierDocNumber ?? empty.supplierDocNumber,
+      supplierDocDate: prefill.supplierDocDate,
       attachmentIds: prefill.attachmentIds ?? empty.attachmentIds,
     };
     const p = prefill.partyId ? parties.find((x) => x.id === prefill.partyId) : undefined;
@@ -430,7 +433,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
   // What the person has picked or typed, to tell an untouched form from one with changes to lose.
   const entered = JSON.stringify([
-    draft.partyId, draft.date, draft.dueDate, draft.validUntil, draft.notes, draft.terms, draft.reference, draft.supplierDocNumber,
+    draft.partyId, draft.date, draft.dueDate, draft.validUntil, draft.notes, draft.terms, draft.reference, draft.supplierDocNumber, draft.supplierDocDate,
     draft.charges, draft.documentDiscountMode, draft.documentDiscountValue, draft.attachmentIds,
     draft.lines.map((l) => [l.itemId, l.name, l.description, l.quantity, l.unit, l.unitPrice.minor, l.discountMode, l.discountValue, l.taxCategoryId]),
   ]);
@@ -1087,6 +1090,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       terms: draft.terms || undefined,
       reference: draft.reference || undefined,
       supplierDocNumber: draft.supplierDocNumber || undefined,
+      supplierDocDate: SUPPLIER_DATED_KINDS.includes(kind) ? draft.supplierDocDate || undefined : undefined,
       billOfEntry: showBillOfEntry ? draft.billOfEntry : undefined,
       // Cleared (null) once the port code is taken out; left as it was on anything but an export invoice.
       shippingBill: showShippingBill
@@ -1415,6 +1419,18 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           error={validBeforeDate}
         />
       ) : null;
+    // The date on the supplier's own bill or note, which GSTR-2B shows: the 2B match reads it, so a bill
+    // entered days after it was issued still matches. Unset, the document's own date stands in.
+    const supplierDateField = SUPPLIER_DATED_KINDS.includes(kind) ? (
+      <DateField
+        label={tr(kind === 'purchaseBill' ? 'sales:editor.supplierBillDate' : 'sales:editor.supplierDocDate')}
+        value={draft.supplierDocDate ?? ''}
+        onChange={(supplierDocDate) => patch({ supplierDocDate })}
+        maximumDate={parseDate(draft.date)}
+        hint={tr('sales:editor.supplierDocDateHint')}
+        error={draft.supplierDocDate && draft.supplierDocDate > draft.date ? tr('sales:editor.supplierDocDateAfter', { date: formatDate(draft.date) }) : undefined}
+      />
+    ) : null;
     const supplierDocField = isPurchase ? (
       <TextField
         label={tr('sales:editor.supplierDocNumber')}
@@ -1681,6 +1697,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         <View style={{ gap: t.spacing.lg }}>
           {partyCard}
           {dateField}
+          {supplierDateField}
           {dueField}
           {validField}
           {supplierDocField}
@@ -1697,7 +1714,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     return (
       <View style={{ gap: t.spacing.lg }}>
         {partyCard}
-        {gridRows([dateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField])}
+        {gridRows([dateField, supplierDateField, dueField ?? validField ?? noteReasonField ?? returnReasonField, supplierDocField, referenceField])}
         {directNoteBlock}
         {supplyFold}
       </View>

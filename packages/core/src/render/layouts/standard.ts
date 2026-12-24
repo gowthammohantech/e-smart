@@ -166,7 +166,7 @@ export function standardLayout(view: DocView): string {
     <div>
       ${pos ? `<div class="cap">${bi('sales:pdf.placeOfSupply')}</div><div>${esc(pos)}</div>` : ''}
       ${doc.reference ? `<div class="cap" style="margin-top:10px">${bi('sales:pdf.reference')}</div><div>${esc(doc.reference)}</div>` : ''}
-      ${doc.supplierDocNumber ? `<div class="cap" style="margin-top:10px">${bi('sales:pdf.supplierDocument')}</div><div>${esc(doc.supplierDocNumber)}</div>` : ''}
+      ${doc.supplierDocNumber ? `<div class="cap" style="margin-top:10px">${bi('sales:pdf.supplierDocument')}</div><div>${esc(doc.supplierDocNumber)}${doc.supplierDocDate ? ` · ${esc(formatDate(doc.supplierDocDate))}` : ''}</div>` : ''}
       ${doc.currency !== (company?.baseCurrency ?? 'INR') ? `<div class="cap" style="margin-top:10px">${bi('sales:pdf.currency')}</div><div>${esc(doc.currency)} @ ${doc.exchangeRate.toFixed(4)} ${esc(company?.baseCurrency)}</div>` : ''}
     </div>
   </div>

@@ -325,6 +325,8 @@
     "addBill": "Add the Bill",
     "later": "Claim Later",
     "notOurs": "Not Ours",
+    "useDate": "Use 2B Date",
+    "dateUsed": "The bill now has the supplier's date from 2B",
     "undo": "Undo",
     "notIn2bTitle": "{{count}} bills your suppliers haven’t reported",
     "notIn2bBody": "Their credit can’t be claimed until the supplier files them. Send them the list.",

@@ -937,6 +937,7 @@ Table documents {
   valid_until date
   reference varchar(100)
   supplier_doc_number varchar(40) [note: 'supplier bill number on purchase documents']
+  supplier_doc_date date [note: 'date on the supplier bill (GSTR-2B matches on it); null = document date']
   currency char(3) [not null, ref: > currencies.code]
   exchange_rate numeric(18,8) [not null, default: 1, note: 'to company base currency']
   document_discount_mode discount_mode [not null, default: 'amount']

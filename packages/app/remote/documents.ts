@@ -38,6 +38,16 @@ export async function pdfLink(companyId: string, id: string): Promise<string> {
   return data.pdfUrl;
 }
 
+/**
+ * The date on the supplier's own bill or note (what GSTR-2B shows): set on an issued one too, since it
+ * moves no money, stock or tax. Returns the document as the server now has it.
+ */
+export async function setSupplierDocDate(companyId: string, id: string, supplierDocDate: string | null) {
+  const { data, error } = await api.PUT('/companies/{companyId}/documents/{id}/supplier-date', { params: path(companyId, id), body: { supplierDocDate } });
+  if (error || !data) throw error ?? new Error('No answer from the server');
+  return data;
+}
+
 export type SendChannel = 'email' | 'whatsapp' | 'sms';
 
 /** Emails, WhatsApps or texts the document to the party; the server moves a draft quote or an issued invoice to sent. */

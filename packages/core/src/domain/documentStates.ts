@@ -287,3 +287,5 @@ export const OPENING_KINDS: DocumentKind[] = ['openingInvoice', 'openingBill'];
 
 export const SALES_KINDS: DocumentKind[] = ['quote', 'proforma', 'salesOrder', 'delivery', 'invoice', 'salesReturn', 'creditNote', 'debitNote', 'openingInvoice'];
 export const PURCHASE_KINDS: DocumentKind[] = ['purchaseOrder', 'goodsReceipt', 'purchaseBill', 'purchaseReturn', 'supplierCreditNote', 'supplierDebitNote', 'openingBill'];
+/** What GSTR-2B lists, and so carries the date on the supplier's own document beside its own. */
+export const SUPPLIER_DATED_KINDS: DocumentKind[] = ['purchaseBill', 'supplierCreditNote', 'supplierDebitNote'];

@@ -15,6 +15,8 @@ export type DraftState = {
   validUntil?: string;
   reference: string;
   supplierDocNumber: string;
+  /** On a purchase: the date on the supplier's own bill (GSTR-2B matches on it); unset reads as `date`. */
+  supplierDocDate?: string;
   /** An import bill's bill of entry (customs IGST is its credit). */
   billOfEntry?: BusinessDocument['billOfEntry'];
   shippingBill?: BusinessDocument['shippingBill'];
@@ -123,6 +125,7 @@ export function draftFromDocument(doc: BusinessDocument): DraftState {
     validUntil: doc.validUntil,
     reference: doc.reference ?? '',
     supplierDocNumber: doc.supplierDocNumber ?? '',
+    supplierDocDate: doc.supplierDocDate,
     billOfEntry: doc.billOfEntry,
     shippingBill: doc.shippingBill,
     isdInvoice: doc.isdInvoice,

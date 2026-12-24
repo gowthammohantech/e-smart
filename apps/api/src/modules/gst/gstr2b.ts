@@ -125,7 +125,8 @@ async function billsFor(db: DbOrTx, company: CompanyRow, gstin: string, period: 
         inArray(D.branchId, branchIds),
         inArray(D.kind, ['purchaseBill', 'supplierCreditNote', 'supplierDebitNote']),
         notInArray(D.status, ['draft', 'cancelled', 'rejected']),
-        // No upper bound: a bill entered on the day it came, after the period, is still that period's.
+        // No upper bound: a bill entered on the day it came, after the period, is still that period's
+        // (its supplier's date says which period it is, and that is what the match and the chase list read).
         gte(D.date, from),
         or(isNull(D.itcClaimPeriod), eq(D.itcClaimPeriod, period)),
       ),
@@ -143,7 +144,8 @@ async function billsFor(db: DbOrTx, company: CompanyRow, gstin: string, period: 
         kind: doc.kind as BookBill['kind'],
         supplierGstin: doc.partyGstin ?? partyGstin ?? '',
         number: doc.supplierDocNumber ?? doc.number,
-        date: doc.date,
+        // 2B shows the date on the supplier's bill, not the day it was entered: that one is matched when it is known.
+        date: doc.supplierDocDate ?? doc.date,
         // An ISD invoice passes on credit alone: 2B shows no taxable value for it.
         taxableMinor: doc.isdInvoice ? 0 : Math.round(doc.taxableAmountMinor * rate),
         // 2B shows the tax on a reverse-charge supply too, though the buyer pays it.

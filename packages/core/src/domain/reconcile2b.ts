@@ -28,6 +28,7 @@ export type BookBill = {
   supplierGstin: string;
   /** The supplier's own number for it. */
   number: string;
+  /** The date on the supplier's bill (what 2B shows), else the day it was entered. */
   date: string;
   taxableMinor: number;
   /** GST charged on it (not reverse charge): what 2B would show. */
