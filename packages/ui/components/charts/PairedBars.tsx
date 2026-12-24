@@ -5,6 +5,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { seriesColor } from '../../theme/chartColors';
 import { useIsDesktop } from '../../theme/breakpoints';
 import { Text } from '../Text';
+import { ChartTooltip, type ChartTip } from './ChartTooltip';
 import { subtract, type Money } from '@esmart/core/lib/money';
 import { formatMoney } from '@esmart/core/lib/format';
 
@@ -15,7 +16,9 @@ const MAX_PAIR_BAR_WIDTH = 24;
 
 /**
  * Money in and out per period, side by side. The two series have a small legend that doubles as
- * the readout: tapping a period shows its in, out and net; the latest is shown until then.
+ * the readout: tapping a period shows its in, out and net; the latest is shown until then. Hovering
+ * a period floats the same beside the cursor (ChartTooltip). No labels under the bars: a long run of
+ * periods piled them on one another.
  */
 export function PairedBars({
   data,
@@ -35,6 +38,8 @@ export function PairedBars({
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const [selected, setSelected] = useState<number | null>(null);
+  // The period under the pointer (web): the box beside the cursor names it.
+  const [hovered, setHovered] = useState<number | null>(null);
   const desktop = useIsDesktop();
   const inColor = seriesColor(t.scheme, 0);
   const outColor = seriesColor(t.scheme, 1);
@@ -49,11 +54,25 @@ export function PairedBars({
 
   const max = Math.max(...data.flatMap((d) => [d.inflow.minor, d.outflow.minor]), 1);
   // A bar picked before the period changed may be past the end of the new data.
-  const active = selected !== null && selected < data.length ? selected : data.length - 1;
+  // The readout follows the pointer (web), else the tapped period, else the latest.
+  const active = hovered !== null && hovered < data.length ? hovered : selected !== null && selected < data.length ? selected : data.length - 1;
   const a = data[active];
   const net = subtract(a.inflow, a.outflow);
-  const plot = height - 26;
+  const plot = height - 8;
   const dense = data.length > 14;
+  const h = hovered !== null && hovered < data.length ? data[hovered] : undefined;
+  const hNet = h ? subtract(h.inflow, h.outflow) : undefined;
+  const tip: ChartTip | null =
+    h && hNet
+      ? {
+          title: h.label,
+          rows: [
+            { color: inColor, label: inLabel, value: formatMoney(h.inflow) },
+            { color: outColor, label: outLabel, value: formatMoney(h.outflow) },
+            { label: netLabel, value: formatMoney(hNet), tone: hNet.minor >= 0 ? 'good' : 'bad' },
+          ],
+        }
+      : null;
 
   const swatch = (color: string, label: string, value: Money) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -79,6 +98,7 @@ export function PairedBars({
         </Text>
       </View>
 
+      <ChartTooltip tip={tip}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: dense ? 1 : 4, height: plot }}>
         {data.map((d, i) => {
           const on = i === active;
@@ -89,6 +109,8 @@ export function PairedBars({
             <Pressable
               key={`${d.label}-${i}`}
               onPress={() => setSelected(i === selected ? null : i)}
+              onHoverIn={() => setHovered(i)}
+              onHoverOut={() => setHovered((v) => (v === i ? null : v))}
               accessibilityRole="button"
               accessibilityLabel={`${d.label}: ${inLabel} ${formatMoney(d.inflow)}, ${outLabel} ${formatMoney(d.outflow)}`}
               style={{ flex: 1, height: plot, flexDirection: 'row', alignItems: 'flex-end', justifyContent: desktop ? 'center' : undefined, gap: 1 }}
@@ -99,19 +121,7 @@ export function PairedBars({
           );
         })}
       </View>
-
-      <View style={{ flexDirection: 'row', gap: dense ? 1 : 4, marginTop: 6 }}>
-        {data.map((d, i) => (
-          <View key={`${d.label}-l-${i}`} style={{ flex: 1, alignItems: 'center' }}>
-            {/* Every label on a short series; every few on a long one. */}
-            {!dense || i % Math.ceil(data.length / 7) === 0 || i === active ? (
-              <Text variant="micro" tone={i === active ? 'default' : 'muted'} numberOfLines={1}>
-                {d.label}
-              </Text>
-            ) : null}
-          </View>
-        ))}
-      </View>
+      </ChartTooltip>
     </View>
   );
 }

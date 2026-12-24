@@ -4,6 +4,7 @@ import { Platform, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Text } from '../Text';
+import { ChartTooltip, type ChartTip } from './ChartTooltip';
 import { Money, zero } from '@esmart/core/lib/money';
 import { formatCompactMoney, formatMoney } from '@esmart/core/lib/format';
 import { seriesPalette } from '../../theme/chartColors';
@@ -44,7 +45,8 @@ function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle
  *
  * Hovering a slice or its legend row (in a browser), or pressing it, names it
  * in the centre: its share, or with `valueAs="amount"` its amount, which the
- * legend then shows too.
+ * legend then shows too. Hovering a slice also floats its name, amount and share
+ * beside the cursor (ChartTooltip).
  */
 export function DonutChart({
   slices,
@@ -125,10 +127,18 @@ export function DonutChart({
   const active = focus != null ? shown[focus] : null;
   const activePct = active ? Math.round((active.value.minor / total) * 100) : 100;
   const dim = (i: number) => (focus == null || focus === i ? 1 : 0.35);
+  // The box beside the cursor, while it is over a slice (a legend row's hover dims the ring alone).
+  const hoveredSlice = hovered != null ? shown[hovered] : undefined;
+  const tip: ChartTip | null = hoveredSlice
+    ? {
+        title: hoveredSlice.label,
+        rows: [{ color: colorAt(hovered!), value: `${formatMoney(hoveredSlice.value)} · ${Math.round((hoveredSlice.value.minor / total) * 100)}%` }],
+      }
+    : null;
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.spacing.lg }}>
-      <View>
+      <ChartTooltip tip={tip}>
         <Svg width={size} height={size}>
           <G>
             {arcs.map((a) => (
@@ -164,7 +174,7 @@ export function DonutChart({
             {active ? active.label : (centerLabel ?? tr('common:totals.total'))}
           </Text>
         </View>
-      </View>
+      </ChartTooltip>
 
       <View style={{ flex: 1, gap: 7 }}>
         {shown.map((s, i) => {

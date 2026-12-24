@@ -182,6 +182,7 @@
     "date": "Date",
     "notSet": "not set",
     "closeMenu": "Close menu",
+    "scrollMore": "Show more options",
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "backTo": "Back to {{label}}",

@@ -5,6 +5,7 @@ import Svg, { Line, Rect } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useIsDesktop } from '../../theme/breakpoints';
 import { Text } from '../Text';
+import { ChartTooltip, type ChartTip } from './ChartTooltip';
 import { Money } from '@esmart/core/lib/money';
 import { formatCompactMoney, formatMoney } from '@esmart/core/lib/format';
 
@@ -15,9 +16,10 @@ export const MAX_BAR_WIDTH = 48;
 
 /**
  * Single-series magnitude-over-time bars. One series, so no legend box — the
- * caption names it. Tapping a bar is the mobile stand-in for hover and reveals
- * the exact value; the tallest bar stays directly labelled so the chart reads
- * without interaction.
+ * caption names it. Hovering a bar floats a box beside the cursor with its period
+ * and value (ChartTooltip); tapping one names it up top, where the tallest bar is
+ * named until then. No labels under the bars: dozens of weeks left them piled on
+ * one another.
  */
 export function BarChart({
   data,
@@ -33,8 +35,8 @@ export function BarChart({
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
   const [selected, setSelected] = useState<number | null>(null);
-  // The bars' row width, for how many labels fit under it.
-  const [rowWidth, setRowWidth] = useState(0);
+  // The bar under the pointer (web): the box beside the cursor names it.
+  const [hovered, setHovered] = useState<number | null>(null);
   const desktop = useIsDesktop();
   const barColor = color ?? t.c.primary;
 
@@ -56,18 +58,22 @@ export function BarChart({
       ? data.reduce((best, d, i) => (d.value.minor > data[best].value.minor ? i : best), 0)
       : data.reduce((best, d, i) => (d.value.minor < data[best].value.minor ? i : best), 0);
   // A bar picked before the period changed may be past the end of the new data.
-  const active = selected !== null && selected < data.length ? selected : peakIndex;
-  const plotHeight = height - 26;
+  // The readout up top follows the pointer (web), else the tapped bar, else the peak.
+  const active = hovered !== null && hovered < data.length ? hovered : selected !== null && selected < data.length ? selected : peakIndex;
+  const plotHeight = height - 8;
   const usable = plotHeight - 4;
   // Where zero sits, from the top: the floor when nothing is negative.
   const zeroY = 2 + (posMax / span) * usable;
   const hasNegative = negMax > 0;
-  // Labels under the bars: with many bars a slot is a few pixels wide, so only every `step`th bar is
-  // labelled, each label at its full width centred under its bar (the picked one is named up top).
   const GAP = 2;
-  const slot = rowWidth ? (rowWidth - GAP * (data.length - 1)) / data.length : 0;
-  const labelWidth = Math.max(...data.map((d) => d.label.length)) * t.fontSize.micro * 0.62 + 8;
-  const step = slot ? Math.max(1, Math.ceil(labelWidth / (slot + GAP))) : 1;
+  const tipIndex = hovered !== null && hovered < data.length ? hovered : null;
+  const tipDatum = tipIndex !== null ? data[tipIndex] : undefined;
+  const tip: ChartTip | null = tipDatum
+    ? {
+        title: tipDatum.label,
+        rows: [{ color: tipDatum.value.minor < 0 ? t.c.bad : barColor, label: caption, value: formatMoney(tipDatum.value), tone: tipDatum.value.minor < 0 ? 'bad' : undefined }],
+      }
+    : null;
 
   return (
     <View>
@@ -87,7 +93,8 @@ export function BarChart({
         </Text>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: GAP, height: plotHeight }} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+      <ChartTooltip tip={tip}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: GAP, height: plotHeight }}>
         {/* On a desktop the bars are narrower than their slot, so the zero line runs under the whole row. */}
         {desktop && hasNegative ? (
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: zeroY, height: 1, backgroundColor: t.c.lineStrong }} />
@@ -102,6 +109,8 @@ export function BarChart({
             <Pressable
               key={`${d.label}-${i}`}
               onPress={() => setSelected(i === selected ? null : i)}
+              onHoverIn={() => setHovered(i)}
+              onHoverOut={() => setHovered((h) => (h === i ? null : h))}
               accessibilityRole="button"
               accessibilityLabel={`${d.label}: ${formatMoney(d.value)}`}
               style={{ flex: 1, height: plotHeight, justifyContent: 'flex-end', alignItems: desktop ? 'center' : undefined }}
@@ -124,30 +133,7 @@ export function BarChart({
           );
         })}
       </View>
-
-      <View style={{ height: t.fontSize.micro + 6, marginTop: 6 }}>
-        {slot
-          ? data.map((d, i) =>
-              i % step ? null : (
-                <Text
-                  key={`${d.label}-lbl-${i}`}
-                  variant="micro"
-                  tone={i === active ? 'default' : 'muted'}
-                  numberOfLines={1}
-                  style={{
-                    position: 'absolute',
-                    width: labelWidth,
-                    textAlign: 'center',
-                    // Centred under its bar, kept inside the chart at either end.
-                    left: Math.min(Math.max(0, i * (slot + GAP) + slot / 2 - labelWidth / 2), Math.max(0, rowWidth - labelWidth)),
-                  }}
-                >
-                  {d.label}
-                </Text>
-              ),
-            )
-          : null}
-      </View>
+      </ChartTooltip>
     </View>
   );
 }

@@ -462,7 +462,11 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const compose = (channel: 'email' | 'whatsapp') =>
     runRemote(async () => {
       if (channel === 'email') {
-        await Linking.openURL(await mailtoLink());
+        const url = await mailtoLink();
+        // In a browser the mail app opens from this tab. Linking opens a new one, which the browser
+        // blocks as a pop-up once the links have been fetched, or leaves blank: nothing seemed to happen.
+        if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = url;
+        else await Linking.openURL(url);
         return;
       }
       const url = await shareLink(doc.companyId, doc.id);
@@ -1942,7 +1946,8 @@ ${url}`;
       ) : null}
 
       {desktop ? (
-        <Menu anchor={actionsRect} onClose={closeActionsMenu} align="right" width={menuKind === 'status' ? 240 : 280}>
+        // Tall enough for the whole list on most screens; past that the menu shows there is more below.
+        <Menu anchor={actionsRect} onClose={closeActionsMenu} align="right" width={menuKind === 'status' ? 240 : 280} maxHeight={640}>
           {menuKind === 'status' ? (
             <>
               <MenuSection title={tr('common:documentDetail.changeStatus')} />
@@ -1979,7 +1984,7 @@ ${url}`;
       ) : null}
 
       {/* Action sheet */}
-      <Sheet visible={actionsOpen} onClose={() => setActionsOpen(false)} title={shownNumber}>
+      <Sheet visible={actionsOpen} onClose={() => setActionsOpen(false)} title={shownNumber} scrollCue>
         {actionItems.map((a, i, all) => (
           <Pressable
             key={a.label}

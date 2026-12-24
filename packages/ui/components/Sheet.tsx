@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
+import { ScrollCue, useScrollCue } from './ScrollCue';
 import { useTheme } from '../theme/ThemeProvider';
 import { DRAWER_WIDTH, FORM_MAX_WIDTH, useIsDesktop } from '../theme/breakpoints';
 import { Text } from './Text';
@@ -63,6 +64,8 @@ type Props = {
   desktopWidth?: number;
   /** Scrolled near the bottom of the body, or a body too short to scroll: a list that comes in pages asks for its next. */
   onEndReached?: () => void;
+  /** A list that runs past the sheet's foot shows it: the last row fades and an arrow points down. */
+  scrollCue?: boolean;
 };
 
 /**
@@ -89,6 +92,7 @@ export function Sheet({
   desktopAs = 'dialog',
   desktopWidth,
   onEndReached,
+  scrollCue = false,
 }: Props) {
   const t = useTheme();
   const { t: tr } = useTranslation(['common']);
@@ -97,6 +101,12 @@ export function Sheet({
   const bodyHeight = useRef(0);
   const contentHeight = useRef(0);
   const short = () => !!bodyHeight.current && !!contentHeight.current && contentHeight.current <= bodyHeight.current + 400;
+  const cue = useScrollCue();
+  const withCue = scroll && scrollCue;
+  const { reset: resetCue } = cue;
+  useEffect(() => {
+    if (!visible) resetCue();
+  }, [visible, resetCue]);
   const desktop = useIsDesktop();
   const drawer = desktop && desktopAs === 'drawer';
   const dialog = desktop && !drawer;
@@ -285,19 +295,23 @@ export function Sheet({
             // blurs the focused field, including the one a browser fires when new search results make
             // the list shorter, which took the cursor out of the search box mid-word.
             keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
+            {...(withCue ? (cue.scrollProps as object) : null)}
             {...(scroll && onEndReached
               ? {
-                  scrollEventThrottle: 100,
+                  scrollEventThrottle: withCue ? 32 : 100,
                   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+                    if (withCue) cue.scrollProps.onScroll(e);
                     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
                     if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 400) onEndReached();
                   },
                   onLayout: (e: LayoutChangeEvent) => {
+                    if (withCue) cue.scrollProps.onLayout(e);
                     bodyHeight.current = e.nativeEvent.layout.height;
                     if (short()) onEndReached();
                   },
                   // A page that doesn't fill the body leaves nothing to scroll: the next is asked for at once.
-                  onContentSizeChange: (_w: number, h: number) => {
+                  onContentSizeChange: (w: number, h: number) => {
+                    if (withCue) cue.scrollProps.onContentSizeChange(w, h);
                     contentHeight.current = h;
                     if (short()) onEndReached();
                   },
@@ -306,6 +320,12 @@ export function Sheet({
           >
             {children}
           </Body>
+          {withCue ? (
+            // Over the body's foot, above any footer: the cue's own box sits at the bottom of this one.
+            <View pointerEvents="box-none" style={{ position: 'relative', height: 0 }}>
+              <ScrollCue visible={cue.more} onPress={cue.scrollDown} />
+            </View>
+          ) : null}
 
           {footer ? (
             <View
