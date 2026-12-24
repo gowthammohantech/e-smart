@@ -109,6 +109,20 @@ function LineEditorForm({
   const [flags, setFlags] = useState<GstFlags | undefined>(line?.gst);
   // Cleared on a line that had some, it is sent as {} (plain), so the server doesn't take the item's back.
   const gst = flags || reimbursement ? { ...flags, reimbursement: reimbursement || undefined } : line?.gst ? {} : undefined;
+  // Compensation cess on top of GST, from the item when the line was added; changed for this line alone.
+  const [cess, setCess] = useState(line?.gst?.cessRate ? String(line.gst.cessRate) : '');
+  const cessApplies = !reimbursement && (flags?.supplyType ?? 'taxable') === 'taxable';
+  const changeCess = (v: string) => {
+    const clean = v.replace(/[^0-9.]/g, '');
+    // The server takes 0 to 999 percent.
+    if (Number(clean) > 999) return;
+    setCess(clean);
+    setFlags((f) => {
+      const next: GstFlags = { ...f, cessRate: Number(clean) || undefined };
+      if (!next.cessRate) delete next.cessRate;
+      return next;
+    });
+  };
   const [hsnCode, setHsnCode] = useState(line?.hsnCode ?? '');
   // The code is checked as typed (4, 6 or 8 digits): red at once if wrong, and Save line waits.
   const liveHsn = validHsn(hsnCode, { required: false });
@@ -336,6 +350,19 @@ function LineEditorForm({
           icon="percent-outline"
           disabled={taxLocked}
         />
+
+        {cessApplies ? (
+          <TextField
+            label={tr('inventory:gst.cessRate')}
+            value={cess}
+            onChangeText={changeCess}
+            placeholder="0"
+            keyboardType="decimal-pad"
+            icon="percent-outline"
+            editable={!taxLocked}
+            hint={tr('inventory:gst.cessHint')}
+          />
+        ) : null}
 
         {reimbursement ? null : (
           <SwitchField
