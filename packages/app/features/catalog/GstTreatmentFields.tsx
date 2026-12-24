@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Translate } from '@esmart/core/labels';
+import { formatPercent } from '@esmart/core/lib/format';
 import { PickerField, SwitchField, TextField } from '@esmart/ui/components/Field';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { GstFlags, ItcEligibility, ItemType, SupplyType, TaxCategory } from '@esmart/core/types';
@@ -19,6 +21,44 @@ function tidy(flags: GstFlags): GstFlags | undefined {
     ...(flags.cessRate && flags.cessRate > 0 && { cessRate: flags.cessRate }),
   };
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * A rate changed to one the item's GST type doesn't fit moves the type with it: to taxable above 0%,
+ * and at 0% to what the rate's own name says (an "Exempt" or "Non-GST" rate), else nil-rated. Kept
+ * by the form rather than the fields, so it holds while the fields are folded away.
+ */
+export function useGstRateSync(
+  value: GstFlags | undefined,
+  onChange: (v: GstFlags | undefined) => void,
+  taxCategory: Pick<TaxCategory, 'rate' | 'name'> | undefined,
+  enabled: boolean,
+) {
+  const supplyType = value?.supplyType ?? 'taxable';
+  useEffect(() => {
+    if (!enabled || !taxCategory) return;
+    const zeroRate = taxCategory.rate <= 0;
+    const set = (supply: SupplyType) => onChange(tidy({ ...(value ?? {}), supplyType: supply }));
+    if (!zeroRate && supplyType !== 'taxable') set('taxable');
+    else if (zeroRate && supplyType === 'taxable') set(/non[\s-]?gst/i.test(taxCategory.name) ? 'nonGst' : /exempt/i.test(taxCategory.name) ? 'exempt' : 'nil');
+    // Only when the rate or the type changes; the value and its setter are new each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, taxCategory?.rate, taxCategory?.name, supplyType]);
+}
+
+/** The GST treatment in a line, for its fold: only what differs from a plain taxable, creditable supply. */
+export function gstSummary(tr: Translate, value: GstFlags | undefined): string {
+  const f = value ?? {};
+  const parts = [
+    f.supplyType && f.supplyType !== 'taxable' ? tr(`inventory:gst.supply.${f.supplyType}`) : null,
+    f.reimbursement ? tr('inventory:gst.reimbursement') : null,
+    f.reverseCharge ? tr('inventory:gst.reverseCharge') : null,
+    f.cessRate ? tr('inventory:form.fold.cess', { rate: formatPercent(f.cessRate) }) : null,
+    f.capitalGoods ? tr('inventory:gst.capitalGoods') : null,
+    f.itcEligibility && f.itcEligibility !== 'eligible' ? tr(`inventory:gst.itcOption.${f.itcEligibility}`) : null,
+    f.followsHighestRate ? tr('inventory:gst.followsHighestRate') : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : tr('inventory:form.fold.gstStandard');
 }
 
 /**
@@ -49,15 +89,6 @@ export function GstTreatmentFields({
   // The types the rate allows: a rate above 0% is taxable only, and 0% is anything but taxable.
   const zeroRate = !!taxCategory && taxCategory.rate <= 0;
   const types = !taxCategory ? SUPPLY_TYPES : zeroRate ? SUPPLY_TYPES.filter((s) => s !== 'taxable') : (['taxable'] as SupplyType[]);
-  // A rate changed to one its type doesn't fit moves the type with it: to taxable above 0%, and at 0%
-  // to what the rate's own name says (an "Exempt" or "Non-GST" rate), else nil-rated.
-  useEffect(() => {
-    if (!taxCategory) return;
-    if (!zeroRate && supplyType !== 'taxable') set({ supplyType: 'taxable' });
-    else if (zeroRate && supplyType === 'taxable') set({ supplyType: /non[\s-]?gst/i.test(taxCategory.name) ? 'nonGst' : /exempt/i.test(taxCategory.name) ? 'exempt' : 'nil' });
-    // Only when the rate or the type changes; `set` is new each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taxCategory?.rate, taxCategory?.name, supplyType]);
 
   return (
     <>

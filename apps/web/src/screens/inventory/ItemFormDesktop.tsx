@@ -25,7 +25,8 @@ import { useGoBack } from '@esmart/app/navigation/useGoBack';
 import { FROM_DOCUMENT, handBack } from '@esmart/app/navigation/handBack';
 import { CustomFieldsSection, customFieldErrors, useCustomFields } from '@esmart/app/features/customFields/CustomFieldsSection';
 import type { CustomValues } from '@esmart/core/domain/customFields';
-import { GstTreatmentFields } from '@esmart/app/features/catalog/GstTreatmentFields';
+import { GstTreatmentFields, gstSummary, useGstRateSync } from '@esmart/app/features/catalog/GstTreatmentFields';
+import { FoldRow } from '@esmart/app/features/documents/FoldRow';
 import { HsnSearchSheet } from '@esmart/app/features/catalog/HsnSearchSheet';
 import type { HsnMatch } from '@esmart/app/remote/reference';
 import { taxChoice } from '@esmart/app/features/settings/taxChoice';
@@ -110,6 +111,40 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
   const takesOpeningStock = !item && type === 'goods' && trackInventory && hasInventory;
 
   const category = taxCategories.find((c) => c.id === taxCategoryId);
+  const showGst = gstRegistered || !!gst;
+  useGstRateSync(gst, setGst, category, showGst);
+  const categoryName = categoryId ? itemCategories.find((c) => c.id === categoryId)?.name : undefined;
+  const brandName = brandId ? brands.find((b) => b.id === brandId)?.name : undefined;
+  const customInvalid = customTried && Object.keys(customErrors).length > 0;
+  // In the More details fold with the retail fields on; in the panel itself without them.
+  const descriptionField = <TextField label={tr('inventory:form.description')} value={description} onChangeText={setDescription} placeholder={tr('inventory:form.descriptionHint')} multiline />;
+  const customFieldsSection = <CustomFieldsSection entity="item" values={customFields} onChange={setCustomFields} errors={customTried ? customErrors : undefined} />;
+  // What the folded details hold, in a line, while it is shut.
+  const moreSummary =
+    [sku.trim(), type === 'goods' ? barcode.trim() : '', categoryName, brandName, description.trim()]
+      .filter(Boolean)
+      .join(' · ') || tr('inventory:form.fold.moreEmpty');
+  // A product, with the stock module on, keeps its unit and stock together in one fold.
+  const stockFold = type === 'goods' && hasInventory;
+  const stockSummary = trackInventory
+    ? [
+        tr('inventory:form.fold.tracked'),
+        Number(openingStock) ? tr('inventory:form.fold.opening', { qty: `${openingStock} ${unit}` }) : '',
+        Number(reorderLevel) ? tr('inventory:form.fold.reorder', { qty: `${reorderLevel} ${unit}` }) : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : tr('inventory:form.fold.notTracked');
+  const unitField = (
+    <PickerField
+      label={tr('inventory:form.unit')}
+      value={unitLabel(unit)}
+      onPress={() => setUnitOpen(true)}
+      icon="ruler"
+      disabled={type === 'service'}
+      hint={type === 'service' ? tr('inventory:form.serviceUnitHint') : undefined}
+    />
+  );
   const sale = Number(salePrice) || 0;
   const cost = Number(purchasePrice) || 0;
   const margin = sale > 0 && cost > 0 ? ((sale - cost) / sale) * 100 : null;
@@ -219,7 +254,9 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
       />
       {/* Inset to line up with the page title and the header buttons. */}
       <ScrollView contentContainerStyle={{ paddingHorizontal: t.spacing.lg, paddingBottom: 48, gap: t.spacing.lg }} keyboardShouldPersistTaps="handled">
+        {/* The whole width of the window: no empty band on the right on a wide screen. */}
         <TwoColumns
+          fill
           main={
             <>
               <Panel title={tr('inventory:form.section.details')} subtitle={tr('inventory:form.section.detailsHint')} icon="tag-outline">
@@ -249,40 +286,98 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
                   </FieldShell>
                 </View>
                 <TextField autoFocus={!item} id="item-form-name" label={tr('inventory:form.name')} value={name} onChangeText={setName} placeholder={tr('inventory:form.namePlaceholderFull')} error={errors.name} required icon="tag-outline" />
+                {/* With the retail fields on, they fold to a line, as on the phone; it opens by itself for a field to fix.
+                    Off, only the description and the company's own fields are left: too little to fold. */}
                 {hasPos ? (
-                  <Row>
-                    <TextField
-                      label={tr('inventory:form.sku')}
-                      value={sku}
-                      onChangeText={(v) => setSku(v.toUpperCase())}
-                      placeholder={tr('inventory:form.skuHint')}
-                      autoCapitalize="characters"
-                      icon="barcode"
-                      error={errors.sku}
-                    />
-                    {type === 'goods' ? (
-                      <TextField label={tr('inventory:form.barcode')} value={barcode} onChangeText={setBarcode} placeholder={tr('inventory:form.barcodePlaceholder')} icon="barcode-scan" />
+                  <FoldRow title={tr('inventory:form.fold.more')} summary={moreSummary} open={!!errors.sku || customInvalid}>
+                    <Row>
+                      <TextField
+                        label={tr('inventory:form.sku')}
+                        value={sku}
+                        onChangeText={(v) => setSku(v.toUpperCase())}
+                        placeholder={tr('inventory:form.skuHint')}
+                        autoCapitalize="characters"
+                        icon="barcode"
+                        error={errors.sku}
+                      />
+                      {type === 'goods' ? (
+                        <TextField label={tr('inventory:form.barcode')} value={barcode} onChangeText={setBarcode} placeholder={tr('inventory:form.barcodePlaceholder')} icon="barcode-scan" />
+                      ) : null}
+                    </Row>
+                    {descriptionField}
+                    <Row>
+                      <PickerField
+                        label={tr('inventory:form.category')}
+                        value={categoryName ?? tr('inventory:form.none')}
+                        onPress={() => setCategoryOpen(true)}
+                        icon="tag-outline"
+                      />
+                      <PickerField
+                        label={tr('inventory:form.brand')}
+                        value={brandName ?? tr('inventory:form.none')}
+                        onPress={() => setBrandOpen(true)}
+                        icon="star-circle-outline"
+                      />
+                    </Row>
+                    {customFieldsSection}
+                  </FoldRow>
+                ) : (
+                  <>
+                    {descriptionField}
+                    {customFieldsSection}
+                  </>
+                )}
+                {/* A product with the stock module on keeps its unit and stock together, folded to a line; it opens by
+                    itself for a date to fix. Otherwise the unit is one field, too little to fold. */}
+                {stockFold ? (
+                  <FoldRow title={tr('inventory:form.section.unitStock')} summary={`${unitLabel(unit)} · ${stockSummary}`} open={!!errors.openingStockDate}>
+                    <Row>
+                      {unitField}
+                      <SwitchField
+                        boxed={{ on: tr('inventory:form.fold.tracked'), off: tr('inventory:form.fold.notTracked') }}
+                        label={tr('inventory:form.trackStock')}
+                        description={tr('inventory:form.trackStockHintFull')}
+                        value={trackInventory}
+                        onValueChange={setTrackInventory}
+                      />
+                    </Row>
+                    {trackInventory ? (
+                      <Row>
+                        <TextField
+                          label={tr('inventory:form.openingStock')}
+                          value={openingStock}
+                          onChangeText={(v) => setOpeningStock(v.replace(/[^0-9.]/g, ''))}
+                          placeholder="0"
+                          keyboardType="decimal-pad"
+                          editable={!item}
+                          hint={item ? tr('inventory:form.openingLocked') : undefined}
+                        />
+                        <TextField
+                          label={tr('inventory:form.reorderLevel')}
+                          value={reorderLevel}
+                          onChangeText={(v) => setReorderLevel(v.replace(/[^0-9.]/g, ''))}
+                          placeholder="0"
+                          keyboardType="decimal-pad"
+                          hint={tr('inventory:form.reorderHint')}
+                        />
+                        {takesOpeningStock ? (
+                          <DateField
+                            label={tr('inventory:form.openingStockDate')}
+                            value={openingStockDate}
+                            onChange={setOpeningStockDate}
+                            maximumDate={new Date()}
+                            error={errors.openingStockDate}
+                            hint={tr('inventory:form.openingStockDateHint')}
+                          />
+                        ) : item?.openingStockDate ? (
+                          <TextField label={tr('inventory:form.openingStockDate')} value={formatDate(item.openingStockDate)} editable={false} icon="calendar" />
+                        ) : null}
+                      </Row>
                     ) : null}
-                  </Row>
-                ) : null}
-                <TextField label={tr('inventory:form.description')} value={description} onChangeText={setDescription} placeholder={tr('inventory:form.descriptionHint')} multiline />
-                {hasPos ? (
-                  <Row>
-                    <PickerField
-                      label={tr('inventory:form.category')}
-                      value={itemCategories.find((c) => c.id === categoryId)?.name ?? tr('inventory:form.none')}
-                      onPress={() => setCategoryOpen(true)}
-                      icon="tag-outline"
-                    />
-                    <PickerField
-                      label={tr('inventory:form.brand')}
-                      value={brands.find((b) => b.id === brandId)?.name ?? tr('inventory:form.none')}
-                      onPress={() => setBrandOpen(true)}
-                      icon="star-circle-outline"
-                    />
-                  </Row>
-                ) : null}
-                <CustomFieldsSection entity="item" values={customFields} onChange={setCustomFields} errors={customTried ? customErrors : undefined} />
+                  </FoldRow>
+                ) : (
+                  unitField
+                )}
               </Panel>
 
               <Panel title={tr('inventory:form.section.pricing')} subtitle={tr('inventory:form.section.pricingHint')} icon="currency-inr">
@@ -313,7 +408,11 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
                     <Button title={tr('inventory:form.hsnSearch')} variant="ghost" size="sm" icon="magnify" onPress={() => setHsnOpen(true)} style={{ alignSelf: 'flex-start' }} />
                   </View>
                 </Row>
-                {gstRegistered || gst ? <GstTreatmentFields value={gst} onChange={setGst} type={type} taxCategory={category} /> : null}
+                {showGst ? (
+                  <FoldRow title={tr('inventory:form.fold.gst')} summary={gstSummary(tr, gst)}>
+                    <GstTreatmentFields value={gst} onChange={setGst} type={type} taxCategory={category} />
+                  </FoldRow>
+                ) : null}
               </Panel>
             </>
           }
@@ -333,60 +432,6 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
                   tone={margin === null ? undefined : margin >= 0 ? 'good' : 'bad'}
                 />
                 <SummaryRow label={tr('common:table.tax')} value={category ? formatPercent(category.rate) : '—'} />
-              </Panel>
-
-              <Panel title={tr(hasInventory ? 'inventory:form.section.unitStock' : 'inventory:form.section.unit')} icon="package-variant-closed">
-                <PickerField
-                  label={tr('inventory:form.unit')}
-                  value={unitLabel(unit)}
-                  onPress={() => setUnitOpen(true)}
-                  icon="ruler"
-                  disabled={type === 'service'}
-                  hint={type === 'service' ? tr('inventory:form.serviceUnitHint') : undefined}
-                />
-                {type === 'goods' && hasInventory ? (
-                  <>
-                    <SwitchField
-                      label={tr('inventory:form.trackStock')}
-                      description={tr('inventory:form.trackStockHintFull')}
-                      value={trackInventory}
-                      onValueChange={setTrackInventory}
-                    />
-                    {trackInventory ? (
-                      <Row>
-                        <TextField
-                          label={tr('inventory:form.openingStock')}
-                          value={openingStock}
-                          onChangeText={(v) => setOpeningStock(v.replace(/[^0-9.]/g, ''))}
-                          placeholder="0"
-                          keyboardType="decimal-pad"
-                          editable={!item}
-                          hint={item ? tr('inventory:form.openingLocked') : undefined}
-                        />
-                        <TextField
-                          label={tr('inventory:form.reorderLevel')}
-                          value={reorderLevel}
-                          onChangeText={(v) => setReorderLevel(v.replace(/[^0-9.]/g, ''))}
-                          placeholder="0"
-                          keyboardType="decimal-pad"
-                          hint={tr('inventory:form.reorderHint')}
-                        />
-                      </Row>
-                    ) : null}
-                    {takesOpeningStock ? (
-                      <DateField
-                        label={tr('inventory:form.openingStockDate')}
-                        value={openingStockDate}
-                        onChange={setOpeningStockDate}
-                        maximumDate={new Date()}
-                        error={errors.openingStockDate}
-                        hint={tr('inventory:form.openingStockDateHint')}
-                      />
-                    ) : item?.openingStockDate && trackInventory ? (
-                      <TextField label={tr('inventory:form.openingStockDate')} value={formatDate(item.openingStockDate)} editable={false} icon="calendar" />
-                    ) : null}
-                  </>
-                ) : null}
               </Panel>
             </>
           }
