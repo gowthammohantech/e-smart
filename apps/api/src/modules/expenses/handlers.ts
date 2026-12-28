@@ -16,6 +16,7 @@ import { ApiError, conflict, notFound, planUpgradeRequired, preconditionFailed, 
 import { keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import { recordChange, type DbOrTx } from '../../lib/audit';
+import { refKey, Seen } from '../../lib/sameRecord';
 import { newId } from '../../lib/ids';
 import { categoryOn } from '../../lib/taxRates';
 import { assignNumber } from '../../lib/numbering';
@@ -28,6 +29,23 @@ import { costCentreIssues } from '../books/costCentres';
 export { materializeRecurringExpenses } from './engine';
 
 const E = schema.expenses;
+
+type ExpenseLike = { date: string; categoryId: string; amount: { minor: number }; reference?: string | null; notes?: string | null };
+/** What makes two expenses the same one: the day, the category, the amount, the reference and the notes. */
+const expenseKey = (e: ExpenseLike) => `${e.date}|${e.categoryId}|${e.amount.minor}|${refKey(e.reference)}|${refKey(e.notes)}`;
+
+/** How many expenses the books hold under each key, among the categories and days of an import batch. */
+async function expensesHeld(db: DbOrTx, companyId: string, batch: ExpenseLike[]): Promise<Seen> {
+  const held = new Seen();
+  if (!batch.length) return held;
+  const dates = batch.map((e) => e.date).sort();
+  const rows = await db
+    .select({ date: E.date, categoryId: E.categoryId, amountMinor: E.amountMinor, reference: E.reference, notes: E.notes })
+    .from(E)
+    .where(and(eq(E.companyId, companyId), inArray(E.categoryId, [...new Set(batch.map((e) => e.categoryId))]), gte(E.date, dates[0]), lte(E.date, dates[dates.length - 1])));
+  for (const r of rows) held.add(expenseKey({ ...r, amount: { minor: r.amountMinor } }));
+  return held;
+}
 type AnyCtx = Pick<Ctx<'getExpense'>, 'company' | 'user' | 'db' | 'now'>;
 
 /** An expense in the caller's company and branches, or 404. */
@@ -310,14 +328,20 @@ export const expensesHandlers = defineHandlers({
    */
   async importExpenses(ctx) {
     const { expenses, dryRun } = ctx.body;
-    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
+    type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
     const results: Result[] = [];
     const issuesOf = (err: unknown): Issue[] =>
       err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This expense couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
     class DryRun extends Error {}
+    // One the books already hold is skipped, so a batch sent again after its answer was lost saves nothing twice.
+    const held = await expensesHeld(ctx.db, ctx.company.id, expenses);
     try {
       await ctx.db.transaction(async (tx) => {
         for (const [index, body] of expenses.entries()) {
+          if (held.take(expenseKey(body))) {
+            results.push({ index, status: 'duplicate', issues: [{ field: '', message: 'An expense like this (same day, category, amount, reference and notes) is already in the books.', severity: 'warning' }] });
+            continue;
+          }
           try {
             const row = await tx.transaction(async (sp) => {
               assertPeriodOpen(ctx.company, body.date);
@@ -352,8 +376,8 @@ export const expensesHandlers = defineHandlers({
       if (!(err instanceof DryRun)) throw err;
     }
     results.sort((a, b) => a.index - b.index);
-    const created = results.filter((r) => r.status === 'created').length;
-    return { created, invalid: results.length - created, results };
+    const count = (s: Result['status']) => results.filter((r) => r.status === s).length;
+    return { created: count('created'), skipped: count('duplicate'), invalid: count('invalid'), results };
   },
 
   async getExpense(ctx) {

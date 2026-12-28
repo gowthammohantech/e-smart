@@ -1242,7 +1242,7 @@ export interface paths {
         put?: never;
         /**
          * Read what the business's plan can use from the platform they are moving from
-         * @description Reads, without changing anything there, the records the company's plan can hold (on Free: customers, items and sales invoices) and returns them as sheets laid out like the Migrator's own templates, so the same review and import steps handle them. Where a kind of record could be saved in more than one way (an invoice as an opening balance or as a normal invoice) each way is a `target` and the person chooses.
+         * @description Reads, without changing anything there, the records the company's plan can hold (on Free: customers, items and sales invoices) and returns them as sheets laid out like the Migrator's own templates, so the same review and import steps handle them. Where a kind of record could be saved in more than one way (an invoice as an opening balance or as a normal invoice) each way is a `target` and the person chooses. Documents come a page at a time, however many there are: a dataset with more has `next`, and asking again with `dataset` and `cursor` returns that dataset alone, with its next page.
          */
         post: operations["extractMigrationSource"];
         delete?: never;
@@ -1640,7 +1640,7 @@ export interface paths {
         put?: never;
         /**
          * Create many documents in one call, as a migration does
-         * @description Each item is exactly what `createDocument` takes, and goes through the same checks and the same totals, so a document made here is the same as one made there. The difference is the cost: the batch is written in one transaction, in a few statements, where creating them one by one takes a request and a transaction each. A document the checks refuse is left out with its reasons and the rest go in; if the database itself refuses something, the batch is retried one document at a time so only that one is lost. A draft takes no number; a finalised one is made the same way as `createDocument` makes it, one after another. With `dryRun` nothing is written.
+         * @description Each item is exactly what `createDocument` takes, and goes through the same checks and the same totals, so a document made here is the same as one made there. The difference is the cost: the batch is written in one transaction, in a few statements, where creating them one by one takes a request and a transaction each. A document the checks refuse is left out with its reasons and the rest go in; if the database itself refuses something, the batch is retried one document at a time so only that one is lost. A draft takes no number; a finalised one is made the same way as `createDocument` makes it, one after another. A document with a `reference` (or a bill's `supplierDocNumber`) that the books already hold for the same party and kind, or that came earlier in the batch, is left out as a `duplicate`, so a batch sent again after its answer was lost saves nothing twice. With `dryRun` nothing is written.
          */
         post: operations["importDocuments"];
         delete?: never;
@@ -2538,7 +2538,7 @@ export interface paths {
         put?: never;
         /**
          * Record many payments in one call, as a migration does
-         * @description Each item is exactly what `createPayment` takes and goes through the same checks, the same account rules (an account cannot go below zero) and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused payment costs only itself. Money in is saved before money out. A payment held for approval is reported as refused with that reason. With `dryRun` nothing is written.
+         * @description Each item is exactly what `createPayment` takes and goes through the same checks, the same account rules (an account cannot go below zero) and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused payment costs only itself. Money in is saved before money out. A payment held for approval is reported as refused with that reason. A payment the books already hold (same direction, day, contact, amount and reference, counted, so two real ones alike are both kept) is left out as a `duplicate`, so a batch sent again after its answer was lost saves nothing twice. With `dryRun` nothing is written.
          */
         post: operations["importPayments"];
         delete?: never;
@@ -2950,7 +2950,7 @@ export interface paths {
         put?: never;
         /**
          * Record many expenses in one call, as a migration does
-         * @description Each item is exactly what `createExpense` takes and goes through the same checks, the same account rule and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused expense costs only itself. With `dryRun` nothing is written.
+         * @description Each item is exactly what `createExpense` takes and goes through the same checks, the same account rule and the same numbering; they are written in one transaction, each in a savepoint of its own, so one refused expense costs only itself. An expense the books already hold (same day, category, amount, reference and notes, counted) is left out as a `duplicate`, so a batch sent again after its answer was lost saves nothing twice. With `dryRun` nothing is written.
          */
         post: operations["importExpenses"];
         delete?: never;
@@ -6804,6 +6804,12 @@ export interface components {
         MigrationExtractRequest: {
             /** @description The `id` of an account from `connectMigrationSource` */
             connection: string;
+            /** @description Asks for the next page of one dataset only: the `id` of a dataset that came back with `next` */
+            dataset?: string;
+            /** @description With `dataset`: the `next` it came back with */
+            cursor?: string;
+            /** @description Only how many records each dataset holds, as after an import to reconcile against: every dataset comes back with its `count` and no sheets, previews or pages */
+            countsOnly?: boolean;
         };
         MigrationSheet: {
             name: string;
@@ -6845,6 +6851,8 @@ export interface components {
             };
             /** @description Ways to save it. One means no choice; several mean the person chooses, and the first is the suggestion. Empty when the plan does not include it (see `access`). */
             targets: components["schemas"]["MigrationTarget"][];
+            /** @description There is more: the targets' sheets hold one page of the records, and `count` is all of them. Ask again with this dataset's `id` and this as the `cursor` for the next page, whose sheets carry the rows after these (header included), until a page comes back without `next`. */
+            next?: string;
         };
         MigrationExtract: {
             source: string;
@@ -11860,11 +11868,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         created?: number;
+                        /** @description Records already in the books, left out */
+                        skipped?: number;
                         invalid?: number;
                         results?: {
                             index?: number;
                             /** @enum {string} */
-                            status?: "created" | "invalid";
+                            status?: "created" | "duplicate" | "invalid";
                             id?: string;
                             number?: string;
                             issues?: components["schemas"]["ComplianceIssue"][];
@@ -13421,11 +13431,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         created?: number;
+                        /** @description Records already in the books, left out */
+                        skipped?: number;
                         invalid?: number;
                         results?: {
                             index?: number;
                             /** @enum {string} */
-                            status?: "created" | "invalid";
+                            status?: "created" | "duplicate" | "invalid";
                             id?: string;
                             number?: string;
                             issues?: components["schemas"]["ComplianceIssue"][];
@@ -14139,11 +14151,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         created?: number;
+                        /** @description Records already in the books, left out */
+                        skipped?: number;
                         invalid?: number;
                         results?: {
                             index?: number;
                             /** @enum {string} */
-                            status?: "created" | "invalid";
+                            status?: "created" | "duplicate" | "invalid";
                             id?: string;
                             number?: string;
                             issues?: components["schemas"]["ComplianceIssue"][];

@@ -8,12 +8,30 @@ import { ApiError, invalid, notFound, type Issue } from '../../http/errors';
 import { keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import type { DbOrTx } from '../../lib/audit';
+import { refKey, Seen } from '../../lib/sameRecord';
 import { deletePayment, assertDirectionAllowed, linkPaymentAttachments, writePayment } from './engine';
 import { assertEditWithinLimit, holdIfOverLimit, requestInput } from './requests';
 import { receiptHtml } from './receipt';
 import { paymentsToWire, type PaymentRow } from './wire';
 
 const PAY = schema.payments;
+
+type PaymentLike = { direction: string; date: string; partyId: string; amount: { minor: number }; reference?: string | null };
+/** What makes two payments the same one: the way it went, the day, the contact, the amount and the reference. */
+const paymentKey = (p: PaymentLike) => `${p.direction}|${p.date}|${p.amount.minor}|${p.partyId}|${refKey(p.reference)}`;
+
+/** How many payments the books hold under each key, among the contacts and days of an import batch. */
+async function paymentsHeld(db: DbOrTx, companyId: string, batch: PaymentLike[]): Promise<Seen> {
+  const held = new Seen();
+  if (!batch.length) return held;
+  const dates = batch.map((p) => p.date).sort();
+  const rows = await db
+    .select({ direction: PAY.direction, date: PAY.date, partyId: PAY.partyId, amountMinor: PAY.amountMinor, reference: PAY.reference })
+    .from(PAY)
+    .where(and(eq(PAY.companyId, companyId), inArray(PAY.partyId, [...new Set(batch.map((p) => p.partyId))]), gte(PAY.date, dates[0]), lte(PAY.date, dates[dates.length - 1])));
+  for (const r of rows) held.add(paymentKey({ ...r, amount: { minor: r.amountMinor } }));
+  return held;
+}
 type AnyCtx = Pick<Ctx<'getPayment'>, 'company' | 'user' | 'db' | 'now' | 'deps'>;
 
 /** A payment in the caller's company, or 404. Payments made need the payables module. */
@@ -129,15 +147,21 @@ export const paymentsHandlers = defineHandlers({
    */
   async importPayments(ctx) {
     const { payments, dryRun } = ctx.body;
-    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
+    type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; number?: string; issues?: Issue[] };
     const results: Result[] = [];
     const issuesOf = (err: unknown): Issue[] =>
       err instanceof ApiError ? ((err.extra.issues as Issue[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This payment couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
     class DryRun extends Error {}
     const order = payments.map((body, index) => ({ body, index })).sort((a, b) => Number(a.body.direction === 'paid') - Number(b.body.direction === 'paid') || a.index - b.index);
+    // One the books already hold is skipped, so a batch sent again after its answer was lost saves nothing twice.
+    const held = await paymentsHeld(ctx.db, ctx.company.id, payments);
     try {
       await ctx.db.transaction(async (tx) => {
         for (const { body, index } of order) {
+          if (held.take(paymentKey(body))) {
+            results.push({ index, status: 'duplicate', issues: [{ field: '', message: 'A payment like this (same day, contact, amount and reference) is already in the books.', severity: 'warning' }] });
+            continue;
+          }
           try {
             assertDirectionAllowed(ctx.company, body.direction, !!body.refundOf);
             assertReceiptApplied(inputOf(body));
@@ -159,8 +183,8 @@ export const paymentsHandlers = defineHandlers({
       if (!(err instanceof DryRun)) throw err;
     }
     results.sort((a, b) => a.index - b.index);
-    const created = results.filter((r) => r.status === 'created').length;
-    return { created, invalid: results.length - created, results };
+    const count = (s: Result['status']) => results.filter((r) => r.status === s).length;
+    return { created: count('created'), skipped: count('duplicate'), invalid: count('invalid'), results };
   },
 
   async getPayment(ctx) {

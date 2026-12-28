@@ -3,10 +3,10 @@ import { guessJournalColumns, journalsFromCsv, type JournalField } from '@esmart
 import { unitCodeOf } from '@esmart/core/domain/itemImport';
 import { isValidGstin, normalizeGstin } from '@esmart/core/domain/gstin';
 import { fromMajor, money, toMajor, type Money } from '@esmart/core/lib/money';
-import { api, errorMessage } from './api';
+import { api } from './api';
 import { chartNow, isPendingRate } from './masters';
 import { findParty, missingParty, loadAccounts, loadCategories, loadItems, loadParties, loadOpenDocuments, documentChecker, loadExpenseCounts, loadPaymentCounts, partyKey, takeMatch, type AccountRef, type ItemRef } from './lookups';
-import { col, emptyResult, inChunks, norm, pool, shape, STOPPED_MESSAGE, stopped, tally, tick, toIsoDate, withoutExamples, type Ctx, type Entity, type Env, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
+import { col, emptyResult, inChunks, keyed, norm, shape, tally, toIsoDate, withoutExamples, type Ctx, type Entity, type Env, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
 
 const get = (row: string[], mapping: Mapping, key: string) => (mapping[key] !== undefined ? (row[mapping[key]!] ?? '').trim() : '');
 const inr = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -269,8 +269,8 @@ function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' 
     },
     async send(values, dryRun, env): Promise<SendResult> {
       const recs = values as DocRecord[];
-      const [parties, items] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId)]);
-      const inBooks = await documentChecker(env.companyId, cfg.kind);
+      // What the business has, read side by side: none of these waits on another.
+      const [parties, items, inBooks] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId), documentChecker(env.companyId, cfg.kind)]);
       const status = !draftOnly && env.options.save === 'issue' ? 'issued' : 'draft';
       const itemBy = new Map<string, ItemRef>();
       for (const i of items) {
@@ -475,65 +475,41 @@ const methodOf = (raw: string) => (raw ? (METHOD_WORDS.find(([re]) => re.test(no
 
 /** How many records go to the server in one call. */
 const PER_CALL = 100;
-type Kind = 'documents' | 'payments' | 'expenses';
-const ROUTES: Record<Kind, { bulk: string; one: string; alongside: number }> = {
-  documents: { bulk: '/companies/{companyId}/documents/import', one: '/companies/{companyId}/documents', alongside: 8 },
-  payments: { bulk: '/companies/{companyId}/payments/import', one: '/companies/{companyId}/payments', alongside: 4 },
-  expenses: { bulk: '/companies/{companyId}/expenses/import', one: '/companies/{companyId}/expenses', alongside: 4 },
+/**
+ * Drafts go more to a call: the server writes them together, a hundred to a transaction, so a bigger call is the same
+ * writes with fewer round trips. An issued document is written on its own either way, so those keep `PER_CALL`.
+ */
+export const DRAFTS_PER_CALL = 250;
+/** The batch size for these records: drafts only, more to a call; anything else, `PER_CALL`. */
+export const perCall = (kind: Kind, todo: { body: unknown }[]) => (kind === 'documents' && todo.length > 0 && todo.every((p) => (p.body as { status?: string }).status === 'draft') ? DRAFTS_PER_CALL : PER_CALL);
+export type Kind = 'documents' | 'payments' | 'expenses';
+const ROUTES: Record<Kind, string> = {
+  documents: '/companies/{companyId}/documents/import',
+  payments: '/companies/{companyId}/payments/import',
+  expenses: '/companies/{companyId}/expenses/import',
 };
-/** Set once a server turns out not to know a bulk call (an older one), so the rest go one at a time without asking again. */
-const bulkKnown: Partial<Record<Kind, boolean>> = {};
 
 /**
- * Saves documents, payments or expenses. A server that has the bulk call takes them a hundred at a time, written
- * together; one that has not (an older server), or a call that fails as a whole, gets them one at a time as before.
- * Whatever the way, each record's outcome lands in `results` at its own index, so one refused record costs only itself.
- * The order given is kept: money in goes before money out.
+ * Saves documents, payments or expenses a hundred at a time, by the same rules as every other sheet (`inChunks`):
+ * a batch keeps its Idempotency-Key for every try, a batch the server refuses is split until the rows at fault are
+ * alone, and a server that cannot be reached is waited for, never answered by splitting. The server leaves out what
+ * the books already hold, so a batch that reaches it twice saves nothing twice. Each record's outcome lands in
+ * `results` at its own index. The order given is kept: money in goes before money out.
  */
 async function saveMany(kind: Kind, companyId: string, todo: { index: number; body: unknown }[], results: Outcome[]): Promise<void> {
-  const route = ROUTES[kind];
-  const oneByOne = (items: { index: number; body: unknown }[]) =>
-    pool(
-      items,
-      route.alongside,
-      async (p) => {
-        try {
-          await api().POST(route.one as never, { params: { path: { companyId } }, body: p.body } as never);
-        } catch (err) {
-          results[p.index] = { index: p.index, status: 'invalid', message: errorMessage(err) };
-        }
-        tick(1);
-      },
-      (p) => void (results[p.index] = { index: p.index, status: 'invalid', message: STOPPED_MESSAGE }),
-    );
-  const steps: { index: number; body: unknown }[][] = [];
-  for (let at = 0; at < todo.length; at += PER_CALL) steps.push(todo.slice(at, at + PER_CALL));
-  for (const step of steps) {
-    if (stopped()) {
-      for (const p of step) results[p.index] = { index: p.index, status: 'invalid', message: STOPPED_MESSAGE };
-      continue;
-    }
-    if (bulkKnown[kind] === false) {
-      await oneByOne(step);
-      continue;
-    }
-    try {
-      const res = (await api().POST(route.bulk as never, { params: { path: { companyId } }, body: { [kind]: step.map((p) => p.body) } } as never)) as { data?: unknown; error?: unknown; response?: Response };
-      if (!res.data) {
-        if (res.response?.status === 404) bulkKnown[kind] = false;
-        throw res.error ?? new Error('No answer from the server');
-      }
-      bulkKnown[kind] = true;
-      const answers = (res.data as { results?: { index: number; status: string; issues?: { message?: string }[] }[] }).results ?? [];
-      for (const a of answers) {
-        const mine = step[a.index];
-        if (!mine) continue;
-        if (a.status !== 'created') results[mine.index] = { index: mine.index, status: 'invalid', message: (a.issues ?? []).map((i) => i.message).filter(Boolean).join(' · ') || 'The server could not accept this one.' };
-      }
-      tick(step.length);
-    } catch {
-      await oneByOne(step);
-    }
+  const sent = await inChunks(
+    todo,
+    async (step, key) => {
+      const res = (await api().POST(ROUTES[kind] as never, { params: { path: { companyId } }, body: { [kind]: step.map((p) => p.body) }, ...keyed(key) } as never)) as { data?: unknown; error?: unknown };
+      if (!res.data) throw res.error ?? new Error('No answer from the server');
+      return shape(res.data as never);
+    },
+    perCall(kind, todo),
+  );
+  for (const r of sent.results) {
+    const mine = todo[r.index];
+    if (!mine || r.status === 'created') continue;
+    results[mine.index] = { index: mine.index, status: r.status, message: r.message ?? (r.status === 'duplicate' ? 'Already in the books.' : 'The server could not accept this one.'), ...(r.retry && { retry: true }) };
   }
 }
 
@@ -578,10 +554,9 @@ async function applyToDocuments(companyId: string, live: { index: number; body: 
   // Only the side a payment is on: a business without Purchases cannot list bills, and has no payments made to settle them.
   const empty = new Map<string, { id: string; outstandingMinor: number }>();
   const sides = new Set(wanted.map((t) => (t.body.direction === 'paid' ? 'paid' : 'received')));
-  const open = {
-    received: sides.has('received') ? await loadOpenDocuments(companyId, 'invoice') : empty,
-    paid: sides.has('paid') ? await loadOpenDocuments(companyId, 'purchaseBill') : empty,
-  };
+  // Both sides read side by side: neither waits on the other.
+  const [received, paid] = await Promise.all([sides.has('received') ? loadOpenDocuments(companyId, 'invoice') : empty, sides.has('paid') ? loadOpenDocuments(companyId, 'purchaseBill') : empty]);
+  const open = { received, paid };
   const left = new Map<string, number>();
   for (const t of wanted) {
     const direction = t.body.direction === 'paid' ? 'paid' : 'received';
@@ -679,9 +654,9 @@ export const PAYMENTS: Entity = {
   },
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as PaymentRecord[];
-    const [parties, accounts] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId)]);
     const dates = recs.map((r) => r.date).sort();
-    const inBooks = dates.length ? await loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : new Map<string, number>();
+    // What the business has, read side by side: none of these waits on another.
+    const [parties, accounts, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), dates.length ? loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
     const results: Outcome[] = [];
     const against = new Map<number, PaymentRecord['against']>();
     const todo: { index: number; body: Record<string, unknown> }[] = [];
@@ -838,9 +813,9 @@ export const EXPENSES: Entity = {
   },
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as ExpenseRecord[];
-    const [parties, accounts, categories] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), loadCategories(env.companyId)]);
     const dates = recs.map((r) => r.date).sort();
-    const inBooks = dates.length ? await loadExpenseCounts(env.companyId, dates[0], dates[dates.length - 1]) : new Map<string, number>();
+    // What the business has, read side by side: none of these waits on another.
+    const [parties, accounts, categories, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), loadCategories(env.companyId), dates.length ? loadExpenseCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
     const categoryId = new Map(categories.map((c) => [norm(c.name), c.id]));
     const results: Outcome[] = [];
     const todo: { index: number; rec: ExpenseRecord; account: AccountRef; method: string }[] = [];
@@ -869,15 +844,23 @@ export const EXPENSES: Entity = {
     for (const [index, why] of overdrawn(env, todo.map((t) => ({ index: t.index, account: t.account, out: true, minor: t.rec.amount.minor, date: t.rec.date })))) results[index] = { index, status: 'invalid', message: why };
     if (!dryRun) {
       // Categories the business does not have yet, added once each before the expenses that use them.
-      for (const name of new Set(todo.filter((t) => !categoryId.has(norm(t.rec.category))).map((t) => t.rec.category.trim()))) {
-        if (categoryId.has(norm(name))) continue;
-        try {
-          const made = await api().POST('/companies/{companyId}/expense-categories', { params: { path: { companyId: env.companyId } }, body: { name } as never });
+      const missing = new Map<string, string>();
+      for (const t of todo) if (!categoryId.has(norm(t.rec.category)) && !missing.has(norm(t.rec.category))) missing.set(norm(t.rec.category), t.rec.category.trim());
+      const names = [...missing.values()];
+      const added = await inChunks(
+        names,
+        async ([name], key) => {
+          const made = await api().POST('/companies/{companyId}/expense-categories', { params: { path: { companyId: env.companyId } }, body: { name } as never, ...keyed(key) });
           const id = (made.data as { id?: string } | undefined)?.id;
           if (id) categoryId.set(norm(name), id);
-        } catch (err) {
-          for (const t of todo.filter((x) => norm(x.rec.category) === norm(name))) results[t.index] = { index: t.index, status: 'invalid', message: `The category ${name} could not be added: ${errorMessage(err)}` };
-        }
+          return tally([{ index: 0, status: 'created' }]);
+        },
+        1,
+      );
+      for (const r of added.results) {
+        if (r.status === 'created') continue;
+        const name = names[r.index];
+        for (const t of todo.filter((x) => norm(x.rec.category) === norm(name))) results[t.index] = { index: t.index, status: 'invalid', message: `The category ${name} could not be added: ${r.message}` };
       }
       const live = todo.filter((t) => results[t.index].status === 'created');
       await saveMany(
@@ -995,8 +978,8 @@ export const OPENINGS: Entity = {
   },
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as OpeningRecord[];
-    const res = await inChunks(recs, async (chunk) => {
-      const { data, error } = await api().POST('/companies/{companyId}/documents/openings/import', { params: { path: { companyId: env.companyId } }, body: { rows: chunk as never, dryRun } });
+    const res = await inChunks(recs, async (chunk, key) => {
+      const { data, error } = await api().POST('/companies/{companyId}/documents/openings/import', { params: { path: { companyId: env.companyId } }, body: { rows: chunk as never, dryRun }, ...keyed(key) });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
     }, dryRun ? 500 : 50, dryRun ? 4 : 1);
@@ -1114,8 +1097,9 @@ export const JOURNALS: Entity = {
     }
     const sent = await inChunks(
       todo.map((t) => t.j),
-      async (chunk) => {
+      async (chunk, key) => {
         const { data, error } = await api().POST('/companies/{companyId}/vouchers/import', {
+          ...keyed(key),
           params: { path: { companyId: env.companyId } },
           body: {
             dryRun,
@@ -1133,6 +1117,8 @@ export const JOURNALS: Entity = {
         return shape(data as never);
       },
       500,
+      // A check writes nothing, so a few batches can be asked about at once, as for contacts and items; an import goes in order.
+      dryRun ? 4 : 1,
     );
     for (const r of sent.results) {
       const at = todo[r.index]?.index;

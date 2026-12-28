@@ -1,10 +1,13 @@
 import { cleanAmount, matchColumns } from '@esmart/core/lib/csv';
 import { stateCodeOf } from '@esmart/core/domain/partyImport';
 import { fromMajor, type Money } from '@esmart/core/lib/money';
-import { api, errorMessage } from './api';
+import { api } from './api';
 import { readChart } from './business';
 import { all } from './lookups';
-import { col, norm, pool, STOPPED_MESSAGE, tally, tick, toIsoDate, withoutExamples, type Ctx, type Entity, type EntityId, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
+import { col, keyed, norm, saveEach, tally, toIsoDate, withoutExamples, type Ctx, type Entity, type EntityId, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
+
+/** Masters are separate records, one call each: this many go at once. Ones that sit under another go one at a time, in order. */
+export const MASTERS_ALONGSIDE = 8;
 
 /* ------------------------------------------------------------------------------------------------
  * The smaller things Smart keeps beside contacts, items and documents: item categories and brands, vehicles and
@@ -94,21 +97,15 @@ function master<R extends object>(m: Master<R>): Entity {
         todo.push({ index, rec });
       }
       if (!dryRun) {
-        const post = async ({ index, rec }: { index: number; rec: R }) => {
-          try {
-            const saved = (await api().POST(m.post.path as never, { params: { path: { companyId: env.companyId } }, body: m.post.body(rec, { companyId: env.companyId, ctx: env.ctx }) } as never)) as { data?: Record<string, unknown> };
-            m.after?.(rec, saved.data);
-          } catch (err) {
-            results[index] = { index, status: 'invalid', message: errorMessage(err) };
-          }
-          tick(1);
+        const post = async ({ rec }: { index: number; rec: R }, key: string) => {
+          const saved = (await api().POST(m.post.path as never, { params: { path: { companyId: env.companyId } }, body: m.post.body(rec, { companyId: env.companyId, ctx: env.ctx }), ...keyed(key) } as never)) as { data?: Record<string, unknown> };
+          m.after?.(rec, saved.data);
         };
-        const stop = ({ index }: { index: number }) => void (results[index] = { index, status: 'invalid', message: STOPPED_MESSAGE });
         if (m.order) {
           // One that sits under another goes after it, so they are sent one at a time in that order.
           const byRec = new Map(todo.map((t) => [t.rec, t]));
-          for (const rec of m.order(todo.map((t) => t.rec))) await pool([byRec.get(rec)!], 1, post, stop);
-        } else await pool(todo, 4, post, stop);
+          await saveEach(m.order(todo.map((t) => t.rec)).map((rec) => byRec.get(rec)!), post, results, 1);
+        } else await saveEach(todo, post, results, MASTERS_ALONGSIDE);
         await m.finished?.({ companyId: env.companyId, ctx: env.ctx });
       }
       return tally(results);
@@ -624,9 +621,12 @@ export const BUDGETS: Entity = {
   },
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as BudgetRecord[];
-    const there = await all<Record<string, unknown>>(async (cursor) => ((await api().GET('/companies/{companyId}/budgets' as never, { params: { path: { companyId: env.companyId }, query: { limit: 200, cursor } } } as never)) as { data?: Page }).data);
+    // The budgets already there and the chart, read side by side: neither waits on the other.
+    const [there, chart] = await Promise.all([
+      all<Record<string, unknown>>(async (cursor) => ((await api().GET('/companies/{companyId}/budgets' as never, { params: { path: { companyId: env.companyId }, query: { limit: 200, cursor } } } as never)) as { data?: Page }).data),
+      dryRun ? Promise.resolve(new Map<string, string>()) : chartNow(env.companyId),
+    ]);
     const existing = new Set(there.map((x) => `${norm(text(x.name))}|${text(x.yearFrom)}`));
-    const chart = dryRun ? new Map<string, string>() : await chartNow(env.companyId);
     const results: Outcome[] = [];
     const todo: { index: number; rec: BudgetRecord }[] = [];
     for (const [index, rec] of recs.entries()) {
@@ -638,19 +638,14 @@ export const BUDGETS: Entity = {
       todo.push({ index, rec });
     }
     if (!dryRun) {
-      await pool(
+      await saveEach(
         todo,
-        2,
-        async ({ index, rec }) => {
-          try {
-            const lines = rec.lines.map((l) => ({ account: chart.get(squash(l.account)) ?? l.account, months: l.months }));
-            await api().POST('/companies/{companyId}/budgets' as never, { params: { path: { companyId: env.companyId } }, body: { name: rec.name, yearFrom: rec.yearFrom, lines } } as never);
-          } catch (err) {
-            results[index] = { index, status: 'invalid', message: errorMessage(err) };
-          }
-          tick(1);
+        async ({ rec }, key) => {
+          const lines = rec.lines.map((l) => ({ account: chart.get(squash(l.account)) ?? l.account, months: l.months }));
+          await api().POST('/companies/{companyId}/budgets' as never, { params: { path: { companyId: env.companyId } }, body: { name: rec.name, yearFrom: rec.yearFrom, lines }, ...keyed(key) } as never);
         },
-        ({ index }) => void (results[index] = { index, status: 'invalid', message: STOPPED_MESSAGE }),
+        results,
+        2,
       );
     }
     return tally(results);

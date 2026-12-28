@@ -13,6 +13,7 @@ import { ApiError, conflict, forbidden, invalid, notFound, preconditionFailed, u
 import { expressionKeyset, keyset } from '../../http/pagination';
 import { track } from '../../analytics/track';
 import { recordChange, recordChanges, type DbOrTx } from '../../lib/audit';
+import { refKey, refKeySql } from '../../lib/sameRecord';
 import { newId } from '../../lib/ids';
 import { notify } from '../../lib/notify';
 import { money } from '../../lib/wire';
@@ -119,6 +120,44 @@ async function findDocument(ctx: AnyCtx, db: DbOrTx, id: string, opts: { lock?: 
 const branchVisible = (user: AuthUser, branchId: string) => !user.branchIds.length || user.branchIds.includes(branchId);
 
 type MadeRow = { kind: DocumentKind; status: DocStatus; sourceDocumentId: string | null; mergedSourceIds: string[]; number: string | null };
+
+/**
+ * The documents of an import batch that are already in the books: the same kind, for the same party, under the same
+ * reference (the number it had where it came from; a supplier's bill number for a bill). A batch sent again after
+ * its answer was lost is all repeats, so it saves nothing twice. The second of two alike in one batch is a repeat
+ * too. A document with no reference is never taken for another. Cancelled and rejected ones don't count.
+ */
+async function alreadyImported(
+  db: DbOrTx,
+  companyId: string,
+  ready: { index: number; f: { kind: DocumentKind }; prepared: { columns: { partyId: string } }; body: { reference?: string | null; supplierDocNumber?: string | null } }[],
+): Promise<Set<number>> {
+  const keyOf = (r: (typeof ready)[number]) => refKey(r.body.reference ?? r.body.supplierDocNumber);
+  const asked = ready.filter((r) => keyOf(r));
+  const repeats = new Set<number>();
+  if (!asked.length) return repeats;
+  const refs = [...new Set(asked.map(keyOf))];
+  const there = await db
+    .select({ kind: D.kind, partyId: D.partyId, reference: D.reference, supplierDocNumber: D.supplierDocNumber })
+    .from(D)
+    .where(
+      and(
+        eq(D.companyId, companyId),
+        inArray(D.kind, [...new Set(asked.map((r) => r.f.kind))]),
+        inArray(D.partyId, [...new Set(asked.map((r) => r.prepared.columns.partyId))]),
+        notInArray(D.status, ['cancelled', 'rejected']),
+        or(inArray(refKeySql(D.reference), refs), inArray(refKeySql(D.supplierDocNumber), refs)),
+      ),
+    );
+  const held = new Set<string>();
+  for (const d of there) for (const ref of [d.reference, d.supplierDocNumber]) if (refKey(ref)) held.add(`${d.kind}|${d.partyId}|${refKey(ref)}`);
+  for (const r of asked) {
+    const key = `${r.f.kind}|${r.prepared.columns.partyId}|${keyOf(r)}`;
+    if (held.has(key)) repeats.add(r.index);
+    else held.add(key);
+  }
+  return repeats;
+}
 
 /** Everything made from any of `ids`, from it alone or merged with others. */
 async function madeFromAny(db: DbOrTx, companyId: string, ids: string[]): Promise<MadeRow[]> {
@@ -694,7 +733,7 @@ export const documentsHandlers = defineHandlers({
    */
   async importDocuments(ctx) {
     const { documents, dryRun } = ctx.body;
-    type Result = { index: number; status: 'created' | 'invalid'; id?: string; number?: string; issues?: Schema<'ComplianceIssue'>[] };
+    type Result = { index: number; status: 'created' | 'duplicate' | 'invalid'; id?: string; number?: string; issues?: Schema<'ComplianceIssue'>[] };
     const results: Result[] = [];
     const issuesOf = (err: unknown): Schema<'ComplianceIssue'>[] =>
       err instanceof ApiError ? ((err.extra.issues as Schema<'ComplianceIssue'>[] | undefined) ?? [{ field: '', message: err.message, severity: 'blocking' as const }]) : [{ field: '', message: 'This document couldn’t be saved. Check its values and try again.', severity: 'blocking' as const }];
@@ -722,10 +761,21 @@ export const documentsHandlers = defineHandlers({
         results.push({ index, status: 'invalid', issues: issuesOf(err) });
       }
     }
+    // 1b. One the books already hold, or that came earlier in this batch, is skipped: a resent batch saves nothing twice.
+    const repeats = await alreadyImported(ctx.db, ctx.company.id, ready);
+    for (const [i, r] of [...ready.entries()].reverse()) {
+      if (!repeats.has(r.index)) continue;
+      results.push({ index: r.index, status: 'duplicate', issues: [{ field: 'reference', message: `${r.body.reference ?? r.body.supplierDocNumber} is already in the books for this party.`, severity: 'warning' }] });
+      ready.splice(i, 1);
+    }
+    const summary = () => {
+      results.sort((a, b) => a.index - b.index);
+      const count = (s: Result['status']) => results.filter((r) => r.status === s).length;
+      return { created: count('created'), skipped: count('duplicate'), invalid: count('invalid'), results };
+    };
     if (dryRun) {
       for (const r of ready) results.push({ index: r.index, status: 'created' });
-      results.sort((a, b) => a.index - b.index);
-      return { created: ready.length, invalid: results.length - ready.length, results };
+      return summary();
     }
 
     // 2. Drafts with nothing special about them are written together; the rest the way a single create writes them.
@@ -803,9 +853,7 @@ export const documentsHandlers = defineHandlers({
     }
     for (const r of alone) await one(r);
 
-    results.sort((a, b) => a.index - b.index);
-    const created = results.filter((r) => r.status === 'created').length;
-    return { created, invalid: results.length - created, results };
+    return summary();
   },
 
   async setDocumentRecurrence(ctx) {

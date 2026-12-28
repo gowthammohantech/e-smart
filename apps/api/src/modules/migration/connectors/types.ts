@@ -16,8 +16,11 @@ export type Preview = { columns: string[]; rows: string[][] };
 /** Whether the person can bring a dataset over. Everything found is listed; what cannot be brought is shown, not hidden. */
 export type Access = { state: 'available' } | { state: 'locked'; requires: string; message: string };
 
-/** A kind of record found in the other platform. When its `access` is not available it has no targets: it is shown, not selectable. */
-export type Dataset = { id: string; title: string; blurb?: string; count: number; preview?: Preview; access: Access; targets: Target[] };
+/**
+ * A kind of record found in the other platform. When its `access` is not available it has no targets: it is shown, not selectable.
+ * `next`: its sheets hold one page of the records (`count` is all of them); asking again with this as the cursor gives the next page.
+ */
+export type Dataset = { id: string; title: string; blurb?: string; count: number; preview?: Preview; access: Access; targets: Target[]; next?: string };
 
 export type Extraction = {
   business: string;
@@ -43,6 +46,9 @@ export type Connector = {
   id: string;
   /** Finds the person's account(s). Throws a 404 when there is none. Nothing is read yet. */
   connect(args: { email: string; password: string }, ctx: ConnectorContext): Promise<{ accounts: { id: string; name: string; detail?: string }[] }>;
-  /** Reads what the plan can use. `connection` is an `id` from `connect`. Never writes to the other platform. */
-  extract(args: { connection: string; plan: PlanTier }, ctx: ConnectorContext): Promise<Extraction>;
+  /**
+   * Reads what the plan can use. `connection` is an `id` from `connect`. Never writes to the other platform. Big lists come a page
+   * at a time: with `dataset` (and the `cursor` it came back with), only that dataset's next page is read.
+   */
+  extract(args: { connection: string; plan: PlanTier; dataset?: string; cursor?: string }, ctx: ConnectorContext): Promise<Extraction>;
 };
