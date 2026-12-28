@@ -31,6 +31,8 @@ import { expectedSaleTds } from '@esmart/core/domain/tds';
 import { panOfGstin } from '@esmart/core/domain/gstin';
 import { costCentreIssues } from '../books/costCentres';
 import { partyToWire } from '../parties/wire';
+import { documentWarehouseIssues } from '../inventory/warehouses';
+import { warehouseRole } from '@esmart/core/domain/warehouses';
 
 export type DocRow = typeof schema.documents.$inferSelect;
 export type LineRow = typeof schema.documentLines.$inferSelect;
@@ -145,6 +147,8 @@ export type LineInput = {
   costCentreId?: string | null;
   /** On a sales return: good, damaged or rejected; only good goes back into stock. */
   stockCondition?: StockCondition | null;
+  /** Where the line's goods go in or out; null takes the document's warehouse. */
+  warehouseId?: string | null;
 };
 
 /** The header of a document, after defaults are applied. */
@@ -161,6 +165,8 @@ export type DocFields = {
   supplierDocDate: string | null;
   /** With branch-wise numbering: the voucher type the number comes from; null takes the only or default one. */
   voucherTypeId: string | null;
+  /** The warehouse the goods go in or out of, copied to each line (WH-03); null takes the branch's default. */
+  warehouseId: string | null;
   billOfEntry: { number: string; date: string; portCode: string; assessableMinor: number; igstMinor: number; cessMinor: number } | null;
   shippingBill: { portCode: string; number?: string; date?: string } | null;
   isdInvoice: boolean;
@@ -230,6 +236,7 @@ export function linesFromWire(lines: Schema<'DocumentLine'>[]): LineInput[] {
     expenseId: l.expenseId ?? null,
     costCentreId: l.costCentreId ?? null,
     stockCondition: l.stockCondition ?? null,
+    warehouseId: l.warehouseId ?? null,
   }));
 }
 
@@ -254,6 +261,7 @@ export function linesFromRows(rows: LineRow[]): LineInput[] {
       expenseId: l.expenseId,
       costCentreId: l.costCentreId,
       stockCondition: (l.stockCondition as StockCondition | null) ?? null,
+      warehouseId: l.warehouseId,
     }));
 }
 
@@ -271,6 +279,7 @@ export function fieldsFromWire(body: Schema<'NewDocumentInput'>, base?: DocRow):
     supplierDocNumber: keep(body.supplierDocNumber, base?.supplierDocNumber),
     supplierDocDate: keep(body.supplierDocDate, base?.supplierDocDate),
     voucherTypeId: keep(body.voucherTypeId, base?.voucherTypeId),
+    warehouseId: keep(body.warehouseId, base?.warehouseId),
     billOfEntry:
       body.billOfEntry !== undefined
         ? body.billOfEntry && { number: body.billOfEntry.number.trim(), date: body.billOfEntry.date, portCode: body.billOfEntry.portCode.trim().toUpperCase(), assessableMinor: body.billOfEntry.assessableValue.minor, igstMinor: body.billOfEntry.igst.minor, cessMinor: body.billOfEntry.cess?.minor ?? 0 }
@@ -346,6 +355,7 @@ export function fieldsFromRow(row: DocRow): DocFields {
     supplierDocNumber: row.supplierDocNumber,
     supplierDocDate: row.supplierDocDate,
     voucherTypeId: row.voucherTypeId,
+    warehouseId: row.warehouseId,
     billOfEntry: (row.billOfEntry as DocFields['billOfEntry']) ?? null,
     shippingBill: (row.shippingBill as DocFields['shippingBill']) ?? null,
     isdInvoice: row.isdInvoice,
@@ -529,6 +539,23 @@ export async function prepareDocument(
     branch = branches.find((b) => b.isPrimary) ?? branches[0];
     branchId = branch?.id ?? null;
     if (!branchId) blocking('branchId', 'The company has no branch');
+  }
+
+  // The warehouses it names: the branch's, of a type the document may use, open for goods coming in (WH-01, WH-02).
+  {
+    const abroad = party?.gstRegistrationType === 'overseas' || f.placeOfSupplyStateCode === '96';
+    const purchase = isPurchaseKind(f.kind);
+    issues.push(
+      ...(await documentWarehouseIssues(db, company.id, {
+        kind: f.kind,
+        branchId,
+        date: f.date,
+        imports: purchase && abroad,
+        exports: !purchase && abroad,
+        headerId: f.warehouseId,
+        lineIds: lines.map((l) => l.warehouseId),
+      })),
+    );
   }
 
   let curKnown = shared?.currencies.get(f.currency);
@@ -758,6 +785,8 @@ export async function prepareDocument(
       costCentreId: l.costCentreId ?? undefined,
       // What came back on a sales return; good unless said otherwise.
       stockCondition: f.kind === 'salesReturn' ? (l.stockCondition ?? 'good') : undefined,
+      // A line of a document that moves stock may go to its own warehouse (WH-03).
+      warehouseId: warehouseRole(f.kind) ? (l.warehouseId ?? undefined) : undefined,
     };
   });
 
@@ -961,6 +990,7 @@ export async function prepareDocument(
       supplierDocNumber: f.supplierDocNumber,
       supplierDocDate: SUPPLIER_DATED_KINDS.includes(f.kind) ? f.supplierDocDate : null,
       voucherTypeId: f.voucherTypeId,
+      warehouseId: warehouseRole(f.kind) ? f.warehouseId : null,
       billOfEntry: f.kind === 'purchaseBill' ? f.billOfEntry : null,
       shippingBill: f.kind === 'invoice' ? f.shippingBill : null,
       isdInvoice: f.kind === 'purchaseBill' && f.isdInvoice,
@@ -1032,6 +1062,7 @@ export async function prepareDocument(
       expenseId: l.expenseId ?? null,
       costCentreId: l.costCentreId ?? null,
       stockCondition: l.stockCondition ?? null,
+      warehouseId: l.warehouseId ?? null,
       lineTotalMinor: calculateLine(l, f.currency, taxContext).total.minor,
     })),
   };

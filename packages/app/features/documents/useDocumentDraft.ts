@@ -19,6 +19,8 @@ export type DraftState = {
   supplierDocDate?: string;
   /** With branch-wise numbering: the voucher type picked (Domestic, Export…); unset takes the only or default one. */
   voucherTypeId?: string | null;
+  /** The warehouse the goods go in or out of; unset takes the branch's default (WH-03). */
+  warehouseId?: string | null;
   /** An import bill's bill of entry (customs IGST is its credit). */
   billOfEntry?: BusinessDocument['billOfEntry'];
   shippingBill?: BusinessDocument['shippingBill'];
@@ -129,6 +131,7 @@ export function draftFromDocument(doc: BusinessDocument): DraftState {
     supplierDocNumber: doc.supplierDocNumber ?? '',
     supplierDocDate: doc.supplierDocDate,
     voucherTypeId: doc.voucherTypeId,
+    warehouseId: doc.warehouseId,
     billOfEntry: doc.billOfEntry,
     shippingBill: doc.shippingBill,
     isdInvoice: doc.isdInvoice,

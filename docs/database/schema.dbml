@@ -305,6 +305,25 @@ Enum stock_adjust_reason {
   other
 }
 
+Enum warehouse_type {
+  general
+  packing
+  quarantine [note: 'goods held for a quality check']
+  reject
+  scrap [note: 'goes out only as a scrap sale']
+  bonded [note: 'import receipts and export deliveries only']
+  transit [note: 'LOGICAL only; the system moves stock through it between branches']
+  service
+  internal
+  external [note: 'at a job worker or rented godown; needs party_id']
+}
+
+Enum warehouse_storage {
+  main
+  temporary [note: 'needs valid_till; nothing comes in after it']
+  logical [note: 'a section in the books only; uses the branch address']
+}
+
 Enum attachment_status {
   pending
   ready
@@ -928,6 +947,8 @@ Table documents {
   id varchar(40) [pk]
   company_id varchar(40) [not null, ref: > companies.id]
   branch_id varchar(40) [not null, ref: > branches.id]
+  warehouse_id varchar(40) [ref: > warehouses.id, note: 'header warehouse, copied to each line (WH-03); null on kinds that move no stock']
+  warehouse_address jsonb [note: 'the warehouse address as it was when issued (WH-07)']
   kind document_kind [not null]
   number varchar(40) [not null, note: '"<KIND>-DRAFT" until finalised']
   status doc_status [not null, default: 'draft']
@@ -991,6 +1012,7 @@ Table document_lines {
   document_id varchar(40) [not null, ref: > documents.id]
   position smallint [not null]
   item_id varchar(40) [ref: > items.id, note: 'null for free-text lines']
+  warehouse_id varchar(40) [ref: > warehouses.id, note: "this line's own warehouse; null = the document's"]
   name varchar(200) [not null]
   description text
   hsn_code varchar(8)
@@ -1316,10 +1338,83 @@ Table expenses {
 // Inventory
 // ---------------------------------------------------------------------
 
+Table warehouses {
+  id varchar(40) [pk]
+  company_id varchar(40) [not null, ref: > companies.id]
+  branch_id varchar(40) [not null, ref: > branches.id, note: 'owner branch (WH-09); only it shares the warehouse']
+  code varchar(20) [not null, note: 'e.g. MUM-MAIN; A-Z, 0-9 and hyphen']
+  name varchar(100) [not null]
+  type warehouse_type [not null, default: 'general']
+  storage warehouse_storage [not null, default: 'main']
+  valid_till date [note: 'TEMPORARY only: after this day goods can go out, none come in']
+  party_id varchar(40) [ref: > parties.id, note: 'EXTERNAL only: who holds the stock']
+  phone varchar(20)
+  address_line1 varchar(200) [note: 'null for LOGICAL, which uses the branch address']
+  address_line2 varchar(200)
+  address_city varchar(100)
+  address_state varchar(100)
+  address_state_code varchar(2)
+  address_postal_code varchar(12)
+  address_country char(2)
+  active boolean [not null, default: true]
+  version int [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (company_id, `upper(code)`) [unique]
+    branch_id
+  }
+  Note: 'A branch insert trigger creates its GENERAL + MAIN warehouse ({code}-MAIN), ticked default for receiving and delivery.'
+}
+
+Table warehouse_branches {
+  warehouse_id varchar(40) [not null, ref: > warehouses.id, note: 'on delete cascade']
+  branch_id varchar(40) [not null, ref: > branches.id]
+  company_id varchar(40) [not null, ref: > companies.id]
+  receiving boolean [not null, default: false, note: "this branch's default for stock in"]
+  delivery boolean [not null, default: false, note: "this branch's default for stock out"]
+
+  indexes {
+    (warehouse_id, branch_id) [pk]
+    branch_id
+    branch_id [unique, name: 'warehouse_branches_receiving_key', note: 'WHERE receiving']
+    branch_id [unique, name: 'warehouse_branches_delivery_key', note: 'WHERE delivery']
+  }
+  Note: 'The branches that use a warehouse, the owner included; only branches of the same GSTIN. One stock total for all of them.'
+}
+
+Table stock_transfers {
+  id varchar(40) [pk]
+  company_id varchar(40) [not null, ref: > companies.id]
+  item_id varchar(40) [not null, ref: > items.id]
+  quantity numeric(18,3) [not null]
+  from_branch_id varchar(40) [not null, ref: > branches.id]
+  from_warehouse_id varchar(40) [not null, ref: > warehouses.id]
+  to_branch_id varchar(40) [not null, ref: > branches.id]
+  to_warehouse_id varchar(40) [not null, ref: > warehouses.id]
+  via_warehouse_id varchar(40) [ref: > warehouses.id, note: "between branches: the sender's TRANSIT warehouse"]
+  status varchar(12) [not null, default: 'received', note: 'inTransit | received']
+  sent_date date [not null]
+  received_date date
+  notes text
+  created_by varchar(40) [not null, ref: > users.id]
+  received_by varchar(40) [ref: > users.id]
+  version int [not null, default: 1]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (company_id, status)
+  }
+  Note: 'WH-06. Between branches the stock waits in TRANSIT until the receiving branch confirms; within a branch or to a job worker it moves at once and is stored as received.'
+}
+
 Table stock_movements {
   id varchar(40) [pk]
   company_id varchar(40) [not null, ref: > companies.id]
   branch_id varchar(40) [not null, ref: > branches.id]
+  warehouse_id varchar(40) [not null, ref: > warehouses.id, note: "a missing one is filled by trigger with the branch's default (receiving for stock in, delivery for out)"]
   item_id varchar(40) [not null, ref: > items.id]
   type stock_movement_type [not null]
   quantity numeric(18,3) [not null, note: 'signed; negative reduces stock']
@@ -1338,10 +1433,11 @@ Table stock_movements {
   indexes {
     (company_id, item_id, branch_id, date)
     (company_id, branch_id, date)
+    (company_id, warehouse_id, item_id)
     reference_id
     transfer_group_id
   }
-  Note: 'Append-only ledger. Stock on hand = SUM(quantity) per item and branch.'
+  Note: 'Append-only ledger. Stock on hand = SUM(quantity) per item and warehouse (or branch).'
 }
 
 // ---------------------------------------------------------------------
@@ -1799,6 +1895,9 @@ TableGroup money [color: #27AE60] {
 }
 
 TableGroup inventory [color: #D4AC0D] {
+  warehouses
+  warehouse_branches
+  stock_transfers
   stock_movements
 }
 

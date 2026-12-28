@@ -21,6 +21,8 @@ import { formatQty } from '@esmart/core/lib/format';
 import { today } from '@esmart/core/lib/date';
 import { SHOW_SCROLLBAR } from '@esmart/ui/theme/breakpoints';
 import { useGoBack } from '../../../navigation/useGoBack';
+import { placeOf, useTransferPlaces } from '../../../features/inventory/useTransferPlaces';
+import { InTransit } from '../../../features/inventory/InTransit';
 
 export default function StockTransfer() {
   // On web the screen can stay mounted across a business switch; the branches copied into state must start again.
@@ -30,7 +32,7 @@ export default function StockTransfer() {
 
 function StockTransferForm() {
   const t = useTheme();
-  const { t: tr } = useTranslation(['inventory', 'nav']);
+  const { t: tr } = useTranslation(['inventory', 'nav', 'settings']);
   const router = useRouter();
   const goBack = useGoBack();
   const { run: serverSave, saving } = useServerSave();
@@ -48,7 +50,11 @@ function StockTransferForm() {
 
   const [itemId, setItemId] = useState<string | null>(params.itemId ?? null);
   const [fromBranchId, setFromBranchId] = useState(defaultBranchId ?? branches[0]?.id ?? '');
-  const [toBranchId, setToBranchId] = useState(branches.find((b) => b.id !== (defaultBranchId ?? branches[0]?.id))?.id ?? '');
+  // To the first other branch; with one branch, between two of its warehouses.
+  const [toBranchId, setToBranchId] = useState(branches.find((b) => b.id !== (defaultBranchId ?? branches[0]?.id))?.id ?? defaultBranchId ?? branches[0]?.id ?? '');
+  // '' = the branch's default warehouse for that end.
+  const [fromPicked, setFromPicked] = useState('');
+  const [toPicked, setToPicked] = useState('');
   const [quantity, setQuantity] = useState('');
   const [date, setDate] = useState(today());
   const [notes, setNotes] = useState('');
@@ -56,21 +62,32 @@ function StockTransferForm() {
   const [itemOpen, setItemOpen] = useState(false);
   const [fromOpen, setFromOpen] = useState(false);
   const [toOpen, setToOpen] = useState(false);
+  const [fromWhOpen, setFromWhOpen] = useState(false);
+  const [toWhOpen, setToWhOpen] = useState(false);
+
+  const fromPlaces = useTransferPlaces(fromBranchId);
+  const toPlaces = useTransferPlaces(toBranchId);
+  const fromWarehouseId = placeOf(fromPlaces, fromPicked, false);
+  const toWarehouseId = placeOf(toPlaces, toPicked, true, fromBranchId === toBranchId ? fromWarehouseId : null);
+  const fromWarehouse = fromPlaces.choices.find((w) => w.id === fromWarehouseId);
+  const toWarehouse = toPlaces.choices.find((w) => w.id === toWarehouseId);
+  const betweenBranches = !!toBranchId && fromBranchId !== toBranchId;
 
   const item = items.find((i) => i.id === itemId);
   // What the source branch holds on the transfer date, not today.
   // On hand at each branch now, from the server, which checks the transfer again on saving.
-  const fromLevels = useServerStockLevels(fromBranchId, !!fromBranchId).data;
+  const fromLevels = useServerStockLevels(fromBranchId, !!fromBranchId, fromWarehouseId).data;
   // Until the source branch's levels are back, nothing is "only 0 available".
   const levelsKnown = fromLevels !== undefined;
   const available = item ? (fromLevels?.[item.id] ?? 0) : 0;
   const unit = item ? unitShortName(item.unit) || item.unit : '';
   const qty = Number(quantity) || 0;
   const exceeds = levelsKnown && qty > available;
-  const sameBranch = !!fromBranchId && fromBranchId === toBranchId;
-  const canSave = !!itemId && qty > 0 && !sameBranch && !!toBranchId && levelsKnown && !exceeds;
+  // Same branch is fine between two of its warehouses, never into the warehouse stock leaves.
+  const samePlace = !!fromBranchId && fromBranchId === toBranchId && (fromWarehouseId ?? '') === (toWarehouseId ?? '');
+  const canSave = !!itemId && qty > 0 && !samePlace && !!toBranchId && levelsKnown && !exceeds;
 
-  if (branches.length < 2) {
+  if (branches.length < 2 && fromPlaces.choices.length < 2) {
     return (
       <View style={{ flex: 1 }}>
         <Stack.Screen options={{ title: tr('nav:title.branchTransfer') }} />
@@ -95,6 +112,7 @@ function StockTransferForm() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={SHOW_SCROLLBAR}
       >
+        <InTransit />
         <PickerField
           label={tr('inventory:transfer.item')}
           value={item ? `${item.name} (${item.sku})` : undefined}
@@ -122,7 +140,28 @@ function StockTransferForm() {
             icon="warehouse"
           />
         </View>
-        {sameBranch ? (
+        {fromPlaces.choices.length > 1 || toPlaces.choices.length > 1 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.spacing.md }}>
+            <PickerField
+              label={tr('inventory:transfer.fromWarehouse')}
+              value={fromWarehouse ? `${fromWarehouse.code} · ${fromWarehouse.name}` : undefined}
+              onPress={() => setFromWhOpen(true)}
+              containerStyle={{ flex: 1 }}
+              icon="home-city-outline"
+            />
+            <View style={{ height: 48, justifyContent: 'center' }}>
+              <Icon name="arrow-right" size={20} color={t.c.muted} />
+            </View>
+            <PickerField
+              label={tr('inventory:transfer.toWarehouse')}
+              value={toWarehouse ? `${toWarehouse.code} · ${toWarehouse.name}` : undefined}
+              onPress={() => setToWhOpen(true)}
+              containerStyle={{ flex: 1 }}
+              icon="home-city-outline"
+            />
+          </View>
+        ) : null}
+        {samePlace ? (
           <Text variant="caption" tone="bad" accessibilityRole="alert">
             {tr('inventory:transfer.sameBranch')}
           </Text>
@@ -146,7 +185,7 @@ function StockTransferForm() {
         {item ? (
           <Card variant="flat" style={{ gap: t.spacing.sm }}>
             <Text variant="caption" tone="muted">
-              {tr('inventory:transfer.twoMovesNote')}
+              {betweenBranches ? tr('inventory:transfer.transitNote', { branch: branches.find((b) => b.id === toBranchId)?.name ?? '' }) : tr('inventory:transfer.twoMovesNote')}
             </Text>
           </Card>
         ) : null}
@@ -167,8 +206,8 @@ function StockTransferForm() {
             if (!canSave || !itemId) return;
             // Held busy until it has gone back: a second tap would move the stock again.
             void serverSave(() => {
-              transferStock({ itemId, fromBranchId, toBranchId, quantity: qty, date, notes: notes || undefined });
-            }, tr('inventory:transfer.done'), { icon: 'truck-delivery-outline', hold: true }).then((res) => {
+              transferStock({ itemId, fromBranchId, toBranchId, fromWarehouseId: fromWarehouseId ?? undefined, toWarehouseId: toWarehouseId ?? undefined, quantity: qty, date, notes: notes || undefined });
+            }, betweenBranches ? tr('inventory:transfer.sent') : tr('inventory:transfer.done'), { icon: 'truck-delivery-outline', hold: true }).then((res) => {
               if (res) goBack(`/(app)/catalog/items/${itemId}`);
             });
           }}
@@ -200,10 +239,28 @@ function StockTransferForm() {
         visible={toOpen}
         onClose={() => setToOpen(false)}
         title={tr('inventory:transfer.toBranch')}
-        options={branches.filter((b) => b.id !== fromBranchId).map((b) => ({ value: b.id, label: b.name, description: b.code }))}
+        options={branches.filter((b) => b.id !== fromBranchId || fromPlaces.choices.length > 1).map((b) => ({ value: b.id, label: b.name, description: b.code }))}
         value={toBranchId}
         onSelect={setToBranchId}
         searchable={false}
+      />
+      <SelectSheet
+        visible={fromWhOpen}
+        onClose={() => setFromWhOpen(false)}
+        title={tr('inventory:transfer.fromWarehouse')}
+        options={fromPlaces.choices.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}`, description: tr(`settings:warehouses.type.${w.type}`) }))}
+        value={fromWarehouseId}
+        onSelect={setFromPicked}
+        searchable={fromPlaces.choices.length > 8}
+      />
+      <SelectSheet
+        visible={toWhOpen}
+        onClose={() => setToWhOpen(false)}
+        title={tr('inventory:transfer.toWarehouse')}
+        options={toPlaces.choices.filter((w) => w.id !== fromWarehouseId).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}`, description: tr(`settings:warehouses.type.${w.type}`) }))}
+        value={toWarehouseId}
+        onSelect={setToPicked}
+        searchable={toPlaces.choices.length > 8}
       />
     </KeyboardAvoidingView>
   );

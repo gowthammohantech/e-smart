@@ -272,7 +272,10 @@
     },
     "dateBooksClosed": "The books are closed through {{date}}: choose a later date",
     "dateGstr1Filed": "GSTR-1 is filed through {{date}}: choose a date in a month still open",
-    "dateInFuture": "Can't be after today"
+    "dateInFuture": "Can't be after today",
+    "warehouseIn": "Receive Into",
+    "warehouseOut": "Dispatch From",
+    "warehouseHint": "Every line uses this warehouse unless you pick another on the line."
   },
   "reimburse": {
     "title": "{{count}} billable expenses to recover",
@@ -406,7 +409,8 @@
       "shipping": "The customer’s shipping address",
       "billing": "The customer’s billing address (no shipping address on file)"
     },
-    "receipts": "Receipts"
+    "receipts": "Receipts",
+    "warehouseBadge": "Warehouse {{code}}"
   },
   "line": {
     "editLine": "Edit line",
@@ -457,7 +461,10 @@
     "removeMessage": "{{name}} comes off the document, with its quantity, rate and discount.",
     "grossAmount": "Rate × quantity",
     "totalWithTax": "Line total with tax",
-    "discountValue": "Discount ({{unit}})"
+    "discountValue": "Discount ({{unit}})",
+    "warehouse": "Warehouse",
+    "pickWarehouse": "Select warehouse",
+    "warehouseFromDocument": "Leave it as the document's warehouse, or pick another for this line."
   },
   "payment": {
     "selectContact": "Select contact",

@@ -68,6 +68,8 @@ export function LineGrid({
   onPickBlank,
   onRemoveBlank,
   focusBlank,
+  warehouses,
+  headerWarehouseId,
 }: {
   lines: DocumentLine[];
   currency: string;
@@ -118,11 +120,17 @@ export function LineGrid({
   onRemoveBlank?: (id: string) => void;
   /** An empty line just added: its dropdown takes the cursor, so Enter opens the picker. */
   focusBlank?: { id: string; at: number } | null;
+  /** The warehouses a stock line may go to (WH-03), when there is more than one; unset shows none. */
+  warehouses?: { value: string; label: string; description?: string }[];
+  /** The document's warehouse, which a line without its own takes. */
+  headerWarehouseId?: string | null;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation(['sales', 'common', 'inventory']);
   const [taxFor, setTaxFor] = useState<DocumentLine | null>(null);
   const [conditionFor, setConditionFor] = useState<DocumentLine | null>(null);
+  const [warehouseFor, setWarehouseFor] = useState<DocumentLine | null>(null);
+  const warehouseOf = (line: DocumentLine) => warehouses?.find((w) => w.value === (line.warehouseId ?? headerWarehouseId));
   // A debit note from an invoice shows the rate and the difference in it side by side: one more column.
   // A little wider once a line carries cess, so "+ 100% cess" fits under the rate beside the arrow.
   const taxW = !stockOnly && lines.some((l) => shownCessRate(l)) ? W.taxWithCess : W.tax;
@@ -301,6 +309,21 @@ export function LineGrid({
                 <Text variant="micro" tone="muted" style={{ paddingHorizontal: 6 }} numberOfLines={1}>
                   {centreName(line.costCentreId)}
                 </Text>
+              ) : null}
+              {/* Where this line's goods go in or out: the document's warehouse unless the line has its own. */}
+              {warehouses && line.itemId ? (
+                <Pressable
+                  onPress={readOnly ? undefined : () => setWarehouseFor(line)}
+                  disabled={readOnly}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label(tr('sales:line.warehouse'))}: ${warehouseOf(line)?.label ?? tr('sales:line.pickWarehouse')}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, alignSelf: 'flex-start' }}
+                >
+                  <Icon name="warehouse" size={12} color={line.warehouseId && line.warehouseId !== headerWarehouseId ? t.c.primary : t.c.muted} />
+                  <Text variant="micro" tone={line.warehouseId && line.warehouseId !== headerWarehouseId ? 'primary' : 'muted'} numberOfLines={1}>
+                    {warehouseOf(line)?.description ?? tr('sales:line.pickWarehouse')}
+                  </Text>
+                </Pressable>
               ) : null}
             </View>
             <View role="cell" style={{ width: W.qty, paddingHorizontal: 4, gap: 3 }}>
@@ -628,6 +651,22 @@ export function LineGrid({
           {readOnly ? tr('sales:return.linesFromReturn') : stockOnly ? tr('sales:return.conditionHint') : tr('sales:grid.enterHint')}
         </Text>
       </View>
+
+      {warehouses ? (
+        <SelectSheet
+          visible={!!warehouseFor}
+          onClose={() => setWarehouseFor(null)}
+          title={tr('sales:line.warehouse')}
+          options={warehouses}
+          value={warehouseFor?.warehouseId ?? headerWarehouseId ?? ''}
+          onSelect={(id) => {
+            // The document's own warehouse: the line follows it again.
+            if (warehouseFor) onUpdate(warehouseFor.id, { warehouseId: id === headerWarehouseId ? undefined : id });
+            setWarehouseFor(null);
+          }}
+          searchable={warehouses.length > 8}
+        />
+      ) : null}
 
       <SelectSheet
         visible={!!conditionFor}

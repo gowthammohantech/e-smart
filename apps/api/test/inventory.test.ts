@@ -70,14 +70,23 @@ describe('inventory', () => {
     const [row] = await t.deps.db.select().from(schema.stockMovements).where(eq(schema.stockMovements.id, damaged.body.data[0].id));
     expect(row.adjustReason).toBe('damaged');
 
-    // 20 + 5 - 2 - 3 = 20 at the primary branch; move 16 to Bengaluru.
+    // 20 + 5 - 2 - 3 = 20 at the primary branch; send 16 to Bengaluru. Between branches the goods wait in
+    // the sender's TRANSIT warehouse until the other branch receives them (WH-06).
     const moved = await t.post(`${m.c}/stock/transfers`, { itemId: rod, fromBranchId: m.branch.id, toBranchId: blr, quantity: 16, date: '2026-09-20' }, { token: m.token });
     expect(moved.status).toBe(201);
     expect(moved.body.data).toMatchObject([
       { type: 'transferOut', branchId: m.branch.id, quantity: -16 },
-      { type: 'transferIn', branchId: blr, quantity: 16 },
+      { type: 'transferIn', branchId: m.branch.id, quantity: 16 },
     ]);
     expect(moved.body.data[0].referenceId).toBe(moved.body.data[1].referenceId);
+    expect(moved.body.transfer).toMatchObject({ status: 'inTransit', quantity: 16, toBranchId: blr });
+    expect(moved.body.data[1].warehouseId).toBe(moved.body.transfer.viaWarehouseId);
+    const waiting = await t.get(`${m.c}/stock/transfers`, { token: m.token, query: { status: 'inTransit' } });
+    expect(waiting.body.data.map((x: { id: string }) => x.id)).toEqual([moved.body.transfer.id]);
+    const received = await t.post(`${m.c}/stock/transfers/${moved.body.transfer.id}/receive`, { date: '2026-09-20' }, { token: m.token });
+    expect(received.status).toBe(200);
+    expect(received.body).toMatchObject({ status: 'received', receivedDate: '2026-09-20' });
+    expect((await t.post(`${m.c}/stock/transfers/${moved.body.transfer.id}/receive`, { date: '2026-09-20' }, { token: m.token })).status).toBe(409);
 
     const levels = await t.get(`${m.c}/stock/levels`, { token: m.token });
     const at = (b: string) => levels.body.data.find((l: Level) => l.itemId === rod && l.branchId === b);
@@ -104,13 +113,14 @@ describe('inventory', () => {
     expect(await t.deps.db.select().from(schema.notifications).where(eq(schema.notifications.kind, 'lowStock'))).toHaveLength(1);
 
     const all = await t.get(`${m.c}/stock/movements`, { token: m.token, query: { itemId: rod } });
-    expect(all.body.data.map((x: { type: string }) => x.type).sort()).toEqual(['adjustment', 'adjustment', 'opening', 'purchaseReceipt', 'salesIssue', 'transferIn', 'transferOut'].sort());
-    expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { type: 'transferOut' } })).body.data).toHaveLength(1);
-    expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { referenceId: moved.body.data[0].referenceId } })).body.data).toHaveLength(2);
+    expect(all.body.data.map((x: { type: string }) => x.type).sort()).toEqual(['adjustment', 'adjustment', 'opening', 'purchaseReceipt', 'salesIssue', 'transferIn', 'transferIn', 'transferOut', 'transferOut'].sort());
+    // Out of the warehouse into transit, then out of transit into Bengaluru.
+    expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { type: 'transferOut' } })).body.data).toHaveLength(2);
+    expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { referenceId: moved.body.data[0].referenceId } })).body.data).toHaveLength(4);
     expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { branchId: blr } })).body.data).toHaveLength(1);
     expect((await t.get(`${m.c}/stock/movements`, { token: m.token, query: { from: '2026-09-15', to: '2026-09-15' } })).body.data).toHaveLength(2);
-    const page = await t.get(`${m.c}/stock/movements`, { token: m.token, query: { limit: 4 } });
-    const rest = await t.get(`${m.c}/stock/movements`, { token: m.token, query: { limit: 4, cursor: page.body.nextCursor } });
+    const page = await t.get(`${m.c}/stock/movements`, { token: m.token, query: { limit: 5 } });
+    const rest = await t.get(`${m.c}/stock/movements`, { token: m.token, query: { limit: 5, cursor: page.body.nextCursor } });
     expect([...page.body.data, ...rest.body.data].map((x: { id: string }) => x.id).sort()).toEqual(all.body.data.map((x: { id: string }) => x.id).sort());
     expect(rest.body.nextCursor).toBeNull();
   });

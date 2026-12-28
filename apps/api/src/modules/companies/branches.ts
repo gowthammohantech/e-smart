@@ -9,6 +9,7 @@ import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { addressTo, requiredAddressFrom } from '../../lib/wire';
 import { hasModule } from '@esmart/core/domain/plan';
+import { auditBranchWarehouses, releaseBranchWarehouses } from '../inventory/warehouses';
 import { branchToWire } from './wire';
 
 const B = schema.branches;
@@ -102,6 +103,8 @@ export const branchHandlers = defineHandlers({
         .returning();
       if (isPrimary) await demoteOthers(tx, ctx.user, ctx.company.id, created.id, ctx.now);
       await recordChange(tx, ctx.user, { companyId: ctx.company.id, action: 'created', entityType: 'branch', entityId: created.id, entityLabel: created.name, version: created.version, after: branchToWire(created) });
+      // Its first warehouse (GENERAL, MAIN, both defaults) comes with it, made by the database.
+      await auditBranchWarehouses(tx, ctx.user, ctx.company.id, created.id);
       return created;
     });
     setEtag(ctx.reply, row.version);
@@ -156,6 +159,9 @@ export const branchHandlers = defineHandlers({
     const used = await branchUsage(ctx.db, ctx.company.id, current.id);
     if (used) throw conflict('BRANCH_IN_USE', `This branch has ${used}`);
     await ctx.db.transaction(async (tx) => {
+      // Its own warehouses go with it, unless stock went through one or a document names one.
+      const held = await releaseBranchWarehouses(tx, ctx.company.id, current.id);
+      if (held) throw conflict('BRANCH_IN_USE', `This branch has ${held}`);
       await tx.delete(B).where(and(eq(B.id, current.id), eq(B.version, current.version)));
       await recordChange(tx, ctx.user, {
         companyId: ctx.company.id,

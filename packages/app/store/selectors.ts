@@ -20,6 +20,7 @@ import {
   PlanTier,
   StockMovement,
   Transporter,
+  Warehouse,
 } from '@esmart/core/types';
 import { Money, money, sum, zero } from '@esmart/core/lib/money';
 import { applyOpening, availableAdvance, buildOutstanding, summarizeAging } from '@esmart/core/domain/receivables';
@@ -417,6 +418,16 @@ export function totalOf(values: Money[], currency: string): Money {
 /* ------------------------------------------------------------------ */
 /* Compliance (FRD 16)                                                 */
 /* ------------------------------------------------------------------ */
+
+/** The active business's warehouses, by Warehouse Id. (inactive ones too, unless asked). */
+export function useWarehouses(opts: { activeOnly?: boolean } = {}): Warehouse[] {
+  const companyId = useAppStore((s) => s.activeCompanyId);
+  const rows = useAppStore((s) => s.warehouses);
+  return useMemo(
+    () => (rows ?? []).filter((r) => r.companyId === companyId && (!opts.activeOnly || r.active)).sort((a, b) => a.code.localeCompare(b.code)),
+    [rows, companyId, opts.activeOnly],
+  );
+}
 
 export function useTransporters(opts: { activeOnly?: boolean } = {}): Transporter[] {
   const companyId = useAppStore((s) => s.activeCompanyId);

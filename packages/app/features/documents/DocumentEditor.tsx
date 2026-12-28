@@ -61,7 +61,9 @@ import {
   useTaxCategories,
   usePlan,
   useVehicles,
+  useWarehouses,
 } from '../../store/selectors';
+import { defaultWarehouse, warehouseRole, warehousesFor } from '@esmart/core/domain/warehouses';
 import { hasVehicles, saleTdsOnPlan, tcsOnPlan } from '@esmart/core/domain/plan';
 import { PartyPickerBox } from '../contacts/PartyPickerBox';
 import { partyLine } from '../contacts/partyLine';
@@ -631,6 +633,27 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const sourceDoc = (isReturn || kind === 'creditNote') && draft.sourceDocumentId ? documents.find((d) => d.id === draft.sourceDocumentId) : undefined;
   // What this one was made from (the PO behind a goods receipt, say): it can't be dated before that.
   const madeFrom = draft.sourceDocumentId ? documents.find((d) => d.id === draft.sourceDocumentId) : undefined;
+  // Warehouses (with stock, Pro and Business): on a document that moves stock, the branch's warehouses its
+  // type allows (WH-01), filled as WH-03 says (the order's, else the branch default, else the only one).
+  // Each line takes the document's unless it has its own; picked only when there is more than one.
+  const allWarehouses = useWarehouses();
+  const warehouseKind = hasInventory && warehouseRole(kind) ? kind : null;
+  const warehouseLinks = useMemo(() => allWarehouses.flatMap((w) => w.branches.map((b) => ({ warehouseId: w.id, ...b }))), [allWarehouses]);
+  const warehouseChoices = useMemo(
+    () =>
+      warehouseKind && branchId
+        ? warehousesFor({ warehouses: allWarehouses, links: warehouseLinks, branchId, kind: warehouseKind, date: draft.date, imports: isPurchase && imported, exports: !isPurchase && imported })
+        : [],
+    [warehouseKind, branchId, allWarehouses, warehouseLinks, draft.date, isPurchase, imported],
+  );
+  const warehouseId = warehouseKind
+    ? warehouseChoices.some((w) => w.id === draft.warehouseId)
+      ? draft.warehouseId!
+      : defaultWarehouse({ allowed: warehouseChoices, links: warehouseLinks, branchId: branchId ?? '', kind: warehouseKind, orderLineWarehouseId: madeFrom?.warehouseId })
+    : null;
+  const warehouse = allWarehouses.find((w) => w.id === warehouseId);
+  const pickWarehouses = warehouseChoices.length > 1 ? warehouseChoices.map((w) => ({ value: w.id, label: w.name, description: w.code })) : undefined;
+  const [warehouseOpen, setWarehouseOpen] = useState(false);
   const dateBeforeSource =
     madeFrom && draft.date < madeFrom.date
       ? tr('sales:editor.dateBeforeSource', {
@@ -1126,7 +1149,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       validUntil: draft.validUntil,
       currency: draft.currency,
       exchangeRate: draft.exchangeRate,
-      lines: draft.lines,
+      // A line's own warehouse only while it is one this document may use; otherwise it takes the document's.
+      lines: warehouseKind ? draft.lines.map((l) => (l.warehouseId && !warehouseChoices.some((w) => w.id === l.warehouseId) ? { ...l, warehouseId: undefined } : l)) : draft.lines,
       documentDiscountMode: draft.documentDiscountMode,
       documentDiscountValue: draft.documentDiscountValue,
       charges: draft.charges,
@@ -1145,6 +1169,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       supplierDocDate: SUPPLIER_DATED_KINDS.includes(kind) ? draft.supplierDocDate || undefined : undefined,
       // Locked once the document has its number; sent only while it is still to get one.
       voucherTypeId: voucherTypeId ?? undefined,
+      warehouseId: warehouseId ?? undefined,
       billOfEntry: showBillOfEntry ? draft.billOfEntry : undefined,
       // Cleared (null) once the port code is taken out; left as it was on anything but an export invoice.
       shippingBill: showShippingBill
@@ -1265,7 +1290,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     finalizeShortcut.current = () => {
       if (!draft.partyId || draft.lines.length === 0 || confirmFinalize || creditWarning) return;
       // Not over another sheet (picking an item, editing a line…): finish that first.
-      if (editingLine || itemOpen || partyOpen || currencyOpen || posOpen || branchOpen) return;
+      if (editingLine || itemOpen || partyOpen || currencyOpen || posOpen || branchOpen || warehouseOpen) return;
       if (editingIssued) return void (nothingToSave || save(false));
       setSendAfter(false);
       requestFinalize();
@@ -1293,7 +1318,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   // Ctrl+S (⌘+S) saves the draft, as "Save draft" does; not over another sheet.
   useSaveShortcut(
     () => void save(false),
-    !saving && !nothingToSave && !!draft.partyId && !confirmFinalize && !creditWarning && !editingLine && !itemOpen && !partyOpen && !currencyOpen && !posOpen && !branchOpen,
+    !saving && !nothingToSave && !!draft.partyId && !confirmFinalize && !creditWarning && !editingLine && !itemOpen && !partyOpen && !currencyOpen && !posOpen && !branchOpen && !warehouseOpen,
   );
 
   /* ---------------------------------------------------------------- */
@@ -1513,6 +1538,18 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         icon="link-variant"
       />
     );
+    // The warehouse the goods go in or out of: offered when the branch has more than one this document may use.
+    const warehouseField =
+      warehouseKind && pickWarehouses ? (
+        <PickerField
+          label={isPurchase || kind === 'salesReturn' ? tr('sales:editor.warehouseIn') : tr('sales:editor.warehouseOut')}
+          value={warehouse ? `${warehouse.name} (${warehouse.code})` : undefined}
+          placeholder={tr('sales:line.pickWarehouse')}
+          onPress={() => setWarehouseOpen(true)}
+          icon="warehouse"
+          hint={tr('sales:editor.warehouseHint')}
+        />
+      ) : null;
     // A stock-only return's branch is where the goods come back to; any other return or note keeps its invoice's.
     const branchField =
       branches.length > 1 ? (
@@ -1720,7 +1757,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
 
     // Where it is supplied, in what currency, from which branch and to which address: closed to one line,
     // open by itself when it holds what needs a look (a consignee, a bill of entry, a shipping bill, a field to fix).
-    const supplyCells = [branchField, posField, currencyField];
+    const supplyCells = [branchField, warehouseField, posField, currencyField];
     const posState = INDIAN_STATES.find((s) => s.code === draft.placeOfSupplyStateCode);
     const posName = posField
       ? draft.placeOfSupplyStateCode === OTHER_COUNTRY_CODE
@@ -1733,6 +1770,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       posName,
       draft.currency,
       branchField ? branch?.name : undefined,
+      warehouseField ? warehouse?.code : undefined,
       shipsTo && party ? (shipTo ? tr('sales:editor.fold.shipsTo', { name: shipTo.name || party.name }) : tr('sales:editor.fold.shipsToBilling')) : undefined,
     ]
       .filter(Boolean)
@@ -1897,6 +1935,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           quantityLocked={quantityLocked}
           taxLocked={taxLocked}
           stockOf={lineStock}
+          warehouses={pickWarehouses}
+          headerWarehouseId={warehouseId}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -3103,9 +3143,22 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           title={tr('sales:editor.branch')}
           options={branches.map((b) => ({ value: b.id, label: b.name, description: b.code }))}
           value={branchId}
-          onSelect={(id) => patch({ branchId: id })}
+          // Another branch has other warehouses: the document's and each line's are filled again (WH-03).
+          onSelect={(id) => patch(id === branchId ? { branchId: id } : { branchId: id, warehouseId: undefined, lines: draft.lines.map((l) => (l.warehouseId ? { ...l, warehouseId: undefined } : l)) })}
           searchable={false}
         />
+
+        {pickWarehouses ? (
+          <SelectSheet
+            visible={warehouseOpen}
+            onClose={() => setWarehouseOpen(false)}
+            title={isPurchase || kind === 'salesReturn' ? tr('sales:editor.warehouseIn') : tr('sales:editor.warehouseOut')}
+            options={pickWarehouses}
+            value={warehouseId ?? ''}
+            onSelect={(id) => patch({ warehouseId: id })}
+            searchable={pickWarehouses.length > 8}
+          />
+        ) : null}
 
         <SelectSheet
           visible={shipStateOpen}
@@ -3164,6 +3217,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           note={isNote && !fullRate(editingLine)}
           rates={debitSplits && editingLine ? { billed: invoiceLineOf(editingLine)?.unitPrice, full: fullRate(editingLine) } : undefined}
           taxLocked={taxLocked(editingLine)}
+          warehouses={pickWarehouses}
+          headerWarehouseId={warehouseId}
         />
 
         <ConfirmDialog

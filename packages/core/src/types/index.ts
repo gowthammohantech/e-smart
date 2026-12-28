@@ -140,6 +140,32 @@ export type DeviceSession = {
 };
 
 /** A company's vehicle, for tagging what is spent on it and what it carries. */
+/**
+ * A place stock is received into and delivered from. One owner branch (branchId); shared with other
+ * branches of its GSTIN through `branches`, each with its own default ticks. Rules: domain/warehouses.
+ */
+export type Warehouse = {
+  id: string;
+  companyId: string;
+  branchId: string;
+  code: string;
+  name: string;
+  type: import('../domain/warehouses').WarehouseType;
+  storage: import('../domain/warehouses').StorageType;
+  /** TEMPORARY storage: no goods come in after this day. */
+  validTill?: string;
+  /** EXTERNAL: who holds our stock (a job worker, a rented godown). */
+  partyId?: string;
+  phone?: string;
+  address?: Partial<Address>;
+  active: boolean;
+  /** Every branch that uses it, the owner included, with that branch's default ticks. */
+  branches: { branchId: string; receiving: boolean; delivery: boolean }[];
+  /** Whether stock has moved through it, or a document names it (WH-08). */
+  used?: boolean;
+  version?: number;
+};
+
 export type Vehicle = { id: string; companyId: string; registration: string; name?: string; status: 'active' | 'inactive'; version?: number };
 
 /* ------------------------------------------------------------------ */
@@ -452,6 +478,8 @@ export type DocumentLine = {
   costCentreId?: string;
   /** On a sales return: what came back. Only good goods go back into stock; absent reads as good. */
   stockCondition?: StockCondition;
+  /** Where this line's goods go in or out; absent takes the document's warehouse. */
+  warehouseId?: string | null;
   /**
    * This line's share of the document's charges, taxed with it (RULES 1.10). Never stored or sent:
    * worked out from the document by `linesWithCharges`.
@@ -503,6 +531,8 @@ export type BusinessDocument = {
   supplierDocDate?: string;
   /** With branch-wise numbering: the voucher type its number comes from (Domestic, Export…); locked once numbered. */
   voucherTypeId?: string | null;
+  /** The warehouse its goods go in or out of, copied to each line (each can change it). */
+  warehouseId?: string | null;
   /** An import bill's bill of entry, with the IGST and cess paid at customs (base currency). */
   billOfEntry?: { number: string; date: string; portCode: string; assessableValue: Money; igst: Money; cess?: Money };
   /** An export invoice's shipping bill: the port the goods leave from, and the bill's number and date once filed. GSTR-1 EXP reports them. */
@@ -1094,6 +1124,8 @@ export type StockMovement = {
   id: string;
   companyId: string;
   branchId: string;
+  /** Where it happened (each branch starts with one warehouse). */
+  warehouseId?: string;
   itemId: string;
   type: StockMovementType;
   quantity: number;

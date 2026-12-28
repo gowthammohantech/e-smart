@@ -19,6 +19,8 @@ import { replayQueuedAt } from '../../lib/replay';
 import { gstFlagsFrom } from '../../lib/wire';
 import { factorOf } from '@esmart/core/lib/money';
 import type { DocRow } from './engine';
+import { branchDefault, warehouseSnapshot } from '../inventory/warehouses';
+import { closedForIncoming, isIncoming, warehouseRole, type WarehouseType } from '@esmart/core/domain/warehouses';
 
 const D = schema.documents;
 const M = schema.stockMovements;
@@ -118,10 +120,10 @@ function movementTypeFor(kind: DocumentKind): StockMovementType | null {
 async function netPosted(tx: DbOrTx, referenceIds: string[]) {
   if (!referenceIds.length) return [];
   return tx
-    .select({ referenceId: M.referenceId, itemId: M.itemId, branchId: M.branchId, net: sql<string>`sum(${M.quantity})` })
+    .select({ referenceId: M.referenceId, itemId: M.itemId, branchId: M.branchId, warehouseId: M.warehouseId, net: sql<string>`sum(${M.quantity})` })
     .from(M)
     .where(inArray(M.referenceId, referenceIds))
-    .groupBy(M.referenceId, M.itemId, M.branchId);
+    .groupBy(M.referenceId, M.itemId, M.branchId, M.warehouseId);
 }
 
 /**
@@ -241,10 +243,27 @@ export async function postStock(tx: DbOrTx, company: CompanyRow, row: DocRow, ac
   const baseCurrency = company.baseCurrency.trim();
   const rate = Number(row.exchangeRate) || 1;
 
+  // Where each line's goods go (WH-03): its own warehouse, else the document's, else the branch's default
+  // for the direction.
+  const incoming = MOVEMENT_SIGN[type] > 0;
+  const fallback = row.warehouseId ?? (await branchDefault(tx, row.companyId, row.branchId, incoming));
+  const whereOf = (l: { warehouseId: string | null }) => l.warehouseId ?? fallback;
+  const placeIds = [...new Set(lines.map(whereOf).filter((x): x is string => !!x))];
+  const places = new Map(placeIds.length ? (await tx.select().from(schema.warehouses).where(inArray(schema.warehouses.id, placeIds))).map((w) => [w.id, w]) : []);
+  // No goods come into a temporary place after its Valid Till (WH-02).
+  if (incoming) {
+    const closed = [...places.values()].filter((w) => closedForIncoming(w, row.date));
+    if (closed.length) throw unprocessable(closed.map((w) => ({ field: 'warehouseId', message: `${w.code} takes no goods in after ${w.validTill}`, severity: 'blocking' as const })), 'WAREHOUSE_CLOSED');
+  }
+  // Damaged goods kept apart, in a warehouse for goods that can't be sold (WH-01), are stock all the same.
+  const holdsDamaged: WarehouseType[] = ['reject', 'quarantine', 'service'];
+  const keptApart = (l: { warehouseId: string | null }) => holdsDamaged.includes(places.get(whereOf(l) ?? '')?.type as WarehouseType);
+
   const values = lines
     .filter((l) => l.itemId && tracked.has(l.itemId))
-    // Only good goods go back into stock on a sales return; damaged and rejected stay recorded on it.
-    .filter((l) => !(type === 'salesReturn' && (l.stockCondition === 'damaged' || l.stockCondition === 'rejected')))
+    // Only good goods go back into normal stock on a sales return; damaged and rejected stay recorded on it,
+    // unless they went into a warehouse that keeps them apart.
+    .filter((l) => !(type === 'salesReturn' && (l.stockCondition === 'damaged' || l.stockCondition === 'rejected') && !keptApart(l)))
     .map((l) => {
       const item = tracked.get(l.itemId!)!;
       const quantity = Number(l.quantity);
@@ -255,6 +274,7 @@ export async function postStock(tx: DbOrTx, company: CompanyRow, row: DocRow, ac
         id: newId('stk'),
         companyId: row.companyId,
         branchId: row.branchId,
+        warehouseId: whereOf(l) ?? undefined,
         itemId: item.id,
         type,
         quantity: String(signed),
@@ -268,25 +288,54 @@ export async function postStock(tx: DbOrTx, company: CompanyRow, row: DocRow, ac
       };
     });
   if (values.length && MOVEMENT_SIGN[type] < 0 && checksStock(company)) {
-    const need = new Map<string, number>();
-    for (const v of values) need.set(v.itemId, (need.get(v.itemId) ?? 0) + Math.abs(Number(v.quantity)));
+    // What each item needs from each warehouse (WH-05).
+    const need = new Map<string, { itemId: string; warehouseId: string | undefined; qty: number }>();
+    for (const v of values) {
+      const key = `${v.itemId}|${v.warehouseId ?? ''}`;
+      const n = need.get(key) ?? { itemId: v.itemId, warehouseId: v.warehouseId, qty: 0 };
+      n.qty += Math.abs(Number(v.quantity));
+      need.set(key, n);
+    }
     // Only stock there on the document date counts, and never more than the lowest it
-    // gets on a later day: the same rule the app checks before finalising.
-    const ledger = await tx
-      .select({ itemId: M.itemId, branchId: M.branchId, type: M.type, quantity: M.quantity, date: M.date })
-      .from(M)
-      .where(and(eq(M.companyId, row.companyId), eq(M.branchId, row.branchId), inArray(M.itemId, [...need.keys()])));
-    const available = stockMapOn(ledger.map((m) => ({ ...m, quantity: Number(m.quantity) }) as StockMovement), row.date, row.branchId);
-    const onHand = new Map([...need.keys()].map((id) => [id, available[id] ?? 0]));
-    const short = [...need].filter(([id, qty]) => (onHand.get(id) ?? 0) < qty);
+    // gets on a later day: the same rule the app checks before finalising. A shared warehouse has one
+    // stock for every branch using it.
+    const itemIds = [...new Set([...need.values()].map((n) => n.itemId))];
+    const ledger = (
+      await tx
+        .select({ itemId: M.itemId, branchId: M.branchId, warehouseId: M.warehouseId, type: M.type, quantity: M.quantity, date: M.date })
+        .from(M)
+        .where(and(eq(M.companyId, row.companyId), inArray(M.itemId, itemIds)))
+    ).map((m) => ({ ...m, quantity: Number(m.quantity) }) as StockMovement);
+    const availableAt = (n: { itemId: string; warehouseId: string | undefined }) =>
+      (n.warehouseId ? stockMapOn(ledger.filter((m) => m.warehouseId === n.warehouseId), row.date) : stockMapOn(ledger, row.date, row.branchId))[n.itemId] ?? 0;
+    const short = [...need.values()].filter((n) => availableAt(n) < n.qty);
     if (short.length) {
+      // Where else in the branch the item is (WH-05): the branch's own warehouses and those shared with it.
+      const usable = await tx
+        .select({ id: schema.warehouses.id, code: schema.warehouses.code })
+        .from(schema.warehouses)
+        .where(
+          and(
+            eq(schema.warehouses.companyId, row.companyId),
+            eq(schema.warehouses.active, true),
+            ne(schema.warehouses.type, 'transit'),
+            or(eq(schema.warehouses.branchId, row.branchId), sql`exists (select 1 from warehouse_branches wb where wb.warehouse_id = ${schema.warehouses.id} and wb.branch_id = ${row.branchId})`),
+          ),
+        );
       throw unprocessable(
-        short.map(([id, qty]) => {
-          const item = tracked.get(id)!;
-          const line = lines.find((l) => l.itemId === id)!;
+        short.map((n) => {
+          const item = tracked.get(n.itemId)!;
+          const line = lines.find((l) => l.itemId === n.itemId && (whereOf(l) ?? undefined) === n.warehouseId) ?? lines.find((l) => l.itemId === n.itemId)!;
+          const here = availableAt(n);
+          const place = places.get(n.warehouseId ?? '')?.code;
+          const elsewhere = usable
+            .filter((w) => w.id !== n.warehouseId)
+            .map((w) => [w.code, availableAt({ itemId: n.itemId, warehouseId: w.id })] as const)
+            .filter(([, q]) => q > 0)
+            .map(([code, q]) => `${code} has ${q}`);
           return {
             field: `lines[${line.position - 1}].quantity`,
-            message: `${item.name}: ${onHand.get(id) ?? 0} ${item.unit} in stock at this branch on ${row.date}, ${qty} needed`,
+            message: `${item.name}: ${here} ${item.unit} in stock at ${place ?? 'this branch'} on ${row.date}, ${n.qty} needed${elsewhere.length ? ` (${elsewhere.join(', ')})` : ''}`,
             severity: 'blocking' as const,
           };
         }),
@@ -311,9 +360,11 @@ export async function reverseStock(tx: DbOrTx, company: CompanyRow, row: DocRow,
   if (incoming.length && checksStock(company)) {
     const ids = [...new Set(incoming.map((r) => r.itemId))].sort();
     const items = await tx.select().from(schema.items).where(and(eq(schema.items.companyId, row.companyId), inArray(schema.items.id, ids))).orderBy(schema.items.id).for('update');
-    const ledger = await tx.select({ itemId: M.itemId, branchId: M.branchId, type: M.type, quantity: M.quantity, date: M.date }).from(M).where(and(eq(M.companyId, row.companyId), inArray(M.itemId, ids)));
+    const ledger = await tx.select({ itemId: M.itemId, branchId: M.branchId, warehouseId: M.warehouseId, type: M.type, quantity: M.quantity, date: M.date }).from(M).where(and(eq(M.companyId, row.companyId), inArray(M.itemId, ids)));
     const issues = incoming.flatMap((r) => {
-      const available = stockMapOn(ledger.map((m) => ({ ...m, quantity: Number(m.quantity) }) as StockMovement), row.date, r.branchId)[r.itemId] ?? 0;
+      // From the warehouse it went into: one stock there, whichever branch used it since.
+      const there = ledger.filter((m) => m.warehouseId === r.warehouseId).map((m) => ({ ...m, quantity: Number(m.quantity) }) as StockMovement);
+      const available = stockMapOn(there, row.date)[r.itemId] ?? 0;
       if (available >= Number(r.net)) return [];
       const item = items.find((i) => i.id === r.itemId);
       return [{ field: 'status', message: `${item?.name ?? 'An item'}: only ${available} in stock, and reversing ${row.number} takes back ${Number(r.net)}`, severity: 'blocking' as const }];
@@ -325,6 +376,7 @@ export async function reverseStock(tx: DbOrTx, company: CompanyRow, row: DocRow,
       id: newId('stk'),
       companyId: row.companyId,
       branchId: r.branchId,
+      warehouseId: r.warehouseId,
       itemId: r.itemId,
       type: 'adjustment' as const,
       quantity: String(-Number(r.net)),
@@ -460,9 +512,13 @@ export async function finalizeInTx(
         ? (await assignBranchNumber(tx, company, { kind: 'selfInvoice', branchId: row.branchId, date: row.date, documentId: row.id })).number
         : await assignNumber(tx, { companyId: row.companyId, kind: 'selfInvoice', branchId: row.branchId, date: row.date })
       : null;
+  // The warehouse it names (else the branch's default for its direction), and that address as printed now (WH-07).
+  const role = warehouseRole(row.kind);
+  const warehouseId = role ? (row.warehouseId ?? (await branchDefault(tx, row.companyId, row.branchId, isIncoming(role)))) : null;
+  const warehouseAddress = await warehouseSnapshot(tx, row.companyId, warehouseId);
   const [updated] = await tx
     .update(D)
-    .set({ number, voucherTypeId: numbered.voucherTypeId, numberingRowId: numbered.rowId, numberScope: numbered.scope, status, finalizedAt: now, partyGstin: party?.taxId ?? null, partyStateCode: party?.stateCode ?? null, selfInvoiceNumber, version: row.version + 1, updatedAt: now })
+    .set({ number, voucherTypeId: numbered.voucherTypeId, numberingRowId: numbered.rowId, numberScope: numbered.scope, warehouseId, warehouseAddress, status, finalizedAt: now, partyGstin: party?.taxId ?? null, partyStateCode: party?.stateCode ?? null, selfInvoiceNumber, version: row.version + 1, updatedAt: now })
     .where(and(eq(D.id, row.id), eq(D.version, row.version)))
     .returning();
   if (!updated) throw preconditionFailed();

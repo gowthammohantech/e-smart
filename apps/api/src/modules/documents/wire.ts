@@ -202,6 +202,8 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
       supplierDocNumber: row.supplierDocNumber,
       supplierDocDate: row.supplierDocDate,
       voucherTypeId: row.voucherTypeId,
+      warehouseId: row.warehouseId,
+      warehouseAddress: row.warehouseAddress ?? undefined,
       currency,
       exchangeRate: Number(row.exchangeRate),
       lines: lines
@@ -224,6 +226,7 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
           expenseId: l.expenseId ?? undefined,
           costCentreId: l.costCentreId ?? undefined,
           stockCondition: (l.stockCondition ?? undefined) as Schema<'DocumentLine'>['stockCondition'],
+          warehouseId: l.warehouseId,
         })),
       documentDiscountMode: row.documentDiscountMode,
       documentDiscountValue: Number(row.documentDiscountValue),
