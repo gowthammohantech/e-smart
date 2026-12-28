@@ -715,6 +715,29 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     const onDocument = draft.lines.filter((l) => l.itemId === item.id).reduce((a, l) => a + l.quantity, 0);
     return Math.max(0, Math.floor((stockByItem[item.id] ?? 0) - onDocument));
   };
+  /**
+   * The most of an item a line can hold where finalising would refuse going past the stock (as the
+   * picker's stockLeft): what the branch holds less the same item on the other lines. Undefined: no limit,
+   * as when negative stock is allowed, the document doesn't send stock out, or the item isn't tracked.
+   */
+  const stockMaxQty = (line: DocumentLine | null) => {
+    if (!line?.itemId || !available || !movesStock || company?.allowNegativeStock || !OUTBOUND_KINDS.includes(kind)) return undefined;
+    const item = allItems.find((i) => i.id === line.itemId);
+    if (!item?.trackInventory || item.type !== 'goods') return undefined;
+    const others = draft.lines.filter((l) => l.id !== line.id && l.itemId === line.itemId).reduce((a, l) => a + l.quantity, 0);
+    return Math.max(0, Number(((available[item.id] ?? 0) - others).toFixed(6)));
+  };
+  /** A line's upper bound: what its source document allows, and the stock, whichever is lower. */
+  const maxLineQty = (line: DocumentLine | null) => {
+    const bounds = [maxReturnQty(line), stockMaxQty(line)].filter((x): x is number => x !== undefined);
+    return bounds.length ? Math.min(...bounds) : undefined;
+  };
+  /** Whether that bound is the stock (the message says so) rather than the source document. */
+  const maxIsStock = (line: DocumentLine | null) => {
+    const stock = stockMaxQty(line);
+    const source = maxReturnQty(line);
+    return stock !== undefined && (source === undefined || stock < source);
+  };
   const maxReturnQty = (line: DocumentLine | null) => {
     if (quantityLocked(line)) return line!.quantity;
     if (!sourceDoc || !line) return undefined;
@@ -1843,7 +1866,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   setItemOpen(true);
                 }
           }
-          maxQuantity={(line) => maxReturnQty(line)}
+          maxQuantity={(line) => maxLineQty(line)}
           minQuantity={(line) => minNoteQty(line)}
           maxRateMinor={(line) => maxNoteRate(line)}
           purchase={isPurchase}
@@ -1867,7 +1890,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               stockOnly={stockOnly}
               currency={draft.currency}
               taxContext={docTaxContext}
-              maxQuantity={maxReturnQty(line)}
+              maxQuantity={maxLineQty(line)}
               onUpdate={fromReturn ? undefined : (p) => updateLine(line.id, p)}
               onRemove={fromReturn ? undefined : () => removeLine(line.id)}
             />
@@ -1879,7 +1902,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             // After the line's discount, % or amount, as the totals work it out.
             const calc = calculateLine(line, draft.currency, docTaxContext);
             const lineTotal = subtract(calc.gross, calc.discount);
-            const maxQty = maxReturnQty(line);
+            const maxQty = maxLineQty(line);
             const minQty = minNoteQty(line);
             const stock = lineStock(line);
             return (
@@ -3082,7 +3105,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }}
           onRemove={editingIsNew ? undefined : () => editingLine && removeLine(editingLine.id)}
           hsnRequired={needsHsn}
-          maxQuantity={maxReturnQty(editingLine)}
+          maxQuantity={maxLineQty(editingLine)}
+          maxIsStock={maxIsStock(editingLine)}
           minQuantity={minNoteQty(editingLine)}
           maxRateMinor={maxNoteRate(editingLine)}
           purchase={isPurchase}

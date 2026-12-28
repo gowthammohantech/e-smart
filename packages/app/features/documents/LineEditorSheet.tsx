@@ -38,6 +38,8 @@ type EditorProps = {
   hsnRequired?: boolean;
   /** Upper bound on quantity, e.g. what the source invoice carried for a return or credit note. */
   maxQuantity?: number;
+  /** That bound is the branch's stock, not the source document: its messages say so. */
+  maxIsStock?: boolean;
   /** Lower bound on quantity: a debit note's invoice item never goes below what the invoice carried. */
   minQuantity?: number;
   /** Upper bound on the rate, in minor units: a credit note gives back per unit at most what the invoice charged. */
@@ -78,6 +80,7 @@ function LineEditorForm({
   onRemove,
   hsnRequired = false,
   maxQuantity,
+  maxIsStock = false,
   minQuantity,
   maxRateMinor,
   purchase = false,
@@ -171,7 +174,7 @@ function LineEditorForm({
       hsn: validHsn(hsnCode, { required: hsnRequired }),
       quantity:
         maxQuantity !== undefined && quantity > maxQuantity
-          ? tr('sales:line.quantityTooHigh', { max: maxQuantity })
+          ? tr(maxIsStock ? 'sales:line.quantityOverStock' : 'sales:line.quantityTooHigh', { max: maxQuantity })
           : minQuantity !== undefined && quantity < minQuantity
             ? tr('sales:line.quantityTooLow', { min: minQuantity })
             : undefined,
@@ -273,7 +276,7 @@ function LineEditorForm({
           </Text>
         ) : maxQuantity !== undefined ? (
           <Text variant="caption" tone="muted">
-            {tr('sales:line.quantityMaxHint', { max: maxQuantity })}
+            {tr(maxIsStock ? 'sales:line.quantityStockHint' : 'sales:line.quantityMaxHint', { max: maxQuantity })}
           </Text>
         ) : minQuantity !== undefined ? (
           <Text variant="caption" tone="muted">

@@ -427,6 +427,8 @@
     "lineTotal": "Line total",
     "nameRequired": "Enter a name for this line",
     "quantityTooHigh": "Cannot exceed {{max}}, the quantity on the original document",
+    "quantityOverStock": "Cannot exceed {{max}}, the stock at this branch",
+    "quantityStockHint": "Up to {{max}} in stock",
     "quantityMaxHint": "Up to {{max}} can be returned",
     "quantityTooLow": "Cannot go below {{min}}, the quantity on the invoice; a debit note only adds to it",
     "quantityMinHint": "At least {{min}}, the quantity on the invoice",
