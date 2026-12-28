@@ -503,11 +503,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const [itemOpen, setItemOpen] = useState(false);
   // The line whose item is being swapped: the item picker opens for one item, to put in its place.
   const [swapLineId, setSwapLineId] = useState<string | null>(null);
-  // The grid's empty lines (Add item puts one under the others), and the one whose dropdown opened the picker.
-  // One to start with, so a new document opens on an item dropdown rather than an empty state.
-  const [blankRows, setBlankRows] = useState<string[]>(() => [uid('blank')]);
-  const [blankPickId, setBlankPickId] = useState<string | null>(null);
-  const [focusBlank, setFocusBlank] = useState<{ id: string; at: number } | null>(null);
   // The pickers search the server, so a long customer or item list needn't be on the device.
   const [partyQuery, setPartyQuery] = useState('');
   const [itemQuery, setItemQuery] = useState('');
@@ -678,14 +673,13 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const dateProblem = dateBeforeSource ?? dateBeforeOpeningStock ?? taxBeforeStart ?? dueBeforeDate ?? validBeforeDate;
   const editingIsNew = !!editingLine && !draft.lines.some((l) => l.id === editingLine.id);
 
-  // The item list shows stock at this branch when finalising this document moves
+  // The item list and the lines show stock at this branch when finalising this document moves
   // stock: not for a quote or an order, nor an invoice whose stock already left
   // with the delivery it came from.
   useDocumentRecord(draft.sourceDocumentId);
   const sourceMoved = useStockMovedBy(draft.sourceDocumentId).data ?? false;
   const movesStock = ['invoice', 'delivery', 'goodsReceipt', 'purchaseBill', 'salesReturn', 'purchaseReturn'].includes(kind) && !sourceMoved;
   // What the branch can give on the document date, not today, as finalising will check it.
-  // Asked on every document with inventory: each goods line shows what the branch holds beside its HSN.
   const available = useStockAvailable(branchId, draft.date, hasInventory).data;
   const stockByItem = itemOpen && movesStock ? available : undefined;
   /** Tracked goods going out beyond what the server says is there; it refuses them on finalising too. */
@@ -702,14 +696,24 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       : { text: tr('sales:editor.itemInStock', args), tone: 'good' as const };
   };
   const stockNote = (item: (typeof items)[number]) => stockText(item, stockByItem);
-  /** Beside a line's HSN: what the branch holds of its item on the document's date. */
-  const lineStock = (line: DocumentLine) => (line.itemId ? stockText(allItems.find((i) => i.id === line.itemId), available) : undefined);
+  /** Beside a line's HSN: what the branch holds of its item on the document's date, where the document moves stock. */
+  const lineStock = (line: DocumentLine) => (line.itemId && movesStock ? stockText(allItems.find((i) => i.id === line.itemId), available) : undefined);
   // Where finalising would refuse it anyway (stock goes out, negative stock
   // not allowed), an item with nothing on hand can't be picked at all.
   const outOfStockBlock = (item: (typeof items)[number]) => {
     if (!stockByItem || company?.allowNegativeStock || !OUTBOUND_KINDS.includes(kind)) return undefined;
     if (!item.trackInventory || item.type !== 'goods' || (stockByItem[item.id] ?? 0) > 0) return undefined;
     return tr('sales:editor.itemOutOfStockBlocked', { name: item.name });
+  };
+  /**
+   * How many more of an item the picker can add, where finalising would refuse going past the stock (as
+   * outOfStockBlock): what the branch holds less what the document already carries. Undefined: no limit.
+   */
+  const stockLeft = (item: (typeof items)[number]) => {
+    if (!stockByItem || company?.allowNegativeStock || !OUTBOUND_KINDS.includes(kind)) return undefined;
+    if (!item.trackInventory || item.type !== 'goods') return undefined;
+    const onDocument = draft.lines.filter((l) => l.itemId === item.id).reduce((a, l) => a + l.quantity, 0);
+    return Math.max(0, Math.floor((stockByItem[item.id] ?? 0) - onDocument));
   };
   const maxReturnQty = (line: DocumentLine | null) => {
     if (quantityLocked(line)) return line!.quantity;
@@ -1769,22 +1773,20 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         {tr('sales:editor.taxMixed')}
       </Text>
     ) : null;
-  /* Add item and Select items are always both here on the grid, lines or none: at the right of the What
-     heading on a desktop, above the lines on a phone. Elsewhere, with no lines yet, the empty state's own
-     button is the one way to add; two would repeat. A credit note made from an invoice or a return credits
-     what it carried: nothing is added to it. */
+  /* Select items (and a one-off line) are always here on the grid, lines or none: at the right of the What
+     heading on a desktop. Elsewhere, with no lines yet, the empty state's own button is the one way to add;
+     two would repeat. A credit note made from an invoice or a return credits what it carried: nothing is added to it. */
   const renderAddButtons = () =>
-    (blankLines || draft.lines.length > 0) && !noAddItems ? (
-      blankLines ? (
-        // Add item puts an empty line in the grid to pick into; Select items opens the picker to tick several.
+    (catalogueGrid || draft.lines.length > 0) && !noAddItems ? (
+      catalogueGrid ? (
+        // Select items opens the picker, where each tap on an item adds one more of it.
         <View style={{ flexDirection: 'row', gap: t.spacing.md }}>
-          <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" size="sm" onPress={addBlankRow} />
           <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" size="sm" onPress={() => setItemOpen(true)} />
           {/* A line with no catalogue item, typed in the line editor; added only when saved there. */}
           <Button title={tr('sales:editor.oneOffLine')} icon="pencil-plus-outline" variant="secondary" size="sm" onPress={() => setEditingLine(newLineInclusive(blankLine(draft.currency, taxCategories), draft))} />
         </View>
       ) : (
-        <Button title={tr('sales:editor.addItem')} icon="plus" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
+        <Button title={tr('sales:editor.selectItems')} icon="format-list-checks" variant="secondary" onPress={() => setItemOpen(true)} fullWidth={!desktop} />
       )
     ) : null;
 
@@ -1810,14 +1812,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         )
       ) : null}
 
-      {draft.lines.length + shownBlanks.length === 0 ? (
+      {draft.lines.length === 0 ? (
         <Card padded={false}>
           <EmptyState
             icon="tag-outline"
             title={tr('sales:editor.noLines')}
             message={tr('sales:editor.noLinesBody')}
-            actionLabel={noAddItems || blankLines ? undefined : tr('sales:editor.addItem')}
-            onAction={noAddItems || blankLines ? undefined : () => setItemOpen(true)}
+            actionLabel={noAddItems || catalogueGrid ? undefined : tr('sales:editor.selectItems')}
+            onAction={noAddItems || catalogueGrid ? undefined : () => setItemOpen(true)}
             compact
           />
         </Card>
@@ -1854,13 +1856,6 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           quantityLocked={quantityLocked}
           taxLocked={taxLocked}
           stockOf={lineStock}
-          blankRows={shownBlanks}
-          onPickBlank={(id) => {
-            setBlankPickId(id);
-            setItemOpen(true);
-          }}
-          onRemoveBlank={removeBlankRow}
-          focusBlank={focusBlank}
         />
       ) : stockOnly || fromReturn ? (
         <Card padded={false}>
@@ -2539,49 +2534,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     setFocusLine((prev) => ({ id: old.id, at: (prev?.at ?? 0) + 1 }));
   };
 
-  /**
-   * On the desktop grid, Add item puts an empty line under the others, whose dropdown opens the picker
-   * for one item; Select items opens it straight away to tick several. Only where items come from the
-   * catalogue: a return, a note against its invoice or a stock-only return picks from what it answers to.
-   */
   // Finalising waits on the party, a line and a note's reason; Save & send sits in the finalise button's menu.
   const finaliseOff = saveHeld || !draft.partyId || draft.lines.length === 0 || reasonMissing;
   const sendInMenu = !editingIssued && canSend && !onSaved;
-  const blankLines = desktop && !noAddItems && !(sourceDoc || debitSplits || fromReturn || stockOnly);
-  const shownBlanks = blankLines ? blankRows : [];
-  const addBlankRow = () => {
-    const id = uid('blank');
-    setBlankRows((b) => [...b, id]);
-    setFocusBlank((prev) => ({ id, at: (prev?.at ?? 0) + 1 }));
-  };
-  const removeBlankRow = (id: string) => setBlankRows((b) => b.filter((x) => x !== id));
-  const blankPick = blankPickId && shownBlanks.includes(blankPickId) ? blankPickId : null;
   /**
-   * An empty line's item, picked: the line it makes is added as a picked item is, and takes the cursor
-   * in its quantity. With no empty line left, a new one goes under it, ready for the next item. An item
-   * already on the document isn't put on twice: that line takes the cursor, and the empty line stays.
+   * On the desktop grid, Select items and One-off line sit beside the What heading. Only where items come
+   * from the catalogue: a return, a note against its invoice or a stock-only return picks from what it answers to.
    */
-  const fillBlank = (blankId: string, itemId: string) => {
-    const item = items.find((i) => i.id === itemId);
-    if (!item) return;
-    const other = draft.lines.find((l) => l.itemId === itemId);
-    if (other) {
-      toast.show(tr('sales:editor.itemAlreadyOn', { name: item.name, n: draft.lines.indexOf(other) + 1 }));
-      setFocusLine((prev) => ({ id: other.id, at: (prev?.at ?? 0) + 1 }));
-      return;
-    }
-    const made = lineFromItem(item, isPurchase, taxCategories);
-    const line = { ...made, quantity: Math.max(made.quantity, minNoteQty(made) ?? 0) };
-    const priced = { ...line, unitPrice: reprice(line.unitPrice, draft.currency, 1, draft.exchangeRate) };
-    const added = newLineInclusive(noteStart(priced), draft);
-    addLine(added);
-    setBlankRows((b) => {
-      const rest = b.filter((x) => x !== blankId);
-      return rest.length ? rest : [uid('blank')];
-    });
-    setFocusLine((prev) => ({ id: added.id, at: (prev?.at ?? 0) + 1 }));
-  };
-
+  const catalogueGrid = desktop && !noAddItems && !(sourceDoc || debitSplits || fromReturn || stockOnly);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -2891,9 +2851,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           onClose={() => {
             setItemOpen(false);
             setSwapLineId(null);
-            setBlankPickId(null);
           }}
-          title={swapLine ? tr('sales:editor.changeItem') : tr('sales:editor.addItem')}
+          title={swapLine ? tr('sales:editor.changeItem') : tr('sales:editor.selectItems')}
           subtitle={sourceDoc ? tr('sales:editor.returnFrom', { number: sourceDoc.number }) : undefined}
           options={
             sourceDoc
@@ -2920,6 +2879,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                   trailing: formatPercent(taxCategories.find((c) => c.id === i.taxCategoryId)?.rate ?? 0),
                   note: stockNote(i),
                   blocked: openingStockBlock(i) ?? outOfStockBlock(i),
+                  max: stockLeft(i),
+                  maxMessage: tr('sales:editor.itemStockLimit', { qty: formatQty(stockByItem?.[i.id] ?? 0), unit: unitShortName(i.unit), name: i.name }),
                 }))
           }
           onQueryChange={sourceDoc ? undefined : setItemQuery}
@@ -2938,12 +2899,14 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
           }
           tab={itemTab}
           onTabChange={(key) => setItemTab(key as 'all' | 'goods' | 'service')}
-          // Swapping a line's item, or filling an empty line, picks one; adding ticks several.
-          multiple={!swapLine && !blankPick}
+          // Swapping a line's item picks one. Adding from the catalogue counts: each tap on an item is one more
+          // of it, up to its stock. A source document's lines are ticked, each coming with its own quantity.
+          multiple={!swapLine}
+          counted={!sourceDoc && !swapLine}
           value={swapLine?.itemId}
-          onSelect={swapLine ? (id) => swapItem(swapLine.id, id) : blankPick ? (id) => fillBlank(blankPick, id) : undefined}
+          onSelect={swapLine ? (id) => swapItem(swapLine.id, id) : undefined}
           confirmLabel={(count) => tr('sales:editor.addItems', { count })}
-          onConfirm={(ids) => {
+          onConfirm={(ids, counts) => {
             // The first of what was picked takes the cursor, in its quantity: 1, 2, 3 picked puts it on 1;
             // 4, 5, 6 picked after puts it on 4. An item already on the document is that line.
             let first: string | undefined;
@@ -2966,23 +2929,27 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
                 first = first ?? added.id;
                 return;
               }
+              // How many times it was tapped in the picker: the quantity it comes with.
+              const n = counts[id] ?? 1;
               const item = items.find((i) => i.id === id);
               const already = item && draft.lines.find((l) => l.itemId === item.id);
               // A debit note's invoice item picked again is more of it: new supply, on its own row at the
-              // invoice's rate (one more on that row if it has one already).
+              // invoice's rate (that many more on that row if it has one already).
               const billed = already && debitSplits ? invoiceLineOf(already) : undefined;
               if (already && billed) {
                 const supply = draft.lines.find((l) => l.id !== already.id && sameItem(l, already));
-                const added = supply ?? { ...billed, id: uid('ln'), quantity: 1 };
+                const added = supply ?? { ...billed, id: uid('ln'), quantity: n };
                 setDraft((d) =>
                   supply
-                    ? { ...d, lines: d.lines.map((l) => (l.id === supply.id ? { ...l, quantity: Number((l.quantity + 1).toFixed(6)) } : l)) }
+                    ? { ...d, lines: d.lines.map((l) => (l.id === supply.id ? { ...l, quantity: Number((l.quantity + n).toFixed(6)) } : l)) }
                     : { ...d, lines: d.lines.flatMap((l) => (l.id === already.id ? [l, added] : [l])) },
                 );
                 first = first ?? added.id;
                 return;
               }
+              // An item already on the document is that line, with as many more as were picked.
               if (already) {
+                setDraft((d) => ({ ...d, lines: d.lines.map((l) => (l.id === already.id ? { ...l, quantity: Number((l.quantity + n).toFixed(6)) } : l)) }));
                 first = first ?? already.id;
                 return;
               }
@@ -2990,7 +2957,7 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
               const made = item && lineFromItem(item, isPurchase, taxCategories);
               if (!made) return;
               // A debit note's item that the invoice carried starts at what was billed, and only goes up.
-              const line = { ...made, quantity: Math.max(made.quantity, minNoteQty(made) ?? 0) };
+              const line = { ...made, quantity: Math.max(n, minNoteQty(made) ?? 0) };
               const priced = { ...line, unitPrice: reprice(line.unitPrice, draft.currency, 1, draft.exchangeRate) };
               // A debit note's item the invoice didn't carry is new supply at a full rate: its price, converted
               // to the note's currency as on an invoice. Any other note line starts at 0, a difference to type.
