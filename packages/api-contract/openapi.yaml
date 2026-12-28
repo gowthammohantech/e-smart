@@ -1436,6 +1436,207 @@ paths:
                 type: object
                 properties:
                   number: { type: string, example: INV/25-26/MUM/0042 }
+  /companies/{companyId}/branch-numbering:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    put:
+      tags: [Settings]
+      operationId: setBranchNumbering
+      summary: Turn branch-wise document numbering on or off
+      description: 'On, every sales and purchase document numbers from its branch''s numbering rows (Document Numbering): a branch with no row for the document''s year, transaction and voucher type is refused with `409 NUMBERING_SERIES_MISSING`. Off, the company-wide numbering series number them, as before. Payments, expenses and vouchers always use the company-wide series.'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /companies/{companyId}/voucher-types:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Settings]
+      operationId: listVoucherTypes
+      summary: The voucher types of each transaction (Domestic, Export…), each counting on its own
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/VoucherType' } }
+    post:
+      tags: [Settings]
+      operationId: createVoucherType
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoucherType' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoucherType' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/voucher-types/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Settings]
+      operationId: saveVoucherType
+      description: 'Renames it or makes it inactive: an inactive voucher type is not offered on new documents, and documents already numbered under it keep it.'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoucherType' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoucherType' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/numbering-rows:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Settings]
+      operationId: listNumberingRows
+      summary: The branch-wise numbering rows, every branch's, of one financial year or all
+      parameters:
+        - { name: year, in: query, description: 'The first day of the financial year; left out, every year', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/NumberingRow' } }
+    post:
+      tags: [Settings]
+      operationId: createNumberingRow
+      description: 'Checked as GST reads a number (`422 NUMBER_TOO_LONG`, `NUMBERING_CHARACTER`, `NUMBERING_START`, `NUMBERING_DIGITS`, `NUMBERING_NONE_LEFT`), for a branch that already has a row for the year, transaction and voucher type (`422 NUMBERING_DUPLICATE`) and for a pattern another row gives under the same GSTIN (`422 NUMBERING_SAME_PATTERN`). `sharedWith` shares it with other branches of the same GSTIN, or copies it to them as rows counting on their own.'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NumberingRow' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NumberingRow' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/numbering-rows/copy-year:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    post:
+      tags: [Settings]
+      operationId: copyNumberingYear
+      summary: Copy to New Year
+      description: 'Makes next year''s rows from a branch''s active rows of `fromYear`: the year in the prefix or suffix moved on (/25-26 to /26-27), Last No. Used 0, digits, default and branch sharing kept. Rows the branch already has in the new year are skipped; a row shared with it is copied by its owner branch only. With `dryRun` nothing is written, for the user to check first.'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branchId, fromYear]
+              properties:
+                branchId: { type: string }
+                fromYear: { type: string, format: date }
+                dryRun: { type: boolean, default: false }
+      responses:
+        '200':
+          description: The rows made, or that would be
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, skipped]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/NumberingRow' } }
+                  skipped: { type: integer, description: Rows the new year already has }
+                  noYear: { type: array, items: { type: string }, description: 'Rows whose pattern has no year: copied as they are, for the user to check' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /companies/{companyId}/numbering-rows/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/CompanyId' }
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [Settings]
+      operationId: saveNumberingRow
+      description: 'Once a number is given from it, its year, transaction, voucher type, prefix, suffix and Last No. Used stay and its digits may only go up (`422 NUMBERING_IN_USE`). Ticking it default unticks the branch''s other default for the transaction.'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NumberingRow' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NumberingRow' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Settings]
+      operationId: removeNumberingRow
+      description: 'Only a row no number has come from; one that has is made inactive instead (`409 NUMBERING_IN_USE`).'
+      x-roles: [owner, admin]
+      x-plan-module: branches
+      responses:
+        '204': { description: Removed }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /companies/{companyId}/numbering-options:
+    parameters: [{ $ref: '#/components/parameters/CompanyId' }]
+    get:
+      tags: [Settings]
+      operationId: numberingOptions
+      summary: What a new document's numbering offers, for the document screen. Nothing is consumed.
+      description: 'The voucher types the branch numbers this transaction from in the year the date falls in, the one to fill (NUM-03) and, for each, the number the next document would get and whether it is the last the digits hold (`last`) or none is left (`full`). `enabled` is false when the company numbers the company-wide way.'
+      parameters:
+        - { name: branchId, in: query, required: true, schema: { type: string } }
+        - { name: kind, in: query, required: true, schema: { $ref: '#/components/schemas/BranchNumberingKind' } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NumberingOptions' }
   /companies/{companyId}/compliance-settings:
     parameters: [{ $ref: '#/components/parameters/CompanyId' }]
     get:
@@ -7593,6 +7794,7 @@ components:
             stockCosting: { type: string, enum: [average, fifo], description: 'How stock is costed as it goes out (RULES 6.2): `average`, a moving weighted average (the default), or `fifo`, first in, first out. It values every period, so it changes only while no period is closed (`409 PERIOD_LOCKED`), and only by an owner.' }
             tan: { type: string, pattern: '^([A-Z]{4}[0-9]{5}[A-Z])?$', description: 'Tax deduction account number. With it, TDS is worked out on supplier bills under their section. An empty string clears it.' }
             allowNegativeStock: { type: boolean, default: false, description: 'When false, finalising a sale that would take a tracked item below zero at its branch fails with 422 INSUFFICIENT_STOCK.' }
+            branchNumbering: { type: boolean, readOnly: true, description: 'Sales and purchase documents number from the branch-wise rows (Document Numbering) rather than the company-wide series. Changed through PUT /branch-numbering, on Pro and Business.' }
             msmeBankRate: { type: number, minimum: 0, maximum: 50, default: 5.5, description: "RBI's bank rate in percent; MSME late-payment interest is three times it (MSMED Act s.16)" }
             gstr2bDateToleranceDays: { type: integer, minimum: 0, maximum: 30, default: 3, description: 'How many days apart a GSTR-2B line and a bill with the same amounts may be dated and still be claimable without a person accepting it; 0 means the same day only.' }
             plan: { allOf: [{ $ref: '#/components/schemas/PlanTier' }], readOnly: true, description: Changed only through billing }
@@ -7839,6 +8041,75 @@ components:
             transporterId: { type: string, description: 15-character GSTIN or TRANSIN }
             phone: { type: string }
             status: { type: string, enum: [active, inactive] }
+    BranchNumberingKind:
+      type: string
+      description: The documents branch-wise numbering covers
+      enum: [quote, proforma, salesOrder, delivery, invoice, salesReturn, creditNote, debitNote, purchaseOrder, goodsReceipt, purchaseBill, purchaseReturn, supplierCreditNote, supplierDebitNote, selfInvoice]
+    VoucherType:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [kind, name]
+          properties:
+            id: { type: string, readOnly: true }
+            companyId: { type: string, readOnly: true }
+            kind: { $ref: '#/components/schemas/BranchNumberingKind' }
+            name: { type: string, maxLength: 40, example: Domestic }
+            active: { type: boolean, default: true }
+    NumberingRow:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [branchId, yearStart, kind, voucherTypeId, prefix, digits]
+          properties:
+            id: { type: string, readOnly: true }
+            companyId: { type: string, readOnly: true }
+            branchId: { type: string, description: The branch that owns it }
+            yearStart: { type: string, format: date, description: The first day of its financial year }
+            kind: { $ref: '#/components/schemas/BranchNumberingKind' }
+            voucherTypeId: { type: string }
+            prefix: { type: string, maxLength: 16, example: EBS/ }
+            digits: { type: integer, minimum: 1, maximum: 15, example: 4 }
+            suffix: { type: string, maxLength: 16, example: /26-27 }
+            lastNoUsed: { type: integer, minimum: 0, default: 0, description: 'Where numbering starts in mid-year: 250 makes the next number 251. Read only once a number is given.' }
+            lastIssued: { type: [integer, 'null'], readOnly: true, description: The last running number given; null until the first }
+            lastDate: { type: [string, 'null'], format: date, readOnly: true, description: The date of the latest document numbered from it }
+            isDefault: { type: boolean, default: false }
+            active: { type: boolean, default: true }
+            gstin: { type: [string, 'null'], readOnly: true, description: The registration its numbers are unique under }
+            sourceRowId: { type: [string, 'null'], readOnly: true, description: 'A Separate count copy: the row it was copied from' }
+            sharedWith:
+              type: array
+              description: 'Other branches on this row: `shared` count from it (same GSTIN only); `separate` have a copy that counts on its own (under the same GSTIN with its own prefix)'
+              items:
+                type: object
+                required: [branchId, count]
+                properties:
+                  branchId: { type: string }
+                  count: { type: string, enum: [shared, separate] }
+                  prefix: { type: string, maxLength: 16, description: 'Separate count: the prefix of the copy; left out, this row''s' }
+                  rowId: { type: string, readOnly: true, description: 'Separate count: the copy' }
+    NumberingOptions:
+      type: object
+      required: [enabled, voucherTypes]
+      properties:
+        enabled: { type: boolean }
+        yearStart: { type: string, format: date }
+        mode: { type: string, enum: [none, only, default, pick], description: 'none: the save is refused until a row is set up; only: filled and read only; default: filled, can change; pick: the user picks' }
+        voucherTypeId: { type: [string, 'null'], description: The voucher type to fill }
+        voucherTypes:
+          type: array
+          items:
+            type: object
+            required: [voucherTypeId, name, isDefault, next, state]
+            properties:
+              voucherTypeId: { type: string }
+              name: { type: string }
+              isDefault: { type: boolean }
+              sharedFrom: { type: [string, 'null'], description: 'The branch that shares its row, by name' }
+              next: { type: string, example: EBS/0001/26-27 }
+              state: { type: string, enum: [ok, last, full] }
+              lastDate: { type: [string, 'null'], format: date, description: 'The latest date numbered from the row: a document dated before it gets a later number than one dated after' }
     ChargeName:
       allOf:
         - $ref: '#/components/schemas/Versioned'
@@ -8657,6 +8928,7 @@ components:
         reference: { type: string }
         supplierDocNumber: { type: string }
         supplierDocDate: { type: string, format: date, description: "On a purchase: the date on the supplier's own bill, which GSTR-2B shows. Unset reads as the document date" }
+        voucherTypeId: { type: [string, 'null'], description: 'With branch-wise numbering: the voucher type its number comes from. Left out, the only or default one (NUM-03); locked once the document has its number.' }
         billOfEntry:
           type: object
           description: "On an import bill (a purchase bill from an overseas supplier): the bill of entry customs assessed it on, with the IGST and cess paid there. That IGST is input credit, claimed in 3B 4A(1) once 2B shows the bill of entry."

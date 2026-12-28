@@ -92,6 +92,7 @@ export async function companyToWire(deps: Deps, row: CompanyRow, logoKey?: strin
     perpetualStockFrom: row.perpetualStockFrom,
     stockCosting: row.stockCosting as 'average' | 'fifo',
     allowNegativeStock: row.allowNegativeStock,
+    branchNumbering: row.branchNumbering,
     msmeBankRate: Number(row.msmeBankRate),
     gstr2bDateToleranceDays: row.gstr2bDateToleranceDays,
     tan: row.tan,

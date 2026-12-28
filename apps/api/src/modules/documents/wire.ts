@@ -201,6 +201,7 @@ export async function documentsToWire(db: DbOrTx, rows: DocRow[], now: Date, bas
       reference: row.reference,
       supplierDocNumber: row.supplierDocNumber,
       supplierDocDate: row.supplierDocDate,
+      voucherTypeId: row.voucherTypeId,
       currency,
       exchangeRate: Number(row.exchangeRate),
       lines: lines

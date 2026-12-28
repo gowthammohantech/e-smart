@@ -282,6 +282,8 @@ export type NewDocumentInput = {
   reference?: string;
   supplierDocNumber?: string;
   supplierDocDate?: string;
+  /** With branch-wise numbering: the voucher type picked; unset takes the only or default one. */
+  voucherTypeId?: string | null;
   billOfEntry?: BusinessDocument['billOfEntry'];
   shippingBill?: BusinessDocument['shippingBill'];
   isdInvoice?: boolean;
@@ -794,6 +796,7 @@ export const useAppStore = create<AppState>()(
             reference: draft.reference,
             supplierDocNumber: draft.supplierDocNumber,
             supplierDocDate: draft.supplierDocDate,
+            voucherTypeId: draft.voucherTypeId,
             billOfEntry: draft.billOfEntry,
             shippingBill: draft.shippingBill,
             isdInvoice: draft.isdInvoice,

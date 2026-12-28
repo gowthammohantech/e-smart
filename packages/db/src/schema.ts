@@ -521,6 +521,99 @@ export const numberingSeries = pgTable("numbering_series", {
 		}),
 ]);
 
+// Branch-wise numbering (0090): the kinds of one transaction that count apart (Domestic, Export).
+export const voucherTypes = pgTable("voucher_types", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	kind: numberingKind().notNull(),
+	name: varchar({ length: 40 }).notNull(),
+	active: boolean().default(true).notNull(),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	uniqueIndex("voucher_types_company_id_kind_name_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), sql`lower(${table.name})`),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "voucher_types_company_id_fkey"
+		}),
+]);
+
+// One branch-wise numbering row: owner branch, year (by its start date), transaction and voucher type, and
+// Prefix + No. of Digits + Suffix. The next running number is (lastIssued ?? lastNoUsed) + 1.
+export const numberingRows = pgTable("numbering_rows", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	yearStart: date("year_start").notNull(),
+	kind: numberingKind().notNull(),
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }).notNull(),
+	prefix: varchar({ length: 16 }).default('').notNull(),
+	digits: smallint().default(4).notNull(),
+	suffix: varchar({ length: 16 }).default('').notNull(),
+	lastNoUsed: integer("last_no_used").default(0).notNull(),
+	// The last running number given; null until the first, and until then the pattern can still change.
+	lastIssued: integer("last_issued"),
+	lastDate: date("last_date"),
+	isDefault: boolean("is_default").default(false).notNull(),
+	active: boolean().default(true).notNull(),
+	// The registration its numbers are unique under: the branch's own GSTIN, else the company's.
+	gstin: varchar({ length: 15 }),
+	// A Separate count row copied from another branch's row by its multi-branch toggle.
+	sourceRowId: varchar("source_row_id", { length: 40 }),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	index("numbering_rows_company_id_year_start_kind_idx").using("btree", table.companyId.asc().nullsLast(), table.yearStart.asc().nullsLast(), table.kind.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "numbering_rows_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "numbering_rows_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.voucherTypeId],
+			foreignColumns: [voucherTypes.id],
+			name: "numbering_rows_voucher_type_id_fkey"
+		}),
+]);
+
+// Which row a branch numbers from for each year + transaction + voucher type: its own, or one shared with
+// it by a branch of the same GSTIN. The key keeps a branch to one series for each (NUM-02).
+export const numberingBranches = pgTable("numbering_branches", {
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	yearStart: date("year_start").notNull(),
+	kind: numberingKind().notNull(),
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }).notNull(),
+	rowId: varchar("row_id", { length: 40 }).notNull(),
+	shared: boolean().default(false).notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	primaryKey({ columns: [table.branchId, table.yearStart, table.kind, table.voucherTypeId], name: "numbering_branches_pkey" }),
+	index("numbering_branches_row_id_idx").using("btree", table.rowId.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "numbering_branches_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "numbering_branches_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.rowId],
+			foreignColumns: [numberingRows.id],
+			name: "numbering_branches_row_id_fkey"
+		}),
+]);
+
 export const complianceSettings = pgTable("compliance_settings", {
 	companyId: varchar("company_id", { length: 40 }).primaryKey().notNull(),
 	einvoiceEnabled: boolean("einvoice_enabled").default(false).notNull(),
@@ -669,6 +762,11 @@ export const documents = pgTable("documents", {
 	supplierDocNumber: varchar("supplier_doc_number", { length: 40 }),
 	// On a purchase: the date on the supplier's own bill, which GSTR-2B shows; null reads as the document date.
 	supplierDocDate: date("supplier_doc_date"),
+	// Branch-wise numbering (0090): the voucher type, the row the number came from, and the GSTIN:year the
+	// number is unique within (empty for a company-wide number).
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }),
+	numberingRowId: varchar("numbering_row_id", { length: 40 }),
+	numberScope: varchar("number_scope", { length: 24 }).default('').notNull(),
 	currency: char({ length: 3 }).notNull(),
 	exchangeRate: numeric("exchange_rate", { precision: 18, scale:  8 }).default('1').notNull(),
 	documentDiscountMode: discountMode("document_discount_mode").default('amount').notNull(),
@@ -778,9 +876,9 @@ export const documents = pgTable("documents", {
 	index("documents_company_id_branch_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.branchId.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_company_id_kind_number_idx").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.number.asc().nullsLast()),
 	// Drafts, and drafts cancelled before numbering, all carry `KIND-DRAFT`.
-	uniqueIndex("documents_company_id_kind_number_issued_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.number.asc().nullsLast()).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
+	uniqueIndex("documents_company_id_kind_number_issued_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.numberScope.asc().nullsLast(), table.number.asc().nullsLast()).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
 	// The same number in another case is the same number: GST reads them without case.
-	uniqueIndex("documents_company_id_kind_number_ci_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), sql`lower(${table.number})`).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
+	uniqueIndex("documents_company_id_kind_number_ci_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.numberScope.asc().nullsLast(), sql`lower(${table.number})`).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
 	index("documents_company_id_kind_status_date_idx").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.status.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_company_id_party_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.partyId.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_source_document_id_idx").using("btree", table.sourceDocumentId.asc().nullsLast()),
@@ -2020,6 +2118,8 @@ export const companies = pgTable("companies", {
 	stockCosting: varchar("stock_costing", { length: 8 }).default('average').notNull(),
 	// Off by default: a sale cannot take a tracked item below zero at its branch.
 	allowNegativeStock: boolean("allow_negative_stock").default(false).notNull(),
+	// Sales and purchase documents number from the branch-wise rows (numbering_rows), not numbering_series.
+	branchNumbering: boolean("branch_numbering").default(false).notNull(),
 	// RBI's bank rate (percent) for MSME late-payment interest, three times it (MSMED Act s.16).
 	msmeBankRate: numeric("msme_bank_rate", { precision: 5, scale: 2 }).default('5.5').notNull(),
 	// How many days apart a 2B line and a bill with the same amounts may be dated and still be claimed without a person.

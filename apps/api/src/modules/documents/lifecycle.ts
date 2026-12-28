@@ -14,6 +14,7 @@ import { partyBalances } from '../../lib/balances';
 import { newId } from '../../lib/ids';
 import { kindName, monthName } from '../../lib/names';
 import { assignNumber } from '../../lib/numbering';
+import { assignBranchNumber, usesBranchNumbering } from '../../lib/branchNumbering';
 import { replayQueuedAt } from '../../lib/replay';
 import { gstFlagsFrom } from '../../lib/wire';
 import { factorOf } from '@esmart/core/lib/money';
@@ -441,7 +442,11 @@ export async function finalizeInTx(
   await checkCreditLimit(tx, row, now, { override: opts.overrideCreditLimit });
   // Opening invoices and bills keep their own numbers and are never drafts to finalise.
   if (row.kind === 'openingInvoice' || row.kind === 'openingBill') throw conflict('INVALID_TRANSITION', 'An opening invoice or bill is already issued');
-  const number = await assignNumber(tx, { companyId: row.companyId, kind: row.kind, branchId: row.branchId, date: row.date });
+  // Branch-wise numbering, once the company turns it on (Pro and Business), else the company-wide series.
+  const numbered = usesBranchNumbering(company, row.kind)
+    ? await assignBranchNumber(tx, company, { kind: row.kind, branchId: row.branchId, date: row.date, voucherTypeId: row.voucherTypeId, documentId: row.id })
+    : { number: await assignNumber(tx, { companyId: row.companyId, kind: row.kind, branchId: row.branchId, date: row.date }), voucherTypeId: null, rowId: null, scope: '' };
+  const number = numbered.number;
   const status = effectiveStatus({ ...row, status: target }, today(now));
   // The returns report the party as registered when the document was issued, whatever changes later.
   const [party] = await tx
@@ -451,11 +456,13 @@ export async function finalizeInTx(
   // Rule 46(f): reverse-charge tax on a purchase from an unregistered supplier is self-invoiced.
   const selfInvoiceNumber =
     row.kind === 'purchaseBill' && row.reverseChargeTaxMinor > 0 && !party?.taxId
-      ? await assignNumber(tx, { companyId: row.companyId, kind: 'selfInvoice', branchId: row.branchId, date: row.date })
+      ? usesBranchNumbering(company, 'selfInvoice')
+        ? (await assignBranchNumber(tx, company, { kind: 'selfInvoice', branchId: row.branchId, date: row.date, documentId: row.id })).number
+        : await assignNumber(tx, { companyId: row.companyId, kind: 'selfInvoice', branchId: row.branchId, date: row.date })
       : null;
   const [updated] = await tx
     .update(D)
-    .set({ number, status, finalizedAt: now, partyGstin: party?.taxId ?? null, partyStateCode: party?.stateCode ?? null, selfInvoiceNumber, version: row.version + 1, updatedAt: now })
+    .set({ number, voucherTypeId: numbered.voucherTypeId, numberingRowId: numbered.rowId, numberScope: numbered.scope, status, finalizedAt: now, partyGstin: party?.taxId ?? null, partyStateCode: party?.stateCode ?? null, selfInvoiceNumber, version: row.version + 1, updatedAt: now })
     .where(and(eq(D.id, row.id), eq(D.version, row.version)))
     .returning();
   if (!updated) throw preconditionFailed();

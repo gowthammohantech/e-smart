@@ -16,7 +16,13 @@ import { NumberingSeries } from '@esmart/core/types';
 import { formatNumber, type SeriesKind } from '@esmart/core/domain/numbering';
 import { seriesLabel } from '@esmart/core/labels';
 import { useAppStore } from '../../../store/appStore';
-import { useBranches, useComplianceSettings, useDisabledModules, useNumberingSeries, usePlan } from '../../../store/selectors';
+import { useActiveCompany, useBranches, useComplianceSettings, useCurrentUser, useDisabledModules, useHasModule, useNumberingSeries, usePlan } from '../../../store/selectors';
+import { BRANCH_NUMBERING_KINDS } from '@esmart/core/domain/branchNumbering';
+import { useToast } from '@esmart/ui/components/Toast';
+import { api } from '../../../remote/api';
+import { applyChanges } from '../../../remote/apply';
+import { describeError } from '../../../remote/errors';
+import { BranchNumberingPanel } from '../../../features/settings/BranchNumberingPanel';
 import { moduleEnabled, type Module } from '@esmart/core/domain/plan';
 import { today, financialYearOf } from '@esmart/core/lib/date';
 import { E_INVOICE_DOC_NUMBER_MAX, sanitizePrefix } from '@esmart/core/lib/validators';
@@ -57,10 +63,33 @@ export default function NumberingSettings() {
   // Only the series of what the plan has: no purchase bills or supplier notes on Free, no journals without the books.
   const plan = usePlan();
   const disabled = useDisabledModules();
+  // Branch-wise numbering (Pro and Business, once turned on) numbers the sales and purchase documents; the
+  // company-wide series below then number only payments, expenses and vouchers.
+  const company = useActiveCompany();
+  const toast = useToast();
+  const hasBranches = useHasModule('branches');
+  const role = useCurrentUser()?.role;
+  const canEdit = role === 'owner' || role === 'admin';
+  const branchWise = hasBranches && !!company?.branchNumbering;
+  const [switching, setSwitching] = useState(false);
   const series = useNumberingSeries().filter((s) => {
     const module = SERIES_MODULE[s.kind];
+    if (branchWise && BRANCH_NUMBERING_KINDS.includes(s.kind)) return false;
     return !module || moduleEnabled(plan, disabled, module);
   });
+  const setBranchWise = async (enabled: boolean) => {
+    if (!company) return;
+    setSwitching(true);
+    try {
+      const { data, error } = await api.PUT('/companies/{companyId}/branch-numbering', { params: { path: { companyId: company.id } }, body: { enabled } });
+      if (error) toast.show(describeError(error, tr), 'error');
+      else if (data) applyChanges([{ op: 'upsert', entityType: 'company', entityId: company.id, data }]);
+    } catch (err) {
+      toast.show(describeError(err, tr), 'error');
+    } finally {
+      setSwitching(false);
+    }
+  };
   const branches = useBranches();
   const saveNumberingSeries = useAppStore((s) => s.saveNumberingSeries);
   const activeBranchId = useAppStore((s) => s.activeBranchId);
@@ -129,6 +158,25 @@ export default function NumberingSettings() {
       <Stack.Screen options={{ title: tr('nav:title.documentNumbering') }} />
 
       <ScrollView contentContainerStyle={{ padding: t.spacing.lg, paddingBottom: 40 }} showsVerticalScrollIndicator={SHOW_SCROLLBAR}>
+        {hasBranches ? (
+          <Card style={{ marginBottom: t.spacing.lg }}>
+            <SwitchField
+              label={tr('settings:branchNumbering.switch')}
+              description={tr('settings:branchNumbering.switchHint')}
+              value={branchWise}
+              onValueChange={setBranchWise}
+              disabled={!canEdit || switching}
+            />
+          </Card>
+        ) : null}
+
+        {branchWise ? (
+          <View style={{ marginBottom: t.spacing.xl, gap: t.spacing.md }}>
+            <BranchNumberingPanel canEdit={canEdit} />
+            <Text variant="title" weight="700" style={{ marginTop: t.spacing.lg }}>{tr('settings:branchNumbering.otherSeries')}</Text>
+          </View>
+        ) : null}
+
         <Card variant="flat" style={{ marginBottom: t.spacing.lg }}>
           <Text variant="caption" tone="muted" style={{ lineHeight: 18 }}>
             {tr('settings:numbering.intro')}

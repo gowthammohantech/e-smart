@@ -44,6 +44,8 @@ export const ENTITY_SOURCES: Record<string, Source> = {
   exchange_rate: list('exchange-rates'),
   transporter: list('transporters'),
   numbering_series: list('numbering-series'),
+  voucher_type: list('voucher-types'),
+  numbering_row: list('numbering-rows'),
   ledger_account: one('ledger-accounts'),
   voucher: one('vouchers'),
   cost_centre: one('cost-centres'),

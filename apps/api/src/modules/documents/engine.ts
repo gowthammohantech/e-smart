@@ -159,6 +159,8 @@ export type DocFields = {
   supplierDocNumber: string | null;
   /** On a purchase: the date on the supplier's own bill (what GSTR-2B shows); null reads as `date`. */
   supplierDocDate: string | null;
+  /** With branch-wise numbering: the voucher type the number comes from; null takes the only or default one. */
+  voucherTypeId: string | null;
   billOfEntry: { number: string; date: string; portCode: string; assessableMinor: number; igstMinor: number; cessMinor: number } | null;
   shippingBill: { portCode: string; number?: string; date?: string } | null;
   isdInvoice: boolean;
@@ -268,6 +270,7 @@ export function fieldsFromWire(body: Schema<'NewDocumentInput'>, base?: DocRow):
     reference: keep(body.reference, base?.reference),
     supplierDocNumber: keep(body.supplierDocNumber, base?.supplierDocNumber),
     supplierDocDate: keep(body.supplierDocDate, base?.supplierDocDate),
+    voucherTypeId: keep(body.voucherTypeId, base?.voucherTypeId),
     billOfEntry:
       body.billOfEntry !== undefined
         ? body.billOfEntry && { number: body.billOfEntry.number.trim(), date: body.billOfEntry.date, portCode: body.billOfEntry.portCode.trim().toUpperCase(), assessableMinor: body.billOfEntry.assessableValue.minor, igstMinor: body.billOfEntry.igst.minor, cessMinor: body.billOfEntry.cess?.minor ?? 0 }
@@ -342,6 +345,7 @@ export function fieldsFromRow(row: DocRow): DocFields {
     reference: row.reference,
     supplierDocNumber: row.supplierDocNumber,
     supplierDocDate: row.supplierDocDate,
+    voucherTypeId: row.voucherTypeId,
     billOfEntry: (row.billOfEntry as DocFields['billOfEntry']) ?? null,
     shippingBill: (row.shippingBill as DocFields['shippingBill']) ?? null,
     isdInvoice: row.isdInvoice,
@@ -506,6 +510,12 @@ export async function prepareDocument(
     // A party that is both is on either side; a general contact on neither.
     const purchase = isPurchaseKind(f.kind);
     if (!(purchase ? buysFrom(party.kind) : sellsTo(party.kind))) blocking('partyId', `A ${f.kind} needs a ${purchase ? 'supplier' : 'customer'}`);
+  }
+
+  // A voucher type of this business and this transaction (branch-wise numbering, NUM-03).
+  if (f.voucherTypeId) {
+    const [vt] = await db.select({ kind: schema.voucherTypes.kind }).from(schema.voucherTypes).where(and(eq(schema.voucherTypes.companyId, company.id), eq(schema.voucherTypes.id, f.voucherTypeId)));
+    if (!vt || vt.kind !== f.kind) blocking('voucherTypeId', 'No such voucher type for this document');
   }
 
   let branchId = f.branchId;
@@ -950,6 +960,7 @@ export async function prepareDocument(
       reference: f.reference,
       supplierDocNumber: f.supplierDocNumber,
       supplierDocDate: SUPPLIER_DATED_KINDS.includes(f.kind) ? f.supplierDocDate : null,
+      voucherTypeId: f.voucherTypeId,
       billOfEntry: f.kind === 'purchaseBill' ? f.billOfEntry : null,
       shippingBill: f.kind === 'invoice' ? f.shippingBill : null,
       isdInvoice: f.kind === 'purchaseBill' && f.isdInvoice,

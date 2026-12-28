@@ -29,6 +29,7 @@ import { NOTE_KINDS, PURCHASE_KINDS, SUPPLIER_DATED_KINDS, isAwaitingApproval, i
 import { TDS_SECTIONS, tdsSection } from '@esmart/core/data/tdsSections';
 import { TCS_SECTIONS, partyTcsSection, tcsAskedOn, tcsRateFor, tcsSection } from '@esmart/core/data/tcsSections';
 import { documentKindLabel } from '@esmart/core/labels';
+import { isBranchNumberingKind } from '@esmart/core/domain/branchNumbering';
 import { resolveRate } from '@esmart/core/domain/fx';
 import { CREDIT_HOLD_KINDS, onCreditHold } from '@esmart/core/domain/receivables';
 import { buildTaxContext, defaultCrossBorderTax, lutActive, taxAvailableOn, taxCategoriesOn, type CrossBorderTax } from '@esmart/core/domain/taxEngine';
@@ -81,6 +82,7 @@ import {
   useDocumentDraft,
 } from './useDocumentDraft';
 import { LineEditorSheet } from './LineEditorSheet';
+import { useNumberingOptions } from './useNumberingOptions';
 import { LineGrid } from './LineGrid';
 import { ReturnLineRow } from './ReturnLineRow';
 import { SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/breakpoints';
@@ -613,6 +615,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   };
   const branchId = draft.branchId ?? defaultBranchId ?? undefined;
   const branch = branches.find((b) => b.id === branchId);
+  // Branch-wise numbering (Pro and Business, once turned on): the voucher type the number comes from, filled
+  // as NUM-03 says, and the number it gives next. An issued document keeps its own; offline the server fills it.
+  const hasBranches = useHasModule('branches');
+  const numberingKind = !editingIssued && isBranchNumberingKind(kind) ? kind : null;
+  const numbering = useNumberingOptions({ companyId: company?.id ?? '', branchId, kind: numberingKind as never, date: draft.date, enabled: !!company?.branchNumbering && hasBranches && !!numberingKind });
+  const numberingOn = !!numbering?.enabled;
+  const voucherTypeId = numbering?.enabled ? (numbering.voucherTypes.some((v) => v.voucherTypeId === draft.voucherTypeId) ? draft.voucherTypeId! : (numbering.voucherTypeId ?? null)) : null;
+  const voucher = numbering?.voucherTypes.find((v) => v.voucherTypeId === voucherTypeId);
+  const [voucherOpen, setVoucherOpen] = useState(false);
   // A return is raised against one invoice/bill: only its lines, up to the quantities it carried.
   // A return, or a credit note against an invoice, is held to the invoice's lines: only its items, and no more
   // of each than it charged (a credit note lowers a quantity or a rate; it never adds goods). A debit note may
@@ -1013,6 +1024,11 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
     if (dateBeforeSource) return dateBeforeSource;
     if (dateProblem) return dateProblem;
     if (dateClosed) return dateClosed;
+    if (numbering?.enabled) {
+      if (!numbering.voucherTypes.length) return tr('sales:editor.numberingMissing', { branch: branch?.name ?? '' });
+      if (!voucher) return tr('sales:editor.pickVoucherType');
+      if (voucher.state === 'full') return tr('sales:editor.numberFull');
+    }
     if (fieldProblem) {
       setShowFieldErrors(true);
       return fieldProblem;
@@ -1127,6 +1143,8 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
       reference: draft.reference || undefined,
       supplierDocNumber: draft.supplierDocNumber || undefined,
       supplierDocDate: SUPPLIER_DATED_KINDS.includes(kind) ? draft.supplierDocDate || undefined : undefined,
+      // Locked once the document has its number; sent only while it is still to get one.
+      voucherTypeId: voucherTypeId ?? undefined,
       billOfEntry: showBillOfEntry ? draft.billOfEntry : undefined,
       // Cleared (null) once the port code is taken out; left as it was on anything but an export invoice.
       shippingBill: showShippingBill
@@ -2475,11 +2493,44 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
             </Text>
             <Text variant="title" weight="700">
               {/* An issued document keeps its number; a draft gets one when it is finalised. */}
-              {existing && isFinalized(existing.status) ? existing.number : documentId ? tr('common:documentList.draftNumber') : nextNumberFor(kind as never)}
+              {existing && isFinalized(existing.status) ? existing.number : numberingOn ? (voucher?.next ?? '—') : documentId ? tr('common:documentList.draftNumber') : nextNumberFor(kind as never)}
             </Text>
           </View>
           <Badge label={taxBadge} tone="info" />
         </View>
+
+        {numbering?.enabled ? (
+          <View style={{ gap: t.spacing.xs }}>
+            {numbering.voucherTypes.length ? (
+              <PickerField
+                label={tr('sales:editor.voucherType')}
+                value={voucher?.name}
+                placeholder={tr('sales:editor.pickVoucherType')}
+                onPress={() => setVoucherOpen(true)}
+                disabled={numbering.mode === 'only'}
+                required
+                icon="format-list-numbered"
+                hint={voucher?.sharedFrom ? tr('sales:editor.sharedFrom', { branch: voucher.sharedFrom }) : undefined}
+              />
+            ) : (
+              <Text variant="caption" tone="bad">{tr('sales:editor.numberingMissing', { branch: branch?.name ?? '' })}</Text>
+            )}
+            {voucher?.state === 'last' ? <Text variant="caption" tone="warn">{tr('sales:editor.numberLast')}</Text> : null}
+            {voucher?.state === 'full' ? <Text variant="caption" tone="bad">{tr('sales:editor.numberFull')}</Text> : null}
+            {voucher?.lastDate && draft.date < voucher.lastDate ? (
+              <Text variant="caption" tone="warn">{tr('sales:editor.dateBeforeLastNumber', { date: formatDate(voucher.lastDate) })}</Text>
+            ) : null}
+            <SelectSheet
+              visible={voucherOpen}
+              onClose={() => setVoucherOpen(false)}
+              title={tr('sales:editor.voucherType')}
+              options={numbering.voucherTypes.map((v) => ({ value: v.voucherTypeId, label: v.name, trailing: v.next }))}
+              value={voucherTypeId ?? ''}
+              onSelect={(id) => patch({ voucherTypeId: id })}
+              searchable={false}
+            />
+          </View>
+        ) : null}
 
         <View style={{ height: 1, backgroundColor: t.c.line }} />
 

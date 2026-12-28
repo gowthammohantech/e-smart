@@ -73,6 +73,8 @@ export type Company = {
   stockCosting?: 'average' | 'fifo';
   /** Let sales take tracked items below zero. Off unless the business turns it on. */
   allowNegativeStock?: boolean;
+  /** Sales and purchase documents number from the branch-wise rows (Document Numbering), on Pro and Business. */
+  branchNumbering?: boolean;
   /** RBI's bank rate, percent, for MSME late-payment interest (three times it). 5.5 unless changed. */
   msmeBankRate?: number;
   /** Days apart a 2B line and a bill may be dated and still be claimed without a person. 3 unless changed. */
@@ -499,6 +501,8 @@ export type BusinessDocument = {
   supplierDocNumber?: string;
   /** The date on the supplier's own bill (what GSTR-2B shows); unset reads as `date`. */
   supplierDocDate?: string;
+  /** With branch-wise numbering: the voucher type its number comes from (Domestic, Export…); locked once numbered. */
+  voucherTypeId?: string | null;
   /** An import bill's bill of entry, with the IGST and cess paid at customs (base currency). */
   billOfEntry?: { number: string; date: string; portCode: string; assessableValue: Money; igst: Money; cess?: Money };
   /** An export invoice's shipping bill: the port the goods leave from, and the bill's number and date once filed. GSTR-1 EXP reports them. */
