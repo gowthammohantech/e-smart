@@ -1,6 +1,7 @@
 import { cleanAmount, matchColumns } from '@esmart/core/lib/csv';
 import { guessJournalColumns, journalsFromCsv, type JournalField } from '@esmart/core/domain/journalImport';
 import { unitCodeOf } from '@esmart/core/domain/itemImport';
+import { UNITS } from '@esmart/core/data/masters';
 import { isValidGstin, normalizeGstin } from '@esmart/core/domain/gstin';
 import { fromMajor, money, toMajor, type Money } from '@esmart/core/lib/money';
 import { api, errorMessage } from './api';
@@ -152,7 +153,7 @@ function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' 
         col('Item', 'Ball Bearing 6203', 'An item’s name or SKU. An item you do not keep is added to the document by name.', { width: 26 }),
         col('Description', '', 'Shown on the line.'),
         col('Qty', '10', 'Required.', { required: true }),
-        col('Unit', 'NOS', 'Left blank, the item’s unit.', { options: ['PCS', 'BOX', 'KG', 'LTR', 'MTR', 'HR', 'DAY', 'SET', 'NOS'] }),
+        col('Unit', 'NOS', 'Left blank, the item’s unit.', { options: UNITS.map((u) => u.code) }),
         col('Rate', '250', 'Required. Price for one, before GST.', { required: true }),
         col('Discount %', '0', 'Percent off the line.'),
         col('GST %', '18', 'Left blank, the item’s GST rate.', { options: ['0', '5', '12', '18', '28'] }),

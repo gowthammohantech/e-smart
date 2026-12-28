@@ -29,21 +29,22 @@ describe('items from a CSV', () => {
       openingStock: 40,
       openingStockDate: '2026-11-05',
     });
-    expect(grease.item).toMatchObject({ sku: '', unit: 'KG', taxCategoryId: 'gst5', openingStock: 0 });
+    expect(grease.item).toMatchObject({ sku: '', unit: 'KGS', taxCategoryId: 'gst5', openingStock: 0 });
     expect(grease.item?.openingStockDate).toBeUndefined();
   });
 
-  it('bills a service in Nos and keeps no stock', () => {
-    const [svc] = read(['Name,Type,Unit,Rate,Stock', 'Installation,Service,hours,1500,3'].join('\n'));
+  it('bills a service in Nos unless the sheet names a unit, and keeps no stock', () => {
+    const [svc, visit] = read(['Name,Type,Unit,Rate,Stock', 'Installation,Service,,1500,3', 'Site visit,Service,units,800,'].join('\n'));
     expect(svc.item).toMatchObject({ type: 'service', unit: 'NOS', trackInventory: false, openingStock: 0 });
+    expect(visit.item).toMatchObject({ type: 'service', unit: 'UNT' });
   });
 
   it('says what is wrong with a row and leaves it out', () => {
-    const [bad] = read(['Name,Unit,Price,GST,HSN', ',bags,abc,7,12'].join('\n'));
+    const [bad] = read(['Name,Unit,Price,GST,HSN', ',hours,abc,7,12'].join('\n'));
     expect(bad.item).toBeUndefined();
     expect(bad.problems).toEqual([
       'No name',
-      expect.stringContaining('Unit "bags"'),
+      expect.stringContaining('Unit "hours"'),
       'Sale price "abc" is not an amount',
       expect.stringContaining('GST rate "7" isn’t set up'),
       'HSN/SAC "12" should be 4, 6 or 8 digits',
@@ -52,8 +53,10 @@ describe('items from a CSV', () => {
   });
 
   it('knows the units spreadsheets write', () => {
-    expect(['Pcs', 'nos.', 'Ltrs', 'mtr', 'BOX', 'kilo'].map(unitCodeOf)).toEqual(['PCS', 'NOS', 'LTR', 'MTR', 'BOX', 'KG']);
-    expect(unitCodeOf('bags')).toBeUndefined();
+    expect(['Pcs', 'nos.', 'mtr', 'BOX', 'kilo', 'kgs', 'bags', 'Square Feet', 'dozen'].map(unitCodeOf)).toEqual(['PCS', 'NOS', 'MTR', 'BOX', 'KGS', 'KGS', 'BAG', 'SQF', 'DOZ']);
+    // Only GST's unit codes: litres and hours aren't among them.
+    expect(unitCodeOf('Ltrs')).toBeUndefined();
+    expect(unitCodeOf('hours')).toBeUndefined();
   });
 });
 

@@ -11,7 +11,8 @@ import { useServerSave } from '@esmart/app/components/useServerSave';
 import { useSaveShortcut } from '@esmart/app/components/useSaveShortcut';
 import { useEnterToSave } from '@esmart/app/components/useEnterToSave';
 import { Item, ItemType } from '@esmart/core/types';
-import { unitLabel, unitsFor } from '@esmart/core/data/masters';
+import { unitLabel } from '@esmart/core/data/masters';
+import { UnitPickerSheet } from '@esmart/app/features/catalog/UnitPickerSheet';
 import { fromMajor, money, toMajor, zero } from '@esmart/core/lib/money';
 import { formatMoney, formatPercent } from '@esmart/core/lib/format';
 import { uid } from '@esmart/core/lib/id';
@@ -141,8 +142,6 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
       value={unitLabel(unit)}
       onPress={() => setUnitOpen(true)}
       icon="ruler"
-      disabled={type === 'service'}
-      hint={type === 'service' ? tr('inventory:form.serviceUnitHint') : undefined}
     />
   );
   const sale = Number(salePrice) || 0;
@@ -193,7 +192,7 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
       name: name.trim(),
       description: description.trim() || undefined,
       type,
-      unit: type === 'service' ? 'NOS' : unit,
+      unit,
       salePrice: salePrice ? fromMajor(salePrice, baseCurrency) : zero(baseCurrency),
       purchasePrice: purchasePrice ? fromMajor(purchasePrice, baseCurrency) : zero(baseCurrency),
       taxCategoryId,
@@ -438,14 +437,7 @@ function ItemFormDesktopFields({ item }: { item?: Item }) {
         />
       </ScrollView>
 
-      <SelectSheet
-        visible={unitOpen}
-        onClose={() => setUnitOpen(false)}
-        title={tr('inventory:form.unit')}
-        options={unitsFor(type).map((u) => ({ value: u.code, label: u.name, trailing: u.shortName ?? u.code }))}
-        value={unit}
-        onSelect={setUnit}
-      />
+      <UnitPickerSheet visible={unitOpen} onClose={() => setUnitOpen(false)} title={tr('inventory:form.unit')} value={unit} onSelect={setUnit} />
       <SelectSheet
         visible={taxOpen}
         onClose={() => setTaxOpen(false)}

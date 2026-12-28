@@ -281,7 +281,10 @@ export type Item = {
   createdAt: string;
 };
 
-export type Unit = { id: string; code: string; name: string; shortName?: string | null; decimals: number };
+/** What a unit measures, as GST's unit list groups them: a count (bags, pieces), a weight, a volume, a length or an area. */
+export type UnitQuantityType = 'measure' | 'weight' | 'volume' | 'length' | 'area';
+/** `quantityType`: none on Others (OTH) and the units offered before the GST list. */
+export type Unit = { id: string; code: string; name: string; shortName?: string | null; decimals: number; quantityType?: UnitQuantityType };
 
 /* ------------------------------------------------------------------ */
 /* Tax engine (FRD 15)                                                 */

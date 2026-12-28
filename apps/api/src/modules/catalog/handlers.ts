@@ -1,6 +1,7 @@
 import { assertOpeningOpen } from '../books/usage';
 import { businessDate } from '@esmart/core/lib/date';
 import { checkCustomValues, type CustomValues } from '@esmart/core/domain/customFields';
+import { UNITS } from '@esmart/core/data/masters';
 import { cleanCustomValues, loadCustomFields } from '../settings/customFields';
 import { and, asc, desc, eq, getTableColumns, gt, ilike, ne, not, or, sql, lte, type SQL } from 'drizzle-orm';
 import type { Schema } from '@esmart/api-contract';
@@ -38,22 +39,28 @@ async function imageUri(deps: Deps, db: DbOrTx, attachmentId: string | null): Pr
 
 /** Reference data the foreign keys need, and prices in the company's currency. */
 /**
- * What an item may point at: the units, and the company's tax categories, item categories and brands. An import
+ * What an item may point at: the company's tax categories, item categories and brands. An import
  * checking hundreds of rows reads each list once; a single save reads only the one it needs.
  */
-type References = { units: Set<string>; taxCategories: Set<string>; categories: Set<string>; brands: Set<string> };
+type References = { taxCategories: Set<string>; categories: Set<string>; brands: Set<string> };
 
 async function loadReferences(db: DbOrTx, companyId: string): Promise<References> {
-  const [units, taxes, categories, brands] = await Promise.all([
-    db.select({ id: schema.units.code }).from(schema.units),
+  const [taxes, categories, brands] = await Promise.all([
     db.select({ id: schema.taxCategories.id }).from(schema.taxCategories).where(eq(schema.taxCategories.companyId, companyId)),
     db.select({ id: schema.itemCategories.id }).from(schema.itemCategories).where(eq(schema.itemCategories.companyId, companyId)),
     db.select({ id: schema.brands.id }).from(schema.brands).where(eq(schema.brands.companyId, companyId)),
   ]);
-  return { units: new Set(units.map((r) => r.id)), taxCategories: new Set(taxes.map((r) => r.id)), categories: new Set(categories.map((r) => r.id)), brands: new Set(brands.map((r) => r.id)) };
+  return { taxCategories: new Set(taxes.map((r) => r.id)), categories: new Set(categories.map((r) => r.id)), brands: new Set(brands.map((r) => r.id)) };
 }
 
-async function validate(db: DbOrTx, companyId: string, baseCurrency: string, body: Schema<'Item'>, today: string, creating = false, refs?: References) {
+/** The GST unit codes (UQC): the only units an item can be given. */
+const GST_UNITS = new Set(UNITS.map((u) => u.code));
+
+/**
+ * keepUnit is the unit an item already has: one from before the GST list stays allowed on that item,
+ * so older items still save, but no item is newly given a unit outside the list.
+ */
+async function validate(db: DbOrTx, companyId: string, baseCurrency: string, body: Schema<'Item'>, today: string, creating = false, refs?: References, keepUnit?: string) {
   const issues: Issue[] = [];
   const blocking = (field: string, message: string) => issues.push({ field, message, severity: 'blocking' });
   // A new item may leave it blank for the next number.
@@ -68,14 +75,12 @@ async function validate(db: DbOrTx, companyId: string, baseCurrency: string, bod
     if (typeof value === 'number' && Math.abs(value) > 1e12) blocking(field, 'That quantity is too large');
   }
   const unit = body.unit.trim().toUpperCase();
+  if (!GST_UNITS.has(unit) && unit !== keepUnit) blocking('unit', `Use a GST unit code like NOS, PCS, KGS or MTR, not ${body.unit}`);
   if (refs) {
-    if (!refs.units.has(unit)) blocking('unit', `Unknown unit ${body.unit}`);
     if (!refs.taxCategories.has(body.taxCategoryId)) blocking('taxCategoryId', 'No such tax category in this company');
     if (body.categoryId && !refs.categories.has(body.categoryId)) blocking('categoryId', 'No such item category in this company');
     if (body.brandId && !refs.brands.has(body.brandId)) blocking('brandId', 'No such brand in this company');
   } else {
-    const [u] = await db.select().from(schema.units).where(eq(schema.units.code, unit));
-    if (!u) blocking('unit', `Unknown unit ${body.unit}`);
     const T = schema.taxCategories;
     const [tax] = await db.select({ id: T.id }).from(T).where(and(eq(T.companyId, companyId), eq(T.id, body.taxCategoryId)));
     if (!tax) blocking('taxCategoryId', 'No such tax category in this company');
@@ -384,7 +389,7 @@ export const catalogHandlers = defineHandlers({
     const current = await findItem(ctx.db, ctx.company.id, ctx.params.id);
     checkIfMatch(ctx.req, current.version);
     const base = current.currency.trim();
-    await validate(ctx.db, ctx.company.id, base, ctx.body, businessDate(ctx.now));
+    await validate(ctx.db, ctx.company.id, base, ctx.body, businessDate(ctx.now), false, undefined, current.unit.trim().toUpperCase());
     const cols = itemColumns(ctx.body, base);
     // Stock already moved in this unit, as tracked goods: changing that would strand it.
     if ((cols.trackInventory !== current.trackInventory || cols.type !== current.type || cols.unit !== current.unit.trim().toUpperCase()) && (await hasMovements(ctx.db, ctx.company.id, current.id))) {

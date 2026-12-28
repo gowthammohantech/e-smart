@@ -26,11 +26,21 @@ import { FetchGspTransport, GspAuthError, GspConfigError, GspRequestError, type 
  * under Adaequare's `/enriched/gsp/taxpayerapi` wrapper, which does GSTN's payload encryption.
  * Run each against Adaequare's sandbox before filing for anyone (see README.md), and keep
  * GST_FILING_ENABLED off until then.
+ *
+ * GSTR-2B is the exception: it follows Adaequare's Enriched taxpayer API document and Postman
+ * collection (GET2B, with `username` and `otp` headers; Adaequare keeps the portal session). The
+ * OTP request is still the unconfirmed OTPREQUEST above: those documents don't say how the
+ * Enriched API sends a taxpayer an OTP.
  */
 const API = '/enriched/gsp/taxpayerapi';
 const PATHS = {
   authenticate: `${API}/v1.0/authenticate`,
-  gstr2b: `${API}/v1.0/returns/gstr2b`,
+  /**
+   * GSTR-2B through Adaequare's Enriched API, as its taxpayer API document and Postman collection give
+   * it: GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY with the taxpayer's `username`
+   * and `otp` headers. Adaequare keeps the portal session itself, so no auth-token goes with it.
+   */
+  gstr2b: '/enriched/returns/gstr2b',
   gstr1: `${API}/v3.0/returns/gstr1`,
   gstr3b: `${API}/v3.0/returns/gstr3b`,
   returns: `${API}/v1.0/returns`,
@@ -41,6 +51,13 @@ const PATHS = {
 const SESSION_MS = 6 * 3_600_000;
 /** The taxpayer chooses up to 30 days of refresh when switching API access on. */
 const REFRESH_MS = 30 * 24 * 3_600_000;
+
+/** Last month as the portal writes a return period (MMYYYY), in India time. */
+const lastMonth = (now: number) => {
+  const ist = new Date(now + 330 * 60_000);
+  const prev = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - 1, 1));
+  return `${String(prev.getUTCMonth() + 1).padStart(2, '0')}${prev.getUTCFullYear()}`;
+};
 
 const r = (rupees: unknown) => Math.round(Number(rupees ?? 0) * 100);
 /** dd-mm-yyyy → yyyy-mm-dd */
@@ -155,8 +172,8 @@ export function parseGstr2b(json: unknown): Gstr2bResult {
   return { status: 'generated', generatedAt: iso(data.gendt), entries };
 }
 
-/** A portal error code in a message: AUTH4033, RET191106, RT-EVC-01. */
-const CODES = /\b(AUTH\d+|RET\d+|RT-[A-Z0-9-]+)\b/g;
+/** A portal error code in a message: AUTH4033, RET191106, RET2B1016 (2B not generated yet), RT-EVC-01. */
+const CODES = /\b(AUTH\d+|RET2B\d+|RET\d+|RT-[A-Z0-9-]+)\b/g;
 
 export class AdaequareReturns implements ReturnsProvider {
   readonly name = 'gsp';
@@ -184,13 +201,14 @@ export class AdaequareReturns implements ReturnsProvider {
   }
 
   /** One call: the GSP bearer, the taxpayer's headers, and the portal's failures in our terms. */
-  private async call<T>(method: 'get' | 'post', path: string, gstin: string, opts: { username?: string; authToken?: string; period?: string; query?: Record<string, string>; body?: unknown } = {}): Promise<T> {
+  private async call<T>(method: 'get' | 'post', path: string, gstin: string, opts: { username?: string; authToken?: string; otp?: string; period?: string; query?: Record<string, string>; body?: unknown } = {}): Promise<T> {
     const headers: Record<string, string> = {
       gstin,
       'state-cd': gstin.slice(0, 2),
       requestid: randomUUID(),
       ...(opts.username && { username: opts.username }),
       ...(opts.authToken && { 'auth-token': opts.authToken }),
+      ...(opts.otp && { otp: opts.otp }),
       ...(opts.period && { ret_period: opts.period }),
     };
     try {
@@ -209,21 +227,34 @@ export class AdaequareReturns implements ReturnsProvider {
     }
   }
 
-  private session(token: { auth_token?: string; expiry?: number }): PortalSession {
-    if (!token.auth_token) throw new ReturnsError('PORTAL_REFUSED', 'The portal gave no session');
-    const now = this.clock();
-    return { authToken: token.auth_token, expiresAt: new Date(now + (token.expiry ? token.expiry * 60_000 : SESSION_MS)), refreshableUntil: new Date(now + REFRESH_MS) };
-  }
-
   async requestOtp(gstin: string, username: string) {
     await this.call('post', PATHS.authenticate, gstin, { username, body: { action: 'OTPREQUEST', username } });
   }
+  /**
+   * The Enriched API has no login call: Adaequare opens the portal session from the `username` and
+   * `otp` headers of the first call and keeps it. So the OTP is what's kept as the session, and one
+   * GSTR-2B call for last month checks it: an AUTH code is a wrong OTP or username, while "not
+   * generated yet" still means the portal let us in.
+   */
   async authenticate(gstin: string, username: string, otp: string) {
-    return this.session(await this.call<{ auth_token?: string; expiry?: number }>('post', PATHS.authenticate, gstin, { username, body: { action: 'AUTHTOKEN', username, otp } }));
+    const now = this.clock();
+    const session: PortalSession = { authToken: otp, expiresAt: new Date(now + SESSION_MS), refreshableUntil: new Date(now + REFRESH_MS) };
+    try {
+      await this.getGstr2b({ gstin, username, session }, lastMonth(now));
+    } catch (error) {
+      if (error instanceof ReturnsError && error.code === 'SESSION_EXPIRED') throw new ReturnsError('PORTAL_REFUSED', 'The GST portal did not accept this OTP or username', error.portalCodes);
+      throw error;
+    }
+    return session;
   }
-  async refresh(gstin: string, username: string, session: PortalSession) {
-    const fresh = this.session(await this.call<{ auth_token?: string; expiry?: number }>('post', PATHS.authenticate, gstin, { username, authToken: session.authToken, body: { action: 'REFRESHTOKEN', username, auth_token: session.authToken } }));
-    return { ...fresh, refreshableUntil: session.refreshableUntil };
+  /**
+   * Adaequare renews the portal session on its side, so nothing is called here: the next call
+   * says whether it still stands (an AUTH code ends it and asks for a new OTP).
+   */
+  async refresh(_gstin: string, _username: string, session: PortalSession) {
+    const now = this.clock();
+    if (session.refreshableUntil.getTime() <= now) throw new ReturnsError('SESSION_EXPIRED', 'Ask for a new OTP');
+    return { ...session, expiresAt: new Date(now + SESSION_MS) };
   }
 
   private auth(ctx: Ctx, period?: string) {
@@ -232,8 +263,11 @@ export class AdaequareReturns implements ReturnsProvider {
 
   async getGstr2b(ctx: Ctx, period: string): Promise<Gstr2bResult> {
     try {
-      const json = await this.call<unknown>('get', PATHS.gstr2b, ctx.gstin, { ...this.auth(ctx, period), query: { gstin: ctx.gstin, rtnprd: period } });
-      return parseGstr2b({ data: json });
+      const json = await this.call<unknown>('get', PATHS.gstr2b, ctx.gstin, { username: ctx.username, otp: ctx.session.authToken, period, query: { action: 'GET2B', gstin: ctx.gstin, rtnprd: period } });
+      // The document's answer is { chksum, data: { gendt, docdata } }; read it whether the envelope
+      // came off (just the data) or not.
+      const whole = (json as { data?: { docdata?: unknown } } | null)?.data?.docdata ? json : { data: json };
+      return parseGstr2b(whole);
     } catch (error) {
       // RET2B1016 and kin: not generated for the period yet.
       if (error instanceof ReturnsError && error.portalCodes.some((c) => c.startsWith('RET2B'))) return { status: 'notGenerated' };

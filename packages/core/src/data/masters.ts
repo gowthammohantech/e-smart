@@ -1,4 +1,4 @@
-import { ExpenseCategory, Integration, TaxCategory, Unit } from '../types';
+import { ExpenseCategory, Integration, TaxCategory, Unit, UnitQuantityType } from '../types';
 import { EWB_OTHER_COUNTRY_CODE, GST_STATE_CODES } from '../domain/stateCodes';
 
 /** Every state and union territory that issues GSTINs, by name, for pickers. */
@@ -97,36 +97,104 @@ export const LEGACY_BUSINESS_TYPE_LABELS: Record<string, BusinessType> = {
   Other: 'other',
 };
 
+/** What the unit picker's tabs group by, in their order (after All). */
+export const UNIT_QUANTITY_TYPES: UnitQuantityType[] = ['measure', 'weight', 'volume', 'length', 'area'];
+
+/**
+ * One unit of the GST list: its unit quantity code (UQC), its name, how many decimals it takes and what
+ * it measures. A quantity prints with the code in title case ("5 Pcs", "2 Kgs"), as the older units did.
+ */
+const uqc = (code: string, name: string, decimals: number, quantityType?: UnitQuantityType): Unit => ({
+  id: `unit_${code.toLowerCase()}`,
+  code,
+  name,
+  shortName: code.charAt(0) + code.slice(1).toLowerCase(),
+  decimals,
+  ...(quantityType && { quantityType }),
+});
+
+/**
+ * The units items and services are measured in: GST's unit quantity codes (UQC), the code being what
+ * the e-invoice, e-way bill and GSTR-1 HSN summary carry. Counted units are whole numbers; weights
+ * and volumes take three decimals, lengths and areas two. In the order the picker lists them.
+ */
 export const UNITS: Unit[] = [
-  { id: 'unit_pcs', code: 'PCS', name: 'Pieces', shortName: 'Pcs', decimals: 0 },
-  { id: 'unit_box', code: 'BOX', name: 'Box', shortName: 'Box', decimals: 0 },
-  { id: 'unit_kg', code: 'KG', name: 'Kilogram', shortName: 'Kg', decimals: 3 },
-  { id: 'unit_ltr', code: 'LTR', name: 'Litre', shortName: 'Ltr', decimals: 2 },
-  { id: 'unit_mtr', code: 'MTR', name: 'Metre', shortName: 'Mtr', decimals: 2 },
-  { id: 'unit_hr', code: 'HR', name: 'Hour', shortName: 'Hr', decimals: 2 },
-  { id: 'unit_day', code: 'DAY', name: 'Day', shortName: 'Day', decimals: 1 },
-  { id: 'unit_set', code: 'SET', name: 'Set', shortName: 'Set', decimals: 0 },
-  { id: 'unit_nos', code: 'NOS', name: 'Numbers', shortName: 'Nos', decimals: 0 },
+  uqc('BAG', 'Bags', 0, 'measure'),
+  uqc('BAL', 'Bale', 0, 'measure'),
+  uqc('BDL', 'Bundles', 0, 'measure'),
+  uqc('BKL', 'Buckles', 0, 'measure'),
+  uqc('BOU', 'Billions of Units', 0, 'measure'),
+  uqc('BOX', 'Box', 0, 'measure'),
+  uqc('BTL', 'Bottles', 0, 'measure'),
+  uqc('BUN', 'Bunches', 0, 'measure'),
+  uqc('CAN', 'Cans', 0, 'measure'),
+  uqc('CBM', 'Cubic Meter', 3, 'volume'),
+  uqc('CCM', 'Cubic Centimeter', 3, 'volume'),
+  uqc('CMS', 'Centimeter', 2, 'length'),
+  uqc('CTN', 'Cartons', 0, 'measure'),
+  uqc('DOZ', 'Dozen', 0, 'measure'),
+  uqc('DRM', 'Drum', 0, 'measure'),
+  uqc('GGR', 'Great Gross', 0, 'measure'),
+  uqc('GMS', 'Grams', 3, 'weight'),
+  uqc('GRS', 'Gross', 0, 'measure'),
+  uqc('GYD', 'Gross Yards', 2, 'length'),
+  uqc('KGS', 'Kilograms', 3, 'weight'),
+  uqc('KLR', 'Kiloliter', 3, 'volume'),
+  uqc('KME', 'Kilometre', 3, 'length'),
+  uqc('MLT', 'Millilitre', 3, 'volume'),
+  uqc('MTR', 'Meters', 2, 'length'),
+  uqc('MTS', 'Metric Tons', 3, 'weight'),
+  uqc('NOS', 'Numbers', 0, 'measure'),
+  uqc('PAC', 'Packs', 0, 'measure'),
+  uqc('PCS', 'Pieces', 0, 'measure'),
+  uqc('PRS', 'Pairs', 0, 'measure'),
+  uqc('QTL', 'Quintal', 3, 'weight'),
+  uqc('ROL', 'Rolls', 0, 'measure'),
+  uqc('SET', 'Sets', 0, 'measure'),
+  uqc('SQF', 'Square Feet', 2, 'area'),
+  uqc('SQM', 'Square Meters', 2, 'area'),
+  uqc('SQY', 'Square Yards', 2, 'area'),
+  uqc('TBS', 'Tablets', 0, 'measure'),
+  uqc('TGM', 'Ten Gross', 0, 'measure'),
+  uqc('THD', 'Thousands', 0, 'measure'),
+  uqc('TON', 'Tonnes', 3, 'weight'),
+  uqc('TUB', 'Tubes', 0, 'measure'),
+  uqc('UGS', 'US Gallons', 3, 'volume'),
+  uqc('UNT', 'Units', 0, 'measure'),
+  uqc('YDS', 'Yards', 2, 'length'),
+  uqc('OTH', 'Others', 2),
 ];
 
-/** A service is billed as a count of jobs: 'Nos' only. */
-export const SERVICE_UNIT_CODES = ['NOS'];
+/**
+ * Units the app offered before the GST list, still on items and documents saved with them: shown
+ * and printed as before and kept in the units table (items reference it), but not offered for new ones.
+ */
+export const LEGACY_UNITS: Unit[] = [
+  { id: 'unit_kg', code: 'KG', name: 'Kilogram', shortName: 'Kg', decimals: 3 },
+  { id: 'unit_ltr', code: 'LTR', name: 'Litre', shortName: 'Ltr', decimals: 2 },
+  { id: 'unit_hr', code: 'HR', name: 'Hour', shortName: 'Hr', decimals: 2 },
+  { id: 'unit_day', code: 'DAY', name: 'Day', shortName: 'Day', decimals: 1 },
+];
 
-export function unitsFor(type: 'goods' | 'service'): Unit[] {
-  return type === 'service' ? UNITS.filter((u) => SERVICE_UNIT_CODES.includes(u.code)) : UNITS;
+/** Every unit a saved record may carry: the GST list and the older ones. */
+export const ALL_UNITS: Unit[] = [...UNITS, ...LEGACY_UNITS];
+
+const unitOf = (code: string | null | undefined) => (code ? ALL_UNITS.find((x) => x.code === code.toUpperCase()) : undefined);
+
+/** The units offered for an item or a line: the GST list, for goods and services alike. */
+export function unitsFor(_type: 'goods' | 'service'): Unit[] {
+  return UNITS;
 }
 
-/** Decimal places a quantity in this unit may carry (NOS/PCS are whole numbers). */
 /** The short name a quantity is printed with ("5 Nos"); falls back to the code. */
 export function unitShortName(code: string | null | undefined): string {
   if (!code) return '';
-  const u = UNITS.find((x) => x.code === code.toUpperCase());
-  return u?.shortName ?? code;
+  return unitOf(code)?.shortName ?? code;
 }
 
 /** "Pieces (Pcs)" — a unit as a picker shows it. */
 export function unitLabel(code: string): string {
-  const u = UNITS.find((x) => x.code === code.toUpperCase());
+  const u = unitOf(code);
   if (!u) return code;
   return u.shortName && u.shortName !== u.name ? `${u.name} (${u.shortName})` : u.name;
 }
@@ -137,8 +205,9 @@ export function qtyWithUnit(qty: number | string, code: string | null | undefine
   return short ? `${qty} ${short}` : String(qty);
 }
 
+/** Decimal places a quantity in this unit may carry (NOS/PCS are whole numbers). */
 export function unitDecimals(code: string): number {
-  return UNITS.find((u) => u.code === code)?.decimals ?? 2;
+  return unitOf(code)?.decimals ?? 2;
 }
 
 export function gstCategories(companyId: string): TaxCategory[] {

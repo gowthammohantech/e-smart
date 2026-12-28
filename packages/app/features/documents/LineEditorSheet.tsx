@@ -17,7 +17,8 @@ import { fromMajor, subtract, toMajor, type Money } from '@esmart/core/lib/money
 import { calculateLine, gstForRate } from '@esmart/core/domain/lineCalc';
 import { shownError, validHsn } from '@esmart/core/lib/validators';
 import { TaxContext } from '@esmart/core/domain/taxEngine';
-import { unitDecimals, unitShortName, unitsFor } from '@esmart/core/data/masters';
+import { unitDecimals, unitShortName } from '@esmart/core/data/masters';
+import { UnitPickerSheet } from '../catalog/UnitPickerSheet';
 import { useItems } from '../../store/selectors';
 import { PurchaseLineGstFields } from '../catalog/GstTreatmentFields';
 import { CostCentreField } from '../books/CostCentreField';
@@ -439,11 +440,10 @@ function LineEditorForm({
           onClose();
         }}
       />
-      <SelectSheet
+      <UnitPickerSheet
         visible={unitOpen}
         onClose={() => setUnitOpen(false)}
         title={tr('sales:line.unit')}
-        options={unitsFor(itemType).map((u) => ({ value: u.code, label: `${u.name} (${u.shortName ?? u.code})` }))}
         value={unit}
         onSelect={(code) => {
           setUnit(code);

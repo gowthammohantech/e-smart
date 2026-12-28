@@ -28,8 +28,8 @@ const invoices = [
   { id: 'i2', number: 'BP_02_25-26', date: '2025-11-13', party: 'NESAMANI PAINTING', paymentType: 'CASH SALES', net: 16815 },
 ];
 const lines = [
-  { invoiceId: 'i1', row: 1, itemId: 'it1', item: 'Exterior Paint', qty: 100, unit: 'LTR', rate: 350, taxText: '18 %', hsn: '28211010' },
-  { invoiceId: 'i2', row: 1, itemId: 'it1', item: 'Exterior Paint', qty: 50, unit: 'LTR', rate: 300, discountPercent: 5, taxText: '18 %', hsn: '28211010' },
+  { invoiceId: 'i1', row: 1, itemId: 'it1', item: 'Exterior Paint', qty: 100, unit: 'NOS', rate: 350, taxText: '18 %', hsn: '28211010' },
+  { invoiceId: 'i2', row: 1, itemId: 'it1', item: 'Exterior Paint', qty: 50, unit: 'NOS', rate: 300, discountPercent: 5, taxText: '18 %', hsn: '28211010' },
 ];
 const items = [{ id: 'it1', code: 'EXT-1', name: 'Exterior Paint', kind: 'GOODS', salePrice: 0, purchasePrice: 0 }];
 
@@ -145,7 +145,7 @@ describe('what the plan does not include is shown, never selectable', () => {
 
   it('a purchase bill sheet is read by the Purchases parser', () => {
     const bills = [{ id: 'b1', number: 'PB-1', date: '2025-11-07', party: 'BOLT SUPPLIES', gstin: '32AACFN3331K1ZL', reference: 'S-99', net: 1180 }];
-    const billLines = [{ invoiceId: 'b1', row: 1, item: 'Exterior Paint', qty: 10, unit: 'LTR', rate: 100, taxText: '18 %' }];
+    const billLines = [{ invoiceId: 'b1', row: 1, item: 'Exterior Paint', qty: 10, unit: 'NOS', rate: 100, taxText: '18 %' }];
     const proCtx: Ctx = { ...ctx, modules: ['purchases'] };
     const sheet = purchasesSheet(bills, billLines);
     const entity = ENTITIES.find((e) => e.id === 'purchases')!;
@@ -157,7 +157,7 @@ describe('what the plan does not include is shown, never selectable', () => {
 
 describe('every other kind of record the server reads is read by a Migrator parser', () => {
   const docs = [{ id: 'd1', number: 'X-1', date: '2025-11-07', party: 'NIPPON PAINTS', gstin: '32AACFN3331K1ZL', reference: 'Damaged', net: 118 }];
-  const docLines = [{ invoiceId: 'd1', row: 1, item: 'Exterior Paint', qty: 1, unit: 'LTR', rate: 100, taxText: '18 %' }];
+  const docLines = [{ invoiceId: 'd1', row: 1, item: 'Exterior Paint', qty: 1, unit: 'NOS', rate: 100, taxText: '18 %' }];
   const read = (entityId: string, sheet: { rows: string[][] }, c: Ctx = ctx) => {
     const entity = ENTITIES.find((e) => e.id === entityId)!;
     return entity.parse(sheet.rows, entity.guess(sheet.rows[0]), c, {});

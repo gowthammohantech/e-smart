@@ -189,6 +189,7 @@ export function SelectSheet({
   onTabChange,
   onMore,
   loadingMore,
+  tickStart = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -229,6 +230,11 @@ export function SelectSheet({
   /** A list searched on the server that has more rows than it sent: asked for as the list is scrolled to its end. */
   onMore?: () => void;
   loadingMore?: boolean;
+  /**
+   * One choice: the picked row is marked at its start with a green outlined tick, and every other row
+   * with an empty circle, so the names line up; no tick at the end.
+   */
+  tickStart?: boolean;
 }) {
   const t = useTheme();
   const desktop = useIsDesktop();
@@ -570,6 +576,9 @@ export function SelectSheet({
             {showSearch ? (
               <SearchBar
                 inputRef={searchRef}
+                // The full width of the sheet, the same margin each side: a page's search bar keeps its
+                // narrower desktop cap, a picker's fills the drawer it sits in.
+                style={{ maxWidth: '100%' }}
                 value={query}
                 onChangeText={(q) => {
                   setQuery(q);
@@ -700,6 +709,9 @@ export function SelectSheet({
                   color={checked ? t.c.primary : t.c.muted}
                 />
               ) : null}
+              {tickStart && !multiple ? (
+                <Icon name={selected ? 'check-circle-outline' : 'radiobox-blank'} size={22} color={selected ? t.c.good : t.c.lineStrong} />
+              ) : null}
               {o.leading ?? (o.icon ? <Icon name={o.icon} size={20} color={t.c.muted} /> : null)}
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="body" weight={selected ? '600' : '400'} numberOfLines={1}>
@@ -721,7 +733,7 @@ export function SelectSheet({
                   {o.trailing}
                 </Text>
               ) : null}
-              {selected && !multiple ? <Icon name="check" size={19} color={t.c.primary} /> : null}
+              {selected && !multiple && !tickStart ? <Icon name="check" size={19} color={t.c.primary} /> : null}
             </Pressable>
           );
           if (!counted) return row;

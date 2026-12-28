@@ -21,7 +21,7 @@ import { isValidGstin } from './gstin';
 import { financialYearOf, parseDate } from '../lib/date';
 import { base64UrlDecode, base64UrlEncode, sha256Hex } from '../lib/hash';
 import { isValidStateCode, stateNameOf } from './stateCodes';
-import { WORLD_COUNTRIES } from '../data/masters';
+import { UNITS, WORLD_COUNTRIES } from '../data/masters';
 
 /**
  * GST e-invoicing (FRD 16).
@@ -80,15 +80,14 @@ export const EXPORT_STATE_CODE = '96';
 /** The PIN an export's buyer goes under on an e-invoice (NIC): a foreign postal code isn't a six-digit PIN. */
 export const EXPORT_BUYER_PIN = 999999;
 
-/** App unit codes mapped to NIC unit quantity codes. Anything else is OTH. */
+/**
+ * App unit codes mapped to NIC unit quantity codes. The units offered are GST's own codes, so each is
+ * itself; the older ones on items saved before keep the code they had. Anything else is OTH.
+ */
 export const UQC_MAP: Record<string, string> = {
-  PCS: 'PCS',
-  NOS: 'NOS',
-  BOX: 'BOX',
-  SET: 'SET',
+  ...Object.fromEntries(UNITS.map((u) => [u.code, u.code])),
   KG: 'KGS',
   LTR: 'LTR',
-  MTR: 'MTR',
   HR: 'HRS',
 };
 

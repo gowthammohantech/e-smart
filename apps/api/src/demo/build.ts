@@ -293,7 +293,7 @@ export async function buildBusiness(api: DemoApi, p: Profile, ctx: BuildContext)
       taxInclusive: false,
       ...(opts.costCentreId && { costCentreId: opts.costCentreId }),
     });
-    const qtyFor = (it: Item, big = false) => ((it.spec.type ?? 'goods') === 'service' ? r.int(1, 3) : it.spec.unit === 'KG' ? r.int(big ? 400 : 80, big ? 1500 : 400) : r.int(big ? 20 : 3, big ? 80 : 18));
+    const qtyFor = (it: Item, big = false) => ((it.spec.type ?? 'goods') === 'service' ? r.int(1, 3) : it.spec.unit === 'KGS' ? r.int(big ? 400 : 80, big ? 1500 : 400) : r.int(big ? 20 : 3, big ? 80 : 18));
     // What each branch holds, as the app will see it: a sale never asks for more than is there.
     const stock = new Map<string, number>();
     const sk = (itemId: string, b: string) => `${itemId}:${b}`;

@@ -130,6 +130,10 @@ describe('catalog', () => {
     const unit = await t.post(`${c}/items`, item({ sku: 'U', unit: 'crate' }), { token });
     expect(unit.status).toBe(422);
     expect(unit.body.issues[0].field).toBe('unit');
+    // A unit from before the GST list is no longer given to a new item.
+    const legacy = await t.post(`${c}/items`, item({ sku: 'K', unit: 'KG' }), { token });
+    expect(legacy.status).toBe(422);
+    expect(legacy.body.issues[0].field).toBe('unit');
     const hsn = await t.post(`${c}/items`, item({ sku: 'H', hsnCode: '84821' }), { token });
     expect(hsn.status).toBe(422);
     expect(hsn.body.issues[0].field).toBe('hsnCode');

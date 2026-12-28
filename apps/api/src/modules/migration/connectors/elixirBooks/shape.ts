@@ -157,10 +157,11 @@ export function taxPercent(line: Pick<LegacyLine, 'taxText' | 'igst' | 'cgst' | 
 export const hsnDigits = (s: string | null | undefined) => (/^(?:\d{4}|\d{6}|\d{8})$/.test(text(s)) ? text(s) : '');
 
 /**
- * Smart has nine units. Legacy has many; those that plainly mean one of ours are turned into it, "none" is left blank, and
- * any other (a tonne, say) is kept as it is, so the review lists it for the person to settle rather than it being guessed.
+ * Smart takes the 44 GST unit codes (UQC). Legacy mostly keeps those already; a spelling that plainly means one is turned into
+ * it, "none" is left blank, and any other (litres, say) is kept as it is, so the review lists it for the person to settle
+ * rather than it being guessed.
  */
-const UNIT_OF: Record<string, string> = { UNT: 'NOS', UNIT: 'NOS', UNITS: 'NOS', NO: 'NOS', NOS: 'NOS', KGS: 'KG', LTRS: 'LTR', PC: 'PCS', PAC: 'PCS', PACK: 'PCS', PACKS: 'PCS', NONE: '' };
+const UNIT_OF: Record<string, string> = { UNIT: 'UNT', UNITS: 'UNT', NO: 'NOS', KG: 'KGS', PC: 'PCS', PACK: 'PAC', PACKS: 'PAC', NONE: '' };
 export function smartUnit(raw: string | null | undefined): string {
   const u = text(raw).toUpperCase();
   return u in UNIT_OF ? UNIT_OF[u] : u;
