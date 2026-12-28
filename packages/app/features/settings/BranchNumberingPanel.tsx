@@ -245,7 +245,7 @@ export function BranchNumberingPanel({ canEdit }: { canEdit: boolean }) {
   const addType = async () => {
     const name = newType.name.trim();
     if (!name) return;
-    const ok = await run(() => api.POST('/companies/{companyId}/voucher-types', { params: { path }, body: { kind: newType.kind, name } }), (data) => {
+    const ok = await run(() => api.POST('/companies/{companyId}/voucher-types', { params: { path }, body: { kind: newType.kind, name, active: true } }), (data) => {
       const made = data as VoucherType;
       setTypes((all) => [...all, made]);
       // Picked for the row being edited when it is of the same transaction.

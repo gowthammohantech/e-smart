@@ -76,7 +76,9 @@ ALTER TABLE "documents" ADD COLUMN IF NOT EXISTS "number_scope" varchar(24) DEFA
 ALTER TABLE "documents" ADD CONSTRAINT "documents_voucher_type_id_fkey" FOREIGN KEY ("voucher_type_id") REFERENCES "public"."voucher_types"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "documents" ADD CONSTRAINT "documents_numbering_row_id_fkey" FOREIGN KEY ("numbering_row_id") REFERENCES "public"."numbering_rows"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 COMMENT ON COLUMN "documents"."number_scope" IS 'GSTIN:year a branch-wise number is unique within; empty for company-wide numbers';--> statement-breakpoint
+-- contract: not a removal. The index is rebuilt two statements on with number_scope added (a branch-wise number is unique per GSTIN and year); nothing stops using it, so a rollback still finds it.
 DROP INDEX IF EXISTS "documents_company_id_kind_number_issued_key";--> statement-breakpoint
+-- contract: not a removal. The index is rebuilt two statements on with number_scope added (a branch-wise number is unique per GSTIN and year); nothing stops using it, so a rollback still finds it.
 DROP INDEX IF EXISTS "documents_company_id_kind_number_ci_key";--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "documents_company_id_kind_number_issued_key" ON "documents" USING btree ("company_id","kind","number_scope","number") WHERE "documents"."number" NOT LIKE '%-DRAFT';--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "documents_company_id_kind_number_ci_key" ON "documents" USING btree ("company_id","kind","number_scope",lower("number")) WHERE "documents"."number" NOT LIKE '%-DRAFT';--> statement-breakpoint

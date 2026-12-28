@@ -17,7 +17,7 @@ async function branchWise(m: Money) {
 }
 
 async function branch(m: Money, name: string, code: string) {
-  const res = await t.post(`${m.c}/branches`, { name, code, address: { line1: '1 Main Road', city: name, state: 'Maharashtra', stateCode: '27', postalCode: '411004', country: 'IN' } }, { token: m.token });
+  const res = await t.post(`${m.c}/branches`, { name, code, address: { line1: `1 ${name} Road`, city: name, state: 'Maharashtra', stateCode: '27', postalCode: '411004', country: 'IN' } }, { token: m.token });
   expect(res.status).toBe(201);
   return res.body.id as string;
 }

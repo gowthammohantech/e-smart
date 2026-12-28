@@ -327,7 +327,8 @@ export async function postStock(tx: DbOrTx, company: CompanyRow, row: DocRow, ac
           const item = tracked.get(n.itemId)!;
           const line = lines.find((l) => l.itemId === n.itemId && (whereOf(l) ?? undefined) === n.warehouseId) ?? lines.find((l) => l.itemId === n.itemId)!;
           const here = availableAt(n);
-          const place = places.get(n.warehouseId ?? '')?.code;
+          // With one warehouse the branch is the place; with more, the warehouse is named.
+          const place = usable.length > 1 ? places.get(n.warehouseId ?? '')?.code : undefined;
           const elsewhere = usable
             .filter((w) => w.id !== n.warehouseId)
             .map((w) => [w.code, availableAt({ itemId: n.itemId, warehouseId: w.id })] as const)

@@ -163,6 +163,8 @@ export type Warehouse = {
   branches: { branchId: string; receiving: boolean; delivery: boolean }[];
   /** Whether stock has moved through it, or a document names it (WH-08). */
   used?: boolean;
+  /** Units of every item on hand there. */
+  stock?: number;
   version?: number;
 };
 

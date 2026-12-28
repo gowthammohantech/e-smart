@@ -91,8 +91,8 @@ async function lockItems(tx: DbOrTx, companyId: string, ids: string[]): Promise<
  * crossing notifies, so an item that is already low does not nag on every
  * movement.
  */
-async function notifyLow(tx: DbOrTx, ctx: WriteCtx, branch: { id: string; name: string }, items: ItemRow[], before: Map<string, number>) {
-  const after = await stockOnHand(tx, ctx.company.id, items.map((i) => i.id), branch.id);
+async function notifyLow(tx: DbOrTx, ctx: WriteCtx, branch: { id: string; name: string }, items: ItemRow[], before: Map<string, number>, exceptWarehouseIds: string[] = []) {
+  const after = await stockOnHand(tx, ctx.company.id, items.map((i) => i.id), branch.id, exceptWarehouseIds);
   for (const item of items) {
     const core = toCoreItem(item);
     const was = before.get(item.id) ?? 0;
@@ -374,7 +374,9 @@ export const inventoryHandlers = defineHandlers({
       const item = (await lockItems(tx, ctx.company.id, [body.itemId])).get(body.itemId);
       if (!item) throw invalid('itemId', 'No such item in this company');
       if (!item.trackInventory || item.type !== 'goods') throw invalid('itemId', `${item.name} does not track stock`);
-      const before = await stockOnHand(tx, ctx.company.id, [item.id], from.branch.id);
+      // Goods waiting in TRANSIT are on their way out: the sending branch no longer has them to sell.
+      const transits = (await tx.select({ id: W.id }).from(W).where(and(eq(W.companyId, ctx.company.id), eq(W.branchId, from.branch.id), eq(W.type, 'transit')))).map((r) => r.id);
+      const before = await stockOnHand(tx, ctx.company.id, [item.id], from.branch.id, transits);
       // Only stock in the sending warehouse on the transfer date can move, as for a sale.
       const held = await heldAt(tx, ctx.company.id, [item.id], from.w.id, body.date);
       const available = held.available(item.id);
@@ -432,7 +434,7 @@ export const inventoryHandlers = defineHandlers({
         })
         .returning();
       await auditMovements(tx, ctx, `stock ${via ? 'sent' : 'transferred'} ${from.w.code} → ${to.w.code}`, [item], written);
-      await notifyLow(tx, ctx, from.branch, [item], before);
+      await notifyLow(tx, ctx, from.branch, [item], before, via ? [...new Set([...transits, via.id])] : transits);
       return { written: written.sort((a, b) => (a.type === 'transferOut' ? -1 : b.type === 'transferOut' ? 1 : 0)), transfer, itemName: item.name };
     });
     return { data: out.written.map(movementToWire), transfer: transferToWire(out.transfer, { itemName: out.itemName, route }) };

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { MOVEMENT_SIGN } from '@esmart/core/domain/stockLedger';
 import type { StockMovementType } from '@esmart/core/types';
@@ -25,13 +25,14 @@ export function onHandSql(companyId: string, itemId: PgColumn, branchId?: string
   return sql<string>`coalesce((select sum(${signedQuantitySql}) from ${M} where ${M.companyId} = ${companyId} and ${M.itemId} = ${itemId}${branch}), 0)`;
 }
 
-/** Stock on hand per item id. Items without movements are 0. */
-export async function stockOnHand(db: DbOrTx, companyId: string, itemIds: string[], branchId?: string | string[]): Promise<Map<string, number>> {
+/** Stock on hand per item id, leaving out the warehouses in `exceptWarehouseIds` (TRANSIT). Items without movements are 0. */
+export async function stockOnHand(db: DbOrTx, companyId: string, itemIds: string[], branchId?: string | string[], exceptWarehouseIds: string[] = []): Promise<Map<string, number>> {
   const out = new Map(itemIds.map((id) => [id, 0]));
   if (!itemIds.length) return out;
   const filters = [eq(M.companyId, companyId), inArray(M.itemId, itemIds)];
   if (typeof branchId === 'string') filters.push(eq(M.branchId, branchId));
   else if (branchId?.length) filters.push(inArray(M.branchId, branchId));
+  if (exceptWarehouseIds.length) filters.push(notInArray(M.warehouseId, exceptWarehouseIds));
   const rows = await db
     .select({ itemId: M.itemId, qty: sql<string>`sum(${signedQuantitySql})` })
     .from(M)

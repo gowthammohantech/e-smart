@@ -97,7 +97,7 @@ export async function assignBranchNumber(
   const sameNumber =
     opts.kind === 'selfInvoice'
       ? and(eq(D.companyId, company.id), eq(D.numberScope, scope), sql`lower(${D.selfInvoiceNumber}) = lower(${number})`)
-      : and(eq(D.companyId, company.id), eq(D.kind, opts.kind), eq(D.numberScope, scope), sql`lower(${D.number}) = lower(${number})`);
+      : and(eq(D.companyId, company.id), sql`${D.kind} = ${opts.kind}`, eq(D.numberScope, scope), sql`lower(${D.number}) = lower(${number})`);
   const [clash] = await tx
     .select({ id: D.id })
     .from(D)

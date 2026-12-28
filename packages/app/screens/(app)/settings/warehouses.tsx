@@ -96,8 +96,8 @@ export default function WarehouseSettings() {
   const used = !!current?.used;
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? '—';
   const gstinOf = (id: string) => branches.find((b) => b.id === id)?.gstin || company?.taxRegistration?.identifier;
-  const typeLabel = (type: string) => tr(`settings:warehouses.type.${type}`);
-  const storageLabel = (storage: string) => tr(`settings:warehouses.storage.${storage}`);
+  const typeLabel = (type: WarehouseType) => tr(`settings:warehouses.type.${type}`);
+  const storageLabel = (storage: StorageType) => tr(`settings:warehouses.storage.${storage}`);
   const patch = (p: Partial<Form>) => setForm((f) => (f ? { ...f, ...p } : f));
 
   const open = (w?: Warehouse) => {
