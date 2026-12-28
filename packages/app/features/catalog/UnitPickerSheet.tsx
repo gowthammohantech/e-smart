@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { UNITS, UNIT_QUANTITY_TYPES } from '@esmart/core/data/masters';
@@ -14,10 +14,12 @@ type Tab = 'all' | UnitQuantityType;
 export function UnitPickerSheet({ visible, onClose, title, value, onSelect }: { visible: boolean; onClose: () => void; title: string; value: string; onSelect: (code: string) => void }) {
   const { t: tr } = useTranslation(['inventory']);
   const [tab, setTab] = useState<Tab>('all');
-  // Each opening starts on All, so the unit already picked is in the list.
-  useEffect(() => {
+  // Each opening starts on All, so the unit already picked is in the list (set while rendering, not in an effect).
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) setTab('all');
-  }, [visible]);
+  }
   const units = tab === 'all' ? UNITS : UNITS.filter((u) => u.quantityType === tab);
   return (
     <SelectSheet

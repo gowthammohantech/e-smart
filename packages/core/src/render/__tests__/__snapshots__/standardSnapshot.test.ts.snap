@@ -160,7 +160,7 @@ exports[`the standard page is unchanged TCS and reverse charge and document disc
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -172,7 +172,7 @@ exports[`the standard page is unchanged TCS and reverse charge and document disc
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -380,7 +380,7 @@ exports[`the standard page is unchanged bare invoice 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -392,7 +392,7 @@ exports[`the standard page is unchanged bare invoice 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -587,7 +587,7 @@ exports[`the standard page is unchanged cancelled IRN 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -599,7 +599,7 @@ exports[`the standard page is unchanged cancelled IRN 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -819,7 +819,7 @@ exports[`the standard page is unchanged charges taxed with the lines (from 1 Dec
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -831,7 +831,7 @@ exports[`the standard page is unchanged charges taxed with the lines (from 1 Dec
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -1039,7 +1039,7 @@ exports[`the standard page is unchanged composition dealer 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -1051,7 +1051,7 @@ exports[`the standard page is unchanged composition dealer 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -1259,7 +1259,7 @@ exports[`the standard page is unchanged credit note against an invoice 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -1271,7 +1271,7 @@ exports[`the standard page is unchanged credit note against an invoice 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -1466,7 +1466,7 @@ exports[`the standard page is unchanged draft 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -1478,7 +1478,7 @@ exports[`the standard page is unchanged draft 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -1686,7 +1686,7 @@ exports[`the standard page is unchanged e-invoice with e-way bill 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -1698,7 +1698,7 @@ exports[`the standard page is unchanged e-invoice with e-way bill 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -1921,7 +1921,7 @@ exports[`the standard page is unchanged foreign currency 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -1933,7 +1933,7 @@ exports[`the standard page is unchanged foreign currency 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -2141,7 +2141,7 @@ exports[`the standard page is unchanged full invoice 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -2153,7 +2153,7 @@ exports[`the standard page is unchanged full invoice 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -2361,7 +2361,7 @@ exports[`the standard page is unchanged inter-state 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -2373,7 +2373,7 @@ exports[`the standard page is unchanged inter-state 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -2789,7 +2789,7 @@ exports[`the standard page is unchanged proforma 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -2801,7 +2801,7 @@ exports[`the standard page is unchanged proforma 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -3009,7 +3009,7 @@ exports[`the standard page is unchanged purchase bill (no bank block) 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -3021,7 +3021,7 @@ exports[`the standard page is unchanged purchase bill (no bank block) 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -3216,7 +3216,7 @@ exports[`the standard page is unchanged reimbursement line 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -3228,7 +3228,7 @@ exports[`the standard page is unchanged reimbursement line 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -3449,7 +3449,7 @@ exports[`the standard page is unchanged reverse charge 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -3461,7 +3461,7 @@ exports[`the standard page is unchanged reverse charge 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -3669,7 +3669,7 @@ exports[`the standard page is unchanged tamil 1`] = `
           <div class="sub">HSN/SAC 04039010</div>
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         <td class="num">10%</td>
         <td class="num">18%</td>
@@ -3681,7 +3681,7 @@ exports[`the standard page is unchanged tamil 1`] = `
           <div class="sub">HSN/SAC 04051000</div>
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         <td class="num">—</td>
         <td class="num">12%</td>
@@ -3904,7 +3904,7 @@ exports[`the standard page is unchanged template: compact, no columns, footer, n
           
           
         </td>
-        <td class="num">1 KGS</td>
+        <td class="num">1 Kgs</td>
         <td class="num">₹500.00</td>
         
         
@@ -3916,7 +3916,7 @@ exports[`the standard page is unchanged template: compact, no columns, footer, n
           
           
         </td>
-        <td class="num">2.5 KGS</td>
+        <td class="num">2.5 Kgs</td>
         <td class="num">₹600.00</td>
         
         
