@@ -60,20 +60,58 @@ describe('GSTR-2B as GSTN publishes it', () => {
 });
 
 describe('Adaequare returns', () => {
-  it('opens a session with the OTP and sends the taxpayer headers on every call', async () => {
-    const { transport, calls } = fake([{}, { auth_token: 'AT1', expiry: 360 }, { reference_id: 'REF1' }]);
+  it('connects with the OTP by checking it on a GSTR-2B call through the Enriched API', async () => {
+    const { transport, calls } = fake([{}, { chksum: 'X', data: { gendt: '14-09-2026', docdata: { b2b: [] } } }]);
     const gsp = new AdaequareReturns(config(), transport, () => Date.parse('2026-10-01T06:00:00Z'));
     await gsp.requestOtp(ctx.gstin, 'vertex');
-    const s = await gsp.authenticate(ctx.gstin, 'vertex', '123456');
-    expect(s.authToken).toBe('AT1');
+    const s = await gsp.authenticate(ctx.gstin, 'vertex', '575757');
+    expect(s.authToken).toBe('575757');
     expect(s.expiresAt.toISOString()).toBe('2026-10-01T12:00:00.000Z');
-    expect(calls[1].request.body).toEqual({ action: 'AUTHTOKEN', username: 'vertex', otp: '123456' });
+    expect(calls[1].method).toBe('get');
+    expect(calls[1].request.path).toBe('/enriched/returns/gstr2b');
+    expect(calls[1].request.query).toEqual({ action: 'GET2B', gstin: ctx.gstin, rtnprd: '092026' });
+    expect(calls[1].request.headers).toMatchObject({ gstin: ctx.gstin, 'state-cd': '27', username: 'vertex', otp: '575757', ret_period: '092026' });
+    expect(calls[1].request.headers).not.toHaveProperty('auth-token');
+    expect(calls[1].request.token).toBe('bearer');
+  });
 
-    const saved = await gsp.save({ ...ctx, session: s }, 'gstr1', '092026', { b2b: [] });
+  it('reads an AUTH code on connecting as a wrong OTP, and "not generated" as connected', async () => {
+    const wrong = new GspRequestError('AUTH4033: invalid OTP', 'envelope', 422);
+    const notYet = new GspRequestError('RET2B1016: GSTR-2B is not generated', 'envelope', 422);
+    const { transport } = fake([wrong, notYet]);
+    const gsp = new AdaequareReturns(config(), transport, () => Date.parse('2026-10-01T06:00:00Z'));
+    await expect(gsp.authenticate(ctx.gstin, 'vertex', '111111')).rejects.toMatchObject({ code: 'PORTAL_REFUSED', portalCodes: ['AUTH4033'] });
+    await expect(gsp.authenticate(ctx.gstin, 'vertex', '575757')).resolves.toMatchObject({ authToken: '575757' });
+  });
+
+  it('reads GSTR-2B with or without its envelope', async () => {
+    const docdata = { b2b: [{ ctin: '29AACFA9876P1ZH', inv: [{ inum: 'AS/101', dt: '05-09-2026', rev: 'N', items: [{ txval: 100, igst: 18 }] }] }] };
+    const { transport } = fake([{ chksum: 'X', data: { gendt: '14-10-2026', docdata } }, { gendt: '14-10-2026', docdata }]);
+    const gsp = new AdaequareReturns(config(), transport);
+    for (let i = 0; i < 2; i++) {
+      const r = await gsp.getGstr2b(ctx, '092026');
+      expect(r).toMatchObject({ status: 'generated', generatedAt: '2026-10-14', entries: [expect.objectContaining({ number: 'AS/101', taxableMinor: 10_000, igstMinor: 1_800 })] });
+    }
+  });
+
+  it('renews a session without calling the portal, until its refresh window ends', async () => {
+    const { transport, calls } = fake([]);
+    const gsp = new AdaequareReturns(config(), transport, () => Date.parse('2026-10-01T13:00:00Z'));
+    const renewed = await gsp.refresh(ctx.gstin, 'vertex', session);
+    expect(renewed.expiresAt.toISOString()).toBe('2026-10-01T19:00:00.000Z');
+    expect(renewed.refreshableUntil).toEqual(session.refreshableUntil);
+    expect(calls).toHaveLength(0);
+    await expect(gsp.refresh(ctx.gstin, 'vertex', { ...session, refreshableUntil: new Date('2026-10-01T12:59:00Z') })).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+  });
+
+  it('sends the taxpayer headers on a returns call', async () => {
+    const { transport, calls } = fake([{ reference_id: 'REF1' }]);
+    const gsp = new AdaequareReturns(config(), transport);
+    const saved = await gsp.save(ctx, 'gstr1', '092026', { b2b: [] });
     expect(saved.referenceId).toBe('REF1');
-    expect(calls[2].request.path).toBe('/enriched/gsp/taxpayerapi/v3.0/returns/gstr1');
-    expect(calls[2].request.headers).toMatchObject({ gstin: ctx.gstin, 'state-cd': '27', username: 'vertex', 'auth-token': 'AT1', ret_period: '092026' });
-    expect(calls[2].request.token).toBe('bearer');
+    expect(calls[0].request.path).toBe('/enriched/gsp/taxpayerapi/v3.0/returns/gstr1');
+    expect(calls[0].request.headers).toMatchObject({ gstin: ctx.gstin, 'state-cd': '27', username: 'vertex', 'auth-token': 'tok', ret_period: '092026' });
+    expect(calls[0].request.token).toBe('bearer');
   });
 
   it('reads a lost answer as unanswered and an AUTH code as an ended session', async () => {

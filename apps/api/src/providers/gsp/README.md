@@ -178,8 +178,22 @@ taxpayer with their portal username and an OTP to their registered phone, not ou
 taxpayer switches API access on in the portal first (Profile → Manage API Access).
 
 **Nothing in it is confirmed.** The routes and action names follow GSTN's taxpayer API (OTPREQUEST,
-AUTHTOKEN, REFRESHTOKEN, RETSAVE, RETOFFSET, RETSTATUS, RETSUM, RETNEWPTF, EVCOTP, RETFILE, RETTRACK,
-ledgers BAL) and the GSTR-2B JSON GSTN publishes, which `parseGstr2b` reads. Before filing for anyone:
+RETSAVE, RETOFFSET, RETSTATUS, RETSUM, RETNEWPTF, EVCOTP, RETFILE, RETTRACK,
+ledgers BAL) and the GSTR-2B JSON GSTN publishes, which `parseGstr2b` reads.
+
+**GSTR-2B follows Adaequare's own documents** (the Enriched taxpayer API PDF and its Postman
+collection): `GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY` with the taxpayer's
+`username`, `state-cd`, `gstin`, `ret_period`, `requestid` and `otp` headers and the GSP bearer.
+The Enriched API keeps the portal session itself, so:
+
+- Connecting keeps the OTP as the session and checks it with one GET2B call for last month: an AUTH
+  code is a wrong OTP or username; "not generated" (RET2B…) still means connected.
+- A refresh calls nothing; an AUTH code on a later 2B download ends the session, and the GSTIN shows
+  as not connected until a new OTP.
+- The OTP request is still OTPREQUEST above, unconfirmed: the documents don't say how the Enriched
+  API sends a taxpayer an OTP (the sandbox's is always 575757). Ask Adaequare before going live.
+
+Before filing for anyone:
 
 1. Ask Adaequare to enable the returns (taxpayer) API on the account, and for its sandbox GSTINs.
 2. Run each call against the sandbox and correct the paths, headers and answer fields in `gsp/returns.ts`.

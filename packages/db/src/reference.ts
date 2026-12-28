@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { notInArray, sql } from 'drizzle-orm';
+import { and, eq, notExists, notInArray, sql } from 'drizzle-orm';
 import { allCities } from '@esmart/core/data/cities';
-import { COUNTRIES, INTEGRATIONS, UNITS, WORLD_COUNTRIES } from '@esmart/core/data/masters';
+import { COUNTRIES, UNITS, INTEGRATIONS, WORLD_COUNTRIES } from '@esmart/core/data/masters';
 import { GST_STATE_CODES } from '@esmart/core/domain/stateCodes';
 import { CURRENCIES } from '@esmart/core/lib/currencies';
 import { GATED_MODULES, PLANS, moduleSetFor } from '@esmart/core/domain/plan';
@@ -67,11 +67,19 @@ export async function seedReference(db: Db): Promise<void> {
 
     await tx
       .insert(s.units)
+      // The 44 GST unit codes (UQC).
       .values(UNITS.map((u) => ({ code: u.code, name: u.name, shortName: u.shortName ?? null, decimals: u.decimals })))
       .onConflictDoUpdate({
         target: s.units.code,
         set: { name: sql`excluded.name`, shortName: sql`excluded.short_name`, decimals: sql`excluded.decimals` },
       });
+    // Any other unit (one offered before the GST list) is taken out, unless an item still has it.
+    await tx.delete(s.units).where(
+      and(
+        notInArray(s.units.code, UNITS.map((u) => u.code)),
+        notExists(tx.select({ one: sql`1` }).from(s.items).where(eq(s.items.unit, s.units.code))),
+      ),
+    );
 
     // The HSN / SAC search list is the master file, exactly: its codes added or updated, and any
     // other code (an older starter list's, or one typed on an item before 0079) taken out. Items keep

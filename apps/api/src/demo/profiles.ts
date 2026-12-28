@@ -316,14 +316,14 @@ export const PROFILES: Profile[] = [
     categories: cats('Raw material', 'Finished goods', 'Consumables', 'Scrap'),
     brands: ['Sahyadri'],
     items: [
-      { sku: 'RM-MS-RD20', name: 'MS round bar 20 mm', unit: 'KG', sale: 0, purchase: 62, gst: 18, hsn: '721420', stock: 4200, reorder: 1500, category: 'Raw material', rawMaterial: true },
-      { sku: 'RM-AL-ING', name: 'Aluminium ingot', unit: 'KG', sale: 0, purchase: 238, gst: 18, hsn: '760110', stock: 900, reorder: 400, category: 'Raw material', rawMaterial: true },
+      { sku: 'RM-MS-RD20', name: 'MS round bar 20 mm', unit: 'KGS', sale: 0, purchase: 62, gst: 18, hsn: '721420', stock: 4200, reorder: 1500, category: 'Raw material', rawMaterial: true },
+      { sku: 'RM-AL-ING', name: 'Aluminium ingot', unit: 'KGS', sale: 0, purchase: 238, gst: 18, hsn: '760110', stock: 900, reorder: 400, category: 'Raw material', rawMaterial: true },
       { sku: 'CN-CUT-OIL', name: 'Cutting oil 20 L', unit: 'PCS', sale: 0, purchase: 3150, gst: 18, hsn: '271019', stock: 14, reorder: 6, category: 'Consumables', rawMaterial: true },
       { sku: 'FG-FLG-50', name: 'Machined flange 50 NB', unit: 'PCS', sale: 485, purchase: 300, gst: 18, hsn: '730791', stock: 1200, reorder: 300, category: 'Finished goods', brand: 'Sahyadri' },
       { sku: 'FG-SHAFT-A', name: 'Drive shaft type A', unit: 'PCS', sale: 1860, purchase: 1150, gst: 18, hsn: '848310', stock: 320, reorder: 80, category: 'Finished goods', brand: 'Sahyadri' },
       { sku: 'FG-HSG-AL', name: 'Aluminium pump housing', unit: 'PCS', sale: 2740, purchase: 1720, gst: 18, hsn: '841391', stock: 140, reorder: 50, category: 'Finished goods', brand: 'Sahyadri' },
-      { sku: 'SC-MS-TURN', name: 'MS turning scrap', unit: 'KG', sale: 28, purchase: 0, gst: 18, hsn: '720449', stock: 2600, reorder: 0, category: 'Scrap' },
-      { sku: 'SV-JOBWORK', name: 'CNC job work', type: 'service', unit: 'HR', sale: 1400, purchase: 0, gst: 12, hsn: '998873' },
+      { sku: 'SC-MS-TURN', name: 'MS turning scrap', unit: 'KGS', sale: 28, purchase: 0, gst: 18, hsn: '720449', stock: 2600, reorder: 0, category: 'Scrap' },
+      { sku: 'SV-JOBWORK', name: 'CNC job work', type: 'service', unit: 'OTH', sale: 1400, purchase: 0, gst: 12, hsn: '998873' },
       { sku: 'CG-VMC-850', name: 'VMC 850 machining centre', unit: 'PCS', sale: 0, purchase: 2850000, gst: 18, hsn: '845710', category: 'Consumables', rawMaterial: true, capitalGoods: true },
     ],
     customers: [
@@ -448,7 +448,7 @@ export const PROFILES: Profile[] = [
       { sku: 'RT-SEO', name: 'SEO retainer (monthly)', type: 'service', unit: 'NOS', sale: 60000, purchase: 0, gst: 18, hsn: '998365', category: 'Retainers' },
       { sku: 'PJ-WEB', name: 'Website design and build', type: 'service', unit: 'NOS', sale: 350000, purchase: 0, gst: 18, hsn: '998314', category: 'Projects' },
       { sku: 'PJ-VIDEO', name: 'Brand film production', type: 'service', unit: 'NOS', sale: 240000, purchase: 0, gst: 18, hsn: '999613', category: 'Projects' },
-      { sku: 'PJ-HOURS', name: 'Consulting hours', type: 'service', unit: 'HR', sale: 4500, purchase: 0, gst: 18, hsn: '998311', category: 'Projects' },
+      { sku: 'PJ-HOURS', name: 'Consulting hours', type: 'service', unit: 'OTH', sale: 4500, purchase: 0, gst: 18, hsn: '998311', category: 'Projects' },
       { sku: 'MD-ADS', name: 'Media buying (pass-through)', type: 'service', unit: 'NOS', sale: 100000, purchase: 100000, gst: 18, hsn: '998365', category: 'Media' },
     ],
     customers: [
@@ -506,10 +506,10 @@ export const PROFILES: Profile[] = [
     categories: cats('Consulting', 'Workshops'),
     brands: [],
     items: [
-      { sku: 'CS-DAY', name: 'UX research consulting (day rate)', type: 'service', unit: 'DAY', sale: 28000, purchase: 0, gst: 18, hsn: '998311', category: 'Consulting' },
+      { sku: 'CS-DAY', name: 'UX research consulting (day rate)', type: 'service', unit: 'OTH', sale: 28000, purchase: 0, gst: 18, hsn: '998311', category: 'Consulting' },
       { sku: 'CS-AUDIT', name: 'Usability audit (fixed fee)', type: 'service', unit: 'NOS', sale: 150000, purchase: 0, gst: 18, hsn: '998311', category: 'Consulting' },
       { sku: 'WS-TEAM', name: 'Design thinking workshop', type: 'service', unit: 'NOS', sale: 90000, purchase: 0, gst: 18, hsn: '999293', category: 'Workshops' },
-      { sku: 'CS-HOUR', name: 'Advisory call (hourly)', type: 'service', unit: 'HR', sale: 6000, purchase: 0, gst: 18, hsn: '998311', category: 'Consulting' },
+      { sku: 'CS-HOUR', name: 'Advisory call (hourly)', type: 'service', unit: 'OTH', sale: 6000, purchase: 0, gst: 18, hsn: '998311', category: 'Consulting' },
     ],
     customers: [
       { name: 'Northwind Labs Inc.', line1: '500 Howard Street', city: 'San Francisco', state: '96', pin: '94105', terms: 30, overseas: { country: 'US', currency: 'USD' } },

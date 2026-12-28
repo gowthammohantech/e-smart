@@ -1,6 +1,7 @@
 import { guessColumns, partiesFromCsv, type ImportField } from '@esmart/core/domain/partyImport';
 import { guessItemColumns, itemsFromCsv, type ItemImportField } from '@esmart/core/domain/itemImport';
 import { squashHeader } from '@esmart/core/lib/csv';
+import { UNITS } from '@esmart/core/data/masters';
 import { toMajor, type Money } from '@esmart/core/lib/money';
 import { api } from './api';
 import { col, financialYearStart, inChunks, shape, tally, withoutExamples, type Entity, type Field, type Mapping, type Outcome } from './kit';
@@ -164,7 +165,7 @@ export const ITEMS: Entity = {
       col('Name', '(example) Ball Bearing 6203', 'Required. What the item is called.', { required: true, width: 28 }),
       col('SKU', 'BRG-6203', 'Your item code. Left blank, one is assigned.'),
       col('Type', 'Goods', 'Goods or Service.', { options: ['Goods', 'Service'] }),
-      col('Unit', 'NOS', 'PCS, BOX, KG, LTR, MTR, HR, DAY, SET or NOS.', { options: ['PCS', 'BOX', 'KG', 'LTR', 'MTR', 'HR', 'DAY', 'SET', 'NOS'] }),
+      col('Unit', 'NOS', 'A GST unit code: NOS, PCS, BOX, KGS, MTR, SET and so on.', { options: UNITS.map((u) => u.code) }),
       col('Sale Price', '250', 'The selling price before GST.'),
       col('Purchase Price', '180', 'What you pay for it, before GST.'),
       col('GST %', '18', 'A rate your business has set up: 0, 5, 12, 18 or 28.', { options: ['0', '5', '12', '18', '28'] }),

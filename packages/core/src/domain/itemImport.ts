@@ -1,7 +1,7 @@
 import type { Item, TaxCategory } from '../types';
 import { fromMajor, money } from '../lib/money';
 import { cleanAmount, matchColumns, squashHeader } from '../lib/csv';
-import { UNITS, SERVICE_UNIT_CODES } from '../data/masters';
+import { UNITS } from '../data/masters';
 import type { CustomField, CustomValues } from './customFields';
 
 /**
@@ -45,22 +45,30 @@ export function guessItemColumns(header: string[]): Partial<Record<ItemImportFie
   return matchColumns(header, ALIASES);
 }
 
-/** What spreadsheets call a unit, as one of ours ("Nos.", "pieces", "kgs", "Ltrs" …). */
+/**
+ * What spreadsheets call a unit, as one of GST's unit codes ("Nos.", "pieces", "kg", "bags" …). Each
+ * unit's code ("KGS") and its name ("kilograms") are known as they are; these are the other ways of
+ * writing them.
+ */
 const UNIT_WORDS: Record<string, string> = {
-  pc: 'PCS', pcs: 'PCS', piece: 'PCS', pieces: 'PCS',
-  no: 'NOS', nos: 'NOS', number: 'NOS', numbers: 'NOS', unit: 'NOS', units: 'NOS',
-  kg: 'KG', kgs: 'KG', kilogram: 'KG', kilograms: 'KG', kilo: 'KG',
-  l: 'LTR', ltr: 'LTR', ltrs: 'LTR', litre: 'LTR', litres: 'LTR', liter: 'LTR', liters: 'LTR',
-  m: 'MTR', mtr: 'MTR', mtrs: 'MTR', metre: 'MTR', metres: 'MTR', meter: 'MTR', meters: 'MTR',
-  hr: 'HR', hrs: 'HR', hour: 'HR', hours: 'HR',
-  day: 'DAY', days: 'DAY',
-  box: 'BOX', boxes: 'BOX', set: 'SET', sets: 'SET',
+  pc: 'PCS', piece: 'PCS',
+  no: 'NOS', number: 'NOS',
+  unit: 'UNT', units: 'UNT',
+  kg: 'KGS', kilogram: 'KGS', kilo: 'KGS', kilos: 'KGS',
+  g: 'GMS', gm: 'GMS', gram: 'GMS', grams: 'GMS',
+  m: 'MTR', mtrs: 'MTR', metre: 'MTR', metres: 'MTR', meter: 'MTR', meters: 'MTR',
+  cm: 'CMS', ml: 'MLT', km: 'KME',
+  boxes: 'BOX', sets: 'SET', pack: 'PAC', packs: 'PAC', pair: 'PRS', pairs: 'PRS',
+  bag: 'BAG', bottle: 'BTL', can: 'CAN', carton: 'CTN', dozen: 'DOZ', roll: 'ROL', tube: 'TUB',
+  ton: 'TON', tonne: 'TON', tonnes: 'TON', quintal: 'QTL',
+  sqft: 'SQF', sqm: 'SQM', sqyd: 'SQY',
 };
+const BY_NAME: Record<string, string> = Object.fromEntries(UNITS.map((u) => [squashHeader(u.name), u.code]));
 
 export function unitCodeOf(raw: string): string | undefined {
   const key = squashHeader(raw);
   if (!key) return undefined;
-  const code = UNIT_WORDS[key] ?? key.toUpperCase();
+  const code = UNIT_WORDS[key] ?? BY_NAME[key] ?? key.toUpperCase();
   return UNITS.some((u) => u.code === code) ? code : undefined;
 }
 
@@ -154,10 +162,8 @@ export function itemsFromCsv(
     const type = typeRaw.startsWith('serv') ? 'service' : 'goods';
 
     const unitRaw = get('unit');
-    const unitCode = unitRaw ? unitCodeOf(unitRaw) : type === 'service' ? 'NOS' : 'PCS';
-    if (!unitCode) problems.push(`Unit "${unitRaw}" isn’t recognised. Use a unit like NOS, KGS, LTR or MTR`);
-    // A service bills in Nos whatever the sheet says.
-    const unit = type === 'service' && unitCode && !SERVICE_UNIT_CODES.includes(unitCode) ? 'NOS' : unitCode;
+    const unit = unitRaw ? unitCodeOf(unitRaw) : type === 'service' ? 'NOS' : 'PCS';
+    if (!unit) problems.push(`Unit "${unitRaw}" isn’t recognised. Use a GST unit code like NOS, PCS, KGS or MTR`);
 
     const price = (f: 'salePrice' | 'purchasePrice', label: string) => {
       const v = cleanAmount(get(f));

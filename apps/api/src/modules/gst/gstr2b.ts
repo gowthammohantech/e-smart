@@ -8,7 +8,7 @@ import type { DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { notify } from '../../lib/notify';
 import { money } from '../../lib/wire';
-import type { Gstr2bResult } from '../../providers/returns';
+import { ReturnsError, type Gstr2bResult } from '../../providers/returns';
 import { readGstr2bFile } from './gstr2bFile';
 import { portalContext, returnsFailure } from './portal';
 
@@ -37,6 +37,15 @@ export async function fetchGstr2b(db: DbOrTx, deps: Deps, company: CompanyRow, a
   try {
     result = await deps.providers.returns.getGstr2b(ctx, period);
   } catch (error) {
+    // The portal ended the session (the GSP keeps it, and says so only on a call): forget it, so the
+    // GST portal screen shows the GSTIN as not connected and asks for a new OTP.
+    if (error instanceof ReturnsError && error.code === 'SESSION_EXPIRED') {
+      const S = schema.gstPortalSessions;
+      await db
+        .update(S)
+        .set({ authTokenEncrypted: null, expiresAt: null, refreshableUntil: null, updatedAt: deps.now() })
+        .where(and(eq(S.companyId, company.id), eq(S.gstin, gstin)));
+    }
     returnsFailure(error);
   }
   if (result.status === 'notGenerated') return { generated: false as const };

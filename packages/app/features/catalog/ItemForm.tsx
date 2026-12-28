@@ -13,7 +13,8 @@ import { useSaveShortcut } from '../../components/useSaveShortcut';
 import { useDirty } from '../../components/useDirty';
 import { useEnterToSave } from '../../components/useEnterToSave';
 import { Item, ItemType } from '@esmart/core/types';
-import { unitLabel, unitsFor } from '@esmart/core/data/masters';
+import { unitLabel } from '@esmart/core/data/masters';
+import { UnitPickerSheet } from './UnitPickerSheet';
 import { fromMajor, toMajor, zero } from '@esmart/core/lib/money';
 import { formatPercent } from '@esmart/core/lib/format';
 import { uid } from '@esmart/core/lib/id';
@@ -139,7 +140,7 @@ function ItemFormFields({ item }: { item?: Item }) {
     : tr('inventory:form.fold.notTracked');
   // A product, with the stock module on, keeps its unit and stock together in one fold.
   const stockFold = type === 'goods' && hasInventory;
-  const unitField = <PickerField label={tr('inventory:form.unit')} value={unitLabel(unit)} onPress={() => setUnitOpen(true)} icon="ruler" disabled={type === 'service'} hint={type === 'service' ? tr('inventory:form.serviceUnitHint') : undefined} />;
+  const unitField = <PickerField label={tr('inventory:form.unit')} value={unitLabel(unit)} onPress={() => setUnitOpen(true)} icon="ruler" />;
 
   /**
    * After "Save & add another": a clean form for the next item, keeping what tends to
@@ -187,7 +188,7 @@ function ItemFormFields({ item }: { item?: Item }) {
       name: name.trim(),
       description: description.trim() || undefined,
       type,
-      unit: type === 'service' ? 'NOS' : unit,
+      unit,
       salePrice: salePrice ? fromMajor(salePrice, baseCurrency) : zero(baseCurrency),
       purchasePrice: purchasePrice ? fromMajor(purchasePrice, baseCurrency) : zero(baseCurrency),
       taxCategoryId,
@@ -244,7 +245,7 @@ function ItemFormFields({ item }: { item?: Item }) {
               onChange={(v) => {
                 if (v === type) return;
                 if (v === 'service') {
-                  // A service tracks no stock and is counted in NOS. What the product had is kept for the way back.
+                  // A service tracks no stock and starts in NOS (another unit can be picked). What the product had is kept for the way back.
                   goodsChoices.current = { trackInventory, unit };
                   setTrackInventory(false);
                   setUnit('NOS');
@@ -376,14 +377,7 @@ function ItemFormFields({ item }: { item?: Item }) {
           )}
         </FormActions>
 
-        <SelectSheet
-          visible={unitOpen}
-          onClose={() => setUnitOpen(false)}
-          title={tr('inventory:form.unit')}
-          options={unitsFor(type).map((u) => ({ value: u.code, label: u.name, trailing: u.shortName ?? u.code }))}
-          value={unit}
-          onSelect={setUnit}
-        />
+        <UnitPickerSheet visible={unitOpen} onClose={() => setUnitOpen(false)} title={tr('inventory:form.unit')} value={unit} onSelect={setUnit} />
         <SelectSheet
           visible={taxOpen}
           onClose={() => setTaxOpen(false)}

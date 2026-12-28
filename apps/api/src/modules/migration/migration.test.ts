@@ -120,8 +120,8 @@ describe('small readings of legacy values', () => {
     expect(hsnDigits('NONGST')).toBe('');
     expect(hsnDigits(null)).toBe('');
   });
-  it('turns the legacy units that plainly mean one of Smart’s into it, and leaves any other as it is', () => {
-    expect(['UNT', 'unit', 'NOS', 'KGS', 'Ltrs', 'PAC', 'PCS', 'KG'].map(smartUnit)).toEqual(['NOS', 'NOS', 'NOS', 'KG', 'LTR', 'PCS', 'PCS', 'KG']);
+  it('turns the legacy units that plainly mean a GST unit code into it, and leaves any other as it is', () => {
+    expect(['UNT', 'unit', 'NOS', 'KGS', 'Ltrs', 'PAC', 'PCS', 'KG'].map(smartUnit)).toEqual(['UNT', 'UNT', 'NOS', 'KGS', 'LTRS', 'PAC', 'PCS', 'KGS']);
     expect(smartUnit('NONE')).toBe('');
     expect(smartUnit(null)).toBe('');
     expect(smartUnit('TON')).toBe('TON');

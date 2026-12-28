@@ -49,7 +49,7 @@
     "activeHint": "Inactive items are hidden when creating documents.",
     "namePlaceholderFull": "What you're selling",
     "trackStockHintFull": "Sales and purchases will move this item's stock automatically.",
-    "serviceUnitHint": "Services are always billed in Nos.",
+    "unitType": { "all": "All", "measure": "Measure", "weight": "Weight", "volume": "Volume", "length": "Length", "area": "Area" },
     "typeLocked": "Can't be changed once the item is saved.",
     "openingStockDate": "Opening stock date",
     "openingStockDateHint": "The day this stock was counted. No invoice or bill with this item can be dated before it.",

@@ -37,7 +37,10 @@ const WEB = Platform.OS === 'web';
  * the input inside it goes. Spread into a style object; empty on native.
  */
 // RN's types only list the outline styles native draws; react-native-web also takes 'none'.
-export const WEB_INPUT_RESET = (WEB ? { outlineStyle: 'none', outlineWidth: 0 } : {}) as TextStyle;
+// minWidth 0: a browser input won't shrink below its own default width (about 20 characters), so in a
+// narrow field (a phone number beside another field) it spills past the box. A dialog that clips its
+// overflow then scrolls sideways to show the caret, and every field shifts left out of line.
+export const WEB_INPUT_RESET = (WEB ? { outlineStyle: 'none', outlineWidth: 0, minWidth: 0 } : {}) as TextStyle;
 
 /**
  * Web only: a read-only input shows no caret when clicked (a browser still focuses it, and draws one),
