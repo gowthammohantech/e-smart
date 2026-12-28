@@ -28,6 +28,9 @@ export type SelectOption = {
   note?: { text: string; tone?: TextTone };
   /** Why this row can't be picked: shown dimmed, and tapping it shows this message instead. */
   blocked?: string;
+  /** With `counted`: the most times it can be picked (an item's stock), and what tapping past it says. */
+  max?: number;
+  maxMessage?: string;
 };
 
 /** Hands the sheet's own toast (see Sheet `ownToasts`) out to the rows' press handlers. */
@@ -82,6 +85,69 @@ function KeyHints({ hints }: { hints: { keys: string[]; label: string }[] }) {
   );
 }
 
+/** The width a counted row keeps clear at its right for its − count + × (see CountStepper). */
+const STEPPER_ROOM = 148;
+
+/**
+ * A counted row's − count + ×: − at one un-picks it; + stops at the row's max (and says why when
+ * tapped); × un-picks it whatever the count.
+ */
+function CountStepper({
+  count,
+  atMax,
+  onLess,
+  onMore,
+  onClear,
+  lessLabel,
+  moreLabel,
+  clearLabel,
+}: {
+  count: number;
+  atMax: boolean;
+  onLess: () => void;
+  onMore: () => void;
+  onClear: () => void;
+  lessLabel: string;
+  moreLabel: string;
+  clearLabel: string;
+}) {
+  const t = useTheme();
+  const step = (icon: IconName, label: string, onPress: () => void, dim: boolean, tone: 'primary' | 'muted' = 'primary') => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={(state) => {
+        const { hovered, pressed, focused } = state as WebPressState;
+        return {
+          width: 28,
+          height: 28,
+          borderRadius: t.radius.pill,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: pressed || hovered ? t.c.chip : t.c.paper,
+          borderWidth: 1,
+          borderColor: focused ? t.c.primary : t.c.line,
+          opacity: dim ? 0.45 : 1,
+        };
+      }}
+    >
+      <Icon name={icon} size={16} color={tone === 'primary' ? t.c.primary : t.c.muted} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {step('minus', lessLabel, onLess, false)}
+      <Text variant="body" weight="700" tone="primary" style={{ minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] }} aria-live="polite">
+        {count}
+      </Text>
+      {step('plus', moreLabel, onMore, atMax)}
+      {step('close', clearLabel, onClear, false, 'muted')}
+    </View>
+  );
+}
+
 /** The most options a desktop shows as a dropdown under its field; more get the searchable drawer. */
 const DROPDOWN_MAX_OPTIONS = 12;
 
@@ -115,6 +181,7 @@ export function SelectSheet({
   onQueryChange,
   loading,
   multiple = false,
+  counted = false,
   onConfirm,
   confirmLabel,
   tabs,
@@ -148,7 +215,12 @@ export function SelectSheet({
   loading?: boolean;
   /** Tick several rows, then confirm them together; `onSelect` is not called in this mode. */
   multiple?: boolean;
-  onConfirm?: (values: string[]) => void;
+  /**
+   * With `multiple`: no tick boxes. Each tap on a row picks it once more (up to its `max`), and the
+   * count shows on the row with − and + beside it; − down to nothing un-picks it. `onConfirm` gets the counts.
+   */
+  counted?: boolean;
+  onConfirm?: (values: string[], counts: Record<string, number>) => void;
   confirmLabel?: (count: number) => string;
   /** Tabs under the search box (All · Income · Customers): `tab` is the one picked, and `options` are its rows. */
   tabs?: { key: string; label: string }[];
@@ -166,6 +238,10 @@ export function SelectSheet({
   useKeepScrollWhileOpen(visible);
   // Kept in tap order so whatever is confirmed arrives in the order it was picked.
   const [picked, setPicked] = useState<string[]>([]);
+  // Counted picking: how many times each picked row was tapped.
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const countOf = (v: string) => (counted ? (counts[v] ?? 0) : picked.includes(v) ? 1 : 0);
+  const confirmPicked = () => onConfirm?.(picked, Object.fromEntries(picked.map((v) => [v, countOf(v)])));
   const sheetToastRef = useRef<ReturnType<typeof useToast> | null>(null);
   const searchRef = useRef<TextInput | null>(null);
 
@@ -173,6 +249,7 @@ export function SelectSheet({
     setQuery('');
     onQueryChange?.('');
     setPicked([]);
+    setCounts({});
     setStaleList(null);
     onClose();
   };
@@ -271,11 +348,38 @@ export function SelectSheet({
     return () => clearTimeout(id);
   }, [drawerOpen, followed]);
 
+  /** One more of a counted row, unless that would pass its `max`. */
+  const add = (o: SelectOption) => {
+    const n = counts[o.value] ?? 0;
+    if (o.max !== undefined && n + 1 > o.max) {
+      if (o.maxMessage) sheetToastRef.current?.show(o.maxMessage, 'error');
+      return;
+    }
+    setCounts((c) => ({ ...c, [o.value]: n + 1 }));
+    if (!n) setPicked((p) => [...p, o.value]);
+  };
+  /** One fewer; at none the row is no longer picked. `all`: none at once. */
+  const remove = (o: SelectOption, all = false) => {
+    const n = counts[o.value] ?? 0;
+    if (all || n <= 1) {
+      setCounts((c) => {
+        const next = { ...c };
+        delete next[o.value];
+        return next;
+      });
+      setPicked((p) => p.filter((v) => v !== o.value));
+    } else setCounts((c) => ({ ...c, [o.value]: n - 1 }));
+  };
+
   /** A row clicked, or Enter on it: ticked when several are picked, otherwise chosen. */
   const pick = (o: SelectOption) => {
     if (o.disabled) return;
     if (o.blocked) {
       sheetToastRef.current?.show(o.blocked, 'error');
+      return;
+    }
+    if (multiple && counted) {
+      add(o);
       return;
     }
     if (multiple) {
@@ -304,7 +408,7 @@ export function SelectSheet({
       // Several being picked: Enter ticks the row, Ctrl/⌘+Enter adds what is ticked.
       if (multiple && (ctrlKey || metaKey)) {
         if (picked.length) {
-          onConfirm?.(picked);
+          confirmPicked();
           close();
         }
       } else if (filtered[current]) pick(filtered[current]);
@@ -425,7 +529,7 @@ export function SelectSheet({
           <KeyHints
             hints={[
               { keys: ['↑', '↓'], label: tr('common:component.keyMove') },
-              { keys: ['Enter'], label: tr(multiple ? 'common:component.keyTick' : 'common:component.keySelect') },
+              { keys: ['Enter'], label: tr(counted ? 'common:component.keyAddOne' : multiple ? 'common:component.keyTick' : 'common:component.keySelect') },
               ...(multiple ? [{ keys: [onMac ? '⌘ + Enter' : 'Ctrl + Enter'], label: tr('common:component.keyAdd') }] : []),
             ]}
           />
@@ -442,7 +546,7 @@ export function SelectSheet({
               // Its hover hint; the search box does the listening (onSearchKey).
               shortcut="Enter"
               onPress={() => {
-                onConfirm?.(picked);
+                confirmPicked();
                 close();
               }}
             />
@@ -529,11 +633,12 @@ export function SelectSheet({
         filtered.map((o, i) => {
           const checked = multiple && picked.includes(o.value);
           const selected = multiple ? checked : o.value === value;
+          const count = counted ? countOf(o.value) : 0;
           // Only a desktop marks it: on a phone, with no arrow keys, a lit first row would read as picked.
           const lit = desktop && i === current;
-          return (
+          const row = (
             <Pressable
-              key={o.value}
+              key={counted ? undefined : o.value}
               ref={(node) => {
                 if (node) rowRefs.current.set(o.value, node);
                 else rowRefs.current.delete(o.value);
@@ -542,9 +647,9 @@ export function SelectSheet({
               onPress={() => pick(o)}
               // The mouse and the arrows move the same highlight, so only one row is ever lit.
               {...(WEB ? ({ onMouseEnter: () => setActiveKey(o.value) } as object) : null)}
-              accessibilityRole={multiple ? 'checkbox' : 'button'}
-              accessibilityState={multiple ? { checked, disabled: !!o.disabled || !!o.blocked } : { selected, disabled: !!o.disabled || !!o.blocked }}
-              accessibilityLabel={o.label}
+              accessibilityRole={multiple && !counted ? 'checkbox' : 'button'}
+              accessibilityState={multiple && !counted ? { checked, disabled: !!o.disabled || !!o.blocked } : { selected, disabled: !!o.disabled || !!o.blocked }}
+              accessibilityLabel={count ? `${o.label}, ${count}` : o.label}
               accessibilityHint={o.blocked}
               style={(state) => {
                 const { pressed } = state as WebPressState;
@@ -566,6 +671,11 @@ export function SelectSheet({
                       // is lit, never a hovered row beside the one the keys are on.
                       backgroundColor: lit ? t.c.chip : pressed ? t.c.card2 : 'transparent',
                       opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
+                      ...(count ? { paddingRight: STEPPER_ROOM } : null),
+                      // A picked row is outlined in the brand colour, whether or not the highlight is on it:
+                      // the tint and left bar are only where the keys or the mouse are.
+                      // With a gap between rows, so two picked ones one under the other don't run their outlines together.
+                      ...(counted ? { borderWidth: 1, borderColor: count ? t.c.primary : 'transparent', marginVertical: 4 } : null),
                     }
                   : {
                       flexDirection: 'row',
@@ -576,11 +686,14 @@ export function SelectSheet({
                       minHeight: 52,
                       backgroundColor: pressed && !o.blocked && !o.disabled ? t.c.card2 : 'transparent',
                       opacity: o.disabled ? 0.4 : o.blocked ? 0.55 : 1,
+                      ...(count ? { paddingRight: STEPPER_ROOM + t.spacing.sm } : null),
+                      // A phone has no highlight to mistake it for: a picked row takes the tint.
+                      ...(count && !pressed ? { backgroundColor: t.c.chip } : null),
                     };
               }}
             >
               {lit ? <View style={{ position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: t.c.primary }} /> : null}
-              {multiple ? (
+              {multiple && !counted ? (
                 <Icon
                   name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'}
                   size={22}
@@ -610,6 +723,28 @@ export function SelectSheet({
               ) : null}
               {selected && !multiple ? <Icon name="check" size={19} color={t.c.primary} /> : null}
             </Pressable>
+          );
+          if (!counted) return row;
+          // The − count + sit over the row's right end, beside it rather than inside it: a button in a button
+          // is one control to a screen reader. Tapping the rest of the row adds one, as + does.
+          return (
+            <View key={o.value} style={{ position: 'relative' }}>
+              {row}
+              {count ? (
+                <View style={{ position: 'absolute', top: 0, bottom: 0, right: desktop ? t.spacing.sm + 6 : t.spacing.lg, justifyContent: 'center' }}>
+                  <CountStepper
+                    count={count}
+                    atMax={o.max !== undefined && count >= o.max}
+                    onLess={() => remove(o)}
+                    onMore={() => add(o)}
+                    onClear={() => remove(o, true)}
+                    lessLabel={`${tr('common:component.decreaseQuantity')}: ${o.label}`}
+                    moreLabel={`${tr('common:component.increaseQuantity')}: ${o.label}`}
+                    clearLabel={`${tr('common:component.removePicked')}: ${o.label}`}
+                  />
+                </View>
+              ) : null}
+            </View>
           );
         })
       )}
