@@ -173,25 +173,53 @@ and the apps fall back to manual entry.
 
 ## GST returns (RETURNS_PROVIDER=gsp)
 
-`gsp/returns.ts` talks to Adaequare's taxpayer API (`/enriched/gsp/taxpayerapi/…`), acting for the
-taxpayer with their portal username and an OTP to their registered phone, not our API login. The
-taxpayer switches API access on in the portal first (Profile → Manage API Access).
+`gsp/returns.ts` talks to Adaequare's taxpayer API, acting for the taxpayer with their portal
+username and an OTP to their registered phone, not our API login. The taxpayer switches API access
+on in the portal first (Profile → Manage API Access).
 
-**Nothing in it is confirmed.** The routes and action names follow GSTN's taxpayer API (OTPREQUEST,
-RETSAVE, RETOFFSET, RETSTATUS, RETSUM, RETNEWPTF, EVCOTP, RETFILE, RETTRACK,
-ledgers BAL) and the GSTR-2B JSON GSTN publishes, which `parseGstr2b` reads.
+**Every call follows Adaequare's own documents** (the Enriched taxpayer API PDF and its
+Postman collection), each call with the taxpayer's `username`, `state-cd`, `gstin`, `ret_period`,
+`requestid` and `otp` headers and the GSP bearer:
 
-**GSTR-2B follows Adaequare's own documents** (the Enriched taxpayer API PDF and its Postman
-collection): `GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY` with the taxpayer's
-`username`, `state-cd`, `gstin`, `ret_period`, `requestid` and `otp` headers and the GSP bearer.
+| Step | Call |
+| --- | --- |
+| GSTR-2B | `GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY` |
+| Save GSTR-1 | `PUT /enriched/returns/gstr1?action=RETSAVE`, the GSTR-1 JSON as the body |
+| Return status | `GET /enriched/returns?action=RETSTATUS&gstin=…&ret_period=…&ref_id=…` (skipped when the save gave no reference) |
+| GSTR-1 summary | `GET /enriched/returns/gstr1?action=RETSUM&gstin=…&ret_period=…` (totals added up from `sec_sum`) |
+| Proceed to file | `POST /enriched/returns/gstrptf?action=RETNEWPTF`, `rtn_typ` and `userrole: GSTR1` headers, body `{ gstin, ret_period }` |
+| EVC OTP | `GET /enriched/authenticate?action=EVCOTP&gstin=…&pan=…&form_type=R1`, `st: EVC` and `pan` headers |
+| File GSTR-1 | `POST /enriched/returns/gstr1?action=RETFILE`, `st: EVC`, `pan` and `evcotp` headers, no body |
+| Return tracker | `GET /enriched/returns?action=RETTRACK&gstin=…&fy=…` |
+| Save GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETSAVE`, the GSTR-3B JSON as the body |
+| Set off GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETOFFSET` |
+| GSTR-3B summary | `GET /enriched/returns/gstr3b?action=RETSUM&gstin=…&ret_period=…` (the whole return) |
+| File GSTR-3B | `POST /enriched/returns/gstr3b?action=RETFILE`, body `{ data: <RETSUM> }`, EVC headers as GSTR-1 |
+| Ledger balances | `GET /enriched/ledgers?action=BAL&gstin=…&ret_period=…` (credit in `itc_bal`) |
+
+The document answers a save, proceed and file with a sentence ("GSTR1 filed successfully"), with no
+reference or acknowledgement number; a filing without one is settled from the return tracker. The
+Postman "EVC file" also sends a `gspname` header (`ADAEQUARE_APP_01`), left out until Adaequare says
+what it should be for us.
+
+Still to settle for GSTR-3B: the documents show its RETFILE without a signature and no GSTR-3B EVC
+example, so its EVC headers are assumed to be GSTR-1's; and the document's RETOFFSET body is GSTN's
+`{ pdcash, pditc }` keyed by the portal's `liab_ldg_id` (from GETTAXPAYABLE), while the app sends its
+own set-off. `parseGstr2b` reads the GSTR-2B JSON GSTN publishes.
+
 The Enriched API keeps the portal session itself, so:
 
 - Connecting keeps the OTP as the session and checks it with one GET2B call for last month: an AUTH
   code is a wrong OTP or username; "not generated" (RET2B…) still means connected.
-- A refresh calls nothing; an AUTH code on a later 2B download ends the session, and the GSTIN shows
-  as not connected until a new OTP.
-- The OTP request is still OTPREQUEST above, unconfirmed: the documents don't say how the Enriched
-  API sends a taxpayer an OTP (the sandbox's is always 575757). Ask Adaequare before going live.
+- A refresh calls nothing; an AUTH code or RETOTPREQUEST on any later call ends the session, and the
+  GSTIN shows as not connected until a new OTP. With RETOTPREQUEST the portal has sent that OTP
+  already, so the GST portal screen opens on the OTP field.
+- Send OTP that gets an answer instead of RETOTPREQUEST finds Adaequare still holding a session for
+  that username: the GSTIN connects without an OTP, and calls go without the `otp` header.
+- The Enriched API has no OTP call. Asking for an OTP makes a GET2B call for last month without
+  the `otp` header: the portal sends the OTP to the registered mobile and email and answers
+  `errorCode: "RETOTPREQUEST"` (status 500). A later call answering RETOTPREQUEST means the session
+  ended and a new OTP is on its way (the sandbox's is 575757).
 
 Before filing for anyone:
 

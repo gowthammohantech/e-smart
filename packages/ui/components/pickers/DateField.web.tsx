@@ -14,6 +14,39 @@ const shown = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${
 /** Digits typed, with the slashes put in: `2511` → `25/11`. */
 const masked = (digits: string) => [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)].filter(Boolean).join('/');
 
+/** Longest each part may be: DD, MM, YYYY. */
+const PART = [2, 2, 4];
+
+/**
+ * An edit to a whole DD/MM/YYYY in place, each part on its own: deleting the 9 of 29/12/2017 leaves
+ * 2/12/2017, not 21/22/017. A digit typed into a full part takes the place of the one after the
+ * caret. Returns the text and where the caret goes, or null when the edit is not one of these.
+ */
+function editParts(raw: string, previous: string, caret: number): { text: string; caret: number } | null {
+  const before = previous.split('/').length;
+  const now = raw.split('/');
+  // A slash deleted from a whole date: keep the date and step the caret over the slash.
+  if (before === 3 && now.length === 2 && raw.length === previous.length - 1) return { text: previous, caret };
+  if (now.length !== 3) return null;
+  let at = 0;
+  let moved = caret;
+  const parts = now.map((part, i) => {
+    let digits = part.replace(/\D/g, '');
+    const inPart = caret >= at && caret <= at + part.length ? caret - at : -1;
+    if (digits.length > PART[i]) {
+      const extra = digits.length - PART[i];
+      if (inPart >= 0 && inPart < part.length) digits = part.slice(0, inPart).replace(/\D/g, '') + part.slice(inPart + extra).replace(/\D/g, '');
+      else {
+        digits = digits.slice(0, PART[i]);
+        if (inPart >= 0) moved -= extra;
+      }
+    }
+    at += part.length + 1;
+    return digits.slice(0, PART[i]);
+  });
+  return { text: parts.join('/'), caret: Math.max(0, moved) };
+}
+
 /** `25112026` → `2026-11-25` when it is a real day (no 31/02), else undefined. */
 function isoOf(digits: string): string | undefined {
   if (digits.length !== 8) return undefined;
@@ -90,11 +123,19 @@ export function DateField({
     }
   };
 
-  const typed = (raw: string) => {
-    const digits = raw.replace(/\D/g, '').slice(0, 8);
-    setText(masked(digits));
-    if (digits.length < 8) return setStray(false);
-    const iso = isoOf(digits);
+  const typed = (raw: string, caret: number) => {
+    // A whole date is edited part by part; one still being typed fills in from the left.
+    const inPlace = editParts(raw, text, caret);
+    // The box is rewritten, which would put the caret at the end: put it back after this frame.
+    if (inPlace) {
+      const at = inPlace.caret;
+      requestAnimationFrame(() => box.current?.setSelectionRange(at, at));
+    }
+    const next = inPlace ? inPlace.text : masked(raw.replace(/\D/g, '').slice(0, 8));
+    setText(next);
+    const [dd = '', mm = '', yyyy = ''] = next.split('/');
+    if (dd.length < 2 || mm.length < 2 || yyyy.length < 4) return setStray(false);
+    const iso = isoOf(dd + mm + yyyy);
     if (iso && allowed(iso)) {
       setStray(false);
       onChange(iso);
@@ -185,7 +226,7 @@ export function DateField({
           aria-invalid={error || stray ? true : undefined}
           aria-describedby={a11y.inputProps['aria-describedby']}
           value={text}
-          onChange={(e) => typed(e.target.value)}
+          onChange={(e) => typed(e.target.value, e.target.selectionStart ?? e.target.value.length)}
           onKeyDown={(e) => {
             if ((e.altKey && e.key === 'ArrowDown') || e.key === 'F4') {
               e.preventDefault();

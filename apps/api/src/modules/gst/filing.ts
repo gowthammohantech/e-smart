@@ -9,12 +9,12 @@ import { recordChange, type DbOrTx } from '../../lib/audit';
 import { newId } from '../../lib/ids';
 import { assignNumber } from '../../lib/numbering';
 import { compact, money } from '../../lib/wire';
-import { ReturnsError, type ReturnType } from '../../providers/returns';
+import { ReturnsError, type ReturnType, type TrackedReturn } from '../../providers/returns';
 import { periodBounds } from './gstr2b';
 import { build3b, branchesOf } from './gstr3bBuild';
 import { gstnJson } from './gstn';
 import { buildGstr1, reportedRows } from './handlers';
-import { assertCompanyGstin, portalContext, returnsFailure } from './portal';
+import { assertCompanyGstin, portalContext, returnsFailure, type PortalCtx } from './portal';
 import { cashLedgerOf, existingSetOffs } from './utilization';
 import { businessDate } from '@esmart/core/lib/date';
 
@@ -70,7 +70,13 @@ async function trackedFiling(db: DbOrTx, deps: Deps, company: CompanyRow, row: R
   const y = Number(row.period.slice(2));
   const m = Number(row.period.slice(0, 2));
   const fyStart = m >= 4 ? y : y - 1;
-  const tracked = await deps.providers.returns.trackReturns(ctx, `${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')}`);
+  let tracked: TrackedReturn[];
+  try {
+    tracked = await deps.providers.returns.trackReturns(ctx, `${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')}`);
+  } catch (error) {
+    await ctx.end(error);
+    throw error;
+  }
   const filed = tracked.find((t) => t.returnType === row.returnType && t.period === row.period && t.status === 'filed');
   if (!filed) return null;
   return { arn: filed.arn ?? row.arn, filedAt: filed.filedOn ? new Date(`${filed.filedOn}T00:00:00Z`) : deps.now() };
@@ -150,10 +156,12 @@ function assertNotFiled(row: ReturnRow | undefined) {
   if (row?.status === 'filed') throw conflict('RETURN_FILED', `This return was filed (ARN ${row.arn ?? 'on record'}); corrections go in a later period`);
 }
 
-const call = async <T>(f: () => Promise<T>): Promise<T> => {
+/** A portal call in API terms; on a stored session, a session the portal ended is forgotten first. */
+const call = async <T>(f: () => Promise<T>, session?: PortalCtx): Promise<T> => {
   try {
     return await f();
   } catch (error) {
+    await session?.end(error);
     returnsFailure(error);
   }
 };
@@ -218,8 +226,8 @@ const filingHandlers = defineHandlers({
     const { json, utilization, reported } = await payloadFor(ctx.db, ctx.company, gstin, returnType, period, ctx.now);
     const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
     // Saving replaces what was saved, so a save whose answer was lost is simply saved again.
-    const { referenceId } = await call(() => ctx.deps.providers.returns.save(pctx, returnType, period, json));
-    const status = await call(() => ctx.deps.providers.returns.returnStatus(pctx, period, referenceId));
+    const { referenceId } = await call(() => ctx.deps.providers.returns.save(pctx, returnType, period, json), pctx);
+    const status = await call(() => ctx.deps.providers.returns.returnStatus(pctx, period, referenceId), pctx);
     const row = await upsertReturn(
       ctx.db,
       ctx.company.id,
@@ -241,7 +249,7 @@ const filingHandlers = defineHandlers({
     assertNotFiled(row);
     const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
     const utilization = (row.payload as { utilization?: unknown } | null)?.utilization;
-    const { referenceId } = await call(() => ctx.deps.providers.returns.offset(pctx, period, utilization));
+    const { referenceId } = await call(() => ctx.deps.providers.returns.offset(pctx, period, utilization), pctx);
     const [updated] = await ctx.db.update(R).set({ status: 'submitted', referenceId, lastError: null, updatedAt: ctx.now }).where(eq(R.id, row.id)).returning();
     return returnWire(updated);
   },
@@ -253,7 +261,7 @@ const filingHandlers = defineHandlers({
     if (!row || row.status === 'prepared' || row.status === 'failed') throw conflict('RETURN_NOT_SAVED', 'Save the return first');
     assertNotFiled(row);
     const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
-    const { referenceId } = await call(() => ctx.deps.providers.returns.proceedToFile(pctx, 'gstr1', period));
+    const { referenceId } = await call(() => ctx.deps.providers.returns.proceedToFile(pctx, 'gstr1', period), pctx);
     const [updated] = await ctx.db.update(R).set({ status: 'submitted', referenceId, lastError: null, updatedAt: ctx.now }).where(eq(R.id, row.id)).returning();
     return returnWire(updated);
   },
@@ -264,7 +272,7 @@ const filingHandlers = defineHandlers({
     const row = await findReturn(ctx.db, ctx.company.id, gstin, returnType, period);
     if (!row) throw conflict('RETURN_NOT_SAVED', 'Save the return first');
     const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
-    await call(() => ctx.deps.providers.returns.requestEvc(pctx, returnType, ctx.body.pan ?? gstin.slice(2, 12)));
+    await call(() => ctx.deps.providers.returns.requestEvc(pctx, returnType, ctx.body.pan ?? gstin.slice(2, 12)), pctx);
     return returnWire(row);
   },
 
@@ -311,13 +319,16 @@ const filingHandlers = defineHandlers({
     const already = await call(() => trackedFiling(ctx.db, ctx.deps, ctx.company, row!));
     if (already) return returnWire(await recordFiled(ctx.db, ctx.company, ctx.user, row, already, ctx.now));
     const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
-    const summary = await call(() => ctx.deps.providers.returns.summary(pctx, returnType, period));
+    const summary = await call(() => ctx.deps.providers.returns.summary(pctx, returnType, period), pctx);
     let filing: Filing;
     try {
       const { arn } = await ctx.deps.providers.returns.file(pctx, returnType, period, pan, otp, summary.hash);
       filing = { arn, filedAt: ctx.now, summaryHash: summary.hash };
     } catch (error) {
-      if (!(error instanceof ReturnsError && error.code === 'UNANSWERED')) returnsFailure(error);
+      if (!(error instanceof ReturnsError && error.code === 'UNANSWERED')) {
+        await pctx.end(error);
+        returnsFailure(error);
+      }
       await ctx.db.update(R).set({ lastError: ANSWER_LOST, updatedAt: ctx.now }).where(eq(R.id, row.id));
       const settled = await call(() => trackedFiling(ctx.db, ctx.deps, ctx.company, row!)).catch(() => null);
       if (!settled) throw new ApiError(502, 'GSP_UNAVAILABLE', `${ANSWER_LOST}; it will be checked again, so don't file it on the portal yet`);

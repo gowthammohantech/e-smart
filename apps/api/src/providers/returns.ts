@@ -51,6 +51,12 @@ export type TrackedReturn = { returnType: ReturnType; period: string; status: 'n
 /** The electronic cash and credit ledgers: what can pay the month's tax. Paise. */
 export type Ledgers = { cash: Record<'igst' | 'cgst' | 'sgst' | 'cess', number>; credit: Record<'igst' | 'cgst' | 'sgst' | 'cess', number> };
 
+/**
+ * In a SESSION_EXPIRED error's portal codes: the portal ended the session and has already sent the
+ * taxpayer a new OTP (Adaequare's Enriched API answers RETOTPREQUEST to a call it wants an OTP for).
+ */
+export const PORTAL_OTP_SENT = 'RETOTPREQUEST';
+
 export class ReturnsError extends Error {
   constructor(
     /** SESSION_EXPIRED: ask for a new OTP. PORTAL_REFUSED: the portal said no (errors carries why). UNANSWERED: no answer; settle by status. */
@@ -64,8 +70,12 @@ export class ReturnsError extends Error {
 
 export interface ReturnsProvider {
   readonly name: string;
-  /** Sends an OTP to the taxpayer's registered phone (the portal needs API access switched on). */
-  requestOtp(gstin: string, username: string): Promise<void>;
+  /**
+   * Sends an OTP to the taxpayer's registered phone (the portal needs API access switched on): null.
+   * A session instead when the GSP still holds an open one for this username, so no OTP is sent and
+   * the GSTIN is connected with it.
+   */
+  requestOtp(gstin: string, username: string): Promise<PortalSession | null>;
   authenticate(gstin: string, username: string, otp: string): Promise<PortalSession>;
   refresh(gstin: string, username: string, session: PortalSession): Promise<PortalSession>;
   getGstr2b(ctx: Ctx, period: string): Promise<Gstr2bResult>;
@@ -148,9 +158,10 @@ export class ReturnsSimulator implements ReturnsProvider {
     if (this.lose.delete(op)) throw new ReturnsError('UNANSWERED', 'No answer from the GST portal');
   }
 
-  async requestOtp(gstin: string) {
+  async requestOtp(gstin: string): Promise<PortalSession | null> {
     this.gate('requestOtp', undefined);
     void gstin;
+    return null;
   }
   async authenticate(gstin: string, _username: string, otp: string) {
     this.gate('authenticate');

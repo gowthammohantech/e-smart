@@ -24,6 +24,13 @@ import { Columns } from '@esmart/ui/components/Layout';
 type Session = Schema<'GstPortalSession'>;
 
 /**
+ * An OTP asked for in the last ten minutes opens the card on the OTP field: one the person sent, or one
+ * the portal sent itself when it ended the session (a GSTR-2B download or filing step finds that out).
+ */
+const OTP_FRESH_MS = 10 * 60_000;
+const otpWaiting = (s: Session | undefined) => !!s?.otpRequestedAt && Date.now() - Date.parse(s.otpRequestedAt) < OTP_FRESH_MS;
+
+/**
  * The taxpayer's own session on the GST portal, per GSTIN: what GSTR-2B is downloaded and returns
  * filed through. Opened with their portal username and an OTP to their registered phone; online only.
  */
@@ -56,15 +63,18 @@ function GstPortalSettingsBody() {
   }, [company.id]);
   useEffect(load, [load]);
 
-  const field = (gstin: string) => form[gstin] ?? { username: sessions?.find((s) => s.gstin === gstin)?.username ?? '', otp: '', sent: false };
+  const field = (gstin: string) => {
+    const s = sessions?.find((x) => x.gstin === gstin);
+    return form[gstin] ?? { username: s?.username ?? '', otp: '', sent: otpWaiting(s) };
+  };
   const patch = (gstin: string, p: Partial<{ username: string; otp: string; sent: boolean }>) => setForm((f) => ({ ...f, [gstin]: { ...field(gstin), ...p } }));
 
-  const run = async (gstin: string, step: () => Promise<{ error?: unknown }>, done: () => void) => {
+  const run = async (gstin: string, step: () => Promise<{ error?: unknown }>, done: () => void | Promise<void>) => {
     setBusy(gstin);
     try {
       const { error } = await step();
       if (error) toast.show(describeError(error, tr), 'error');
-      else done();
+      else await done();
     } catch (err) {
       toast.show(describeError(err, tr), 'error');
     } finally {
@@ -73,7 +83,16 @@ function GstPortalSettingsBody() {
   };
 
   const sendOtp = (gstin: string) =>
-    run(gstin, () => api.POST('/companies/{companyId}/gst/portal-sessions/otp', { params: { path }, body: { gstin, username: field(gstin).username.trim() } }), () => {
+    run(gstin, () => api.POST('/companies/{companyId}/gst/portal-sessions/otp', { params: { path }, body: { gstin, username: field(gstin).username.trim() } }), async () => {
+      // The GSP may still hold an open portal session for this username: then no OTP was sent and the
+      // GSTIN is connected already, which the reloaded list shows.
+      const { data } = await api.GET('/companies/{companyId}/gst/portal-sessions', { params: { path } });
+      if (data?.data) setSessions(data.data);
+      if (data?.data?.find((s) => s.gstin === gstin)?.connected) {
+        patch(gstin, { sent: false, otp: '' });
+        toast.show(tr('settings:gstPortal.connectedNoOtp'), 'success', { icon: 'link-variant' });
+        return;
+      }
       patch(gstin, { sent: true });
       toast.show(tr('settings:gstPortal.otpSent'), 'success', { icon: 'message-lock-outline' });
     });
@@ -146,8 +165,12 @@ function GstPortalSettingsBody() {
                   <TextField label={tr('settings:gstPortal.username')} value={f.username} onChangeText={(username) => patch(s.gstin!, { username })} autoCapitalize="none" icon="account-key-outline" />
                   {f.sent ? (
                     <>
+                      <Text variant="caption" tone="muted">
+                        {tr('settings:gstPortal.otpWaiting')}
+                      </Text>
                       <TextField label={tr('settings:gstPortal.otp')} value={f.otp} onChangeText={(otp) => patch(s.gstin!, { otp: otp.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" maxLength={6} icon="message-lock-outline" hint={tr('settings:gstPortal.otpHint')} />
                       <Button title={tr('settings:gstPortal.connect')} onPress={() => void connect(s.gstin!)} disabled={f.otp.length !== 6} loading={busy === s.gstin} />
+                      <Button title={tr('settings:gstPortal.resendOtp')} variant="ghost" onPress={() => void sendOtp(s.gstin!)} disabled={!f.username.trim() || busy === s.gstin} />
                     </>
                   ) : (
                     <Button title={tr('settings:gstPortal.sendOtp')} onPress={() => void sendOtp(s.gstin!)} disabled={!f.username.trim()} loading={busy === s.gstin} />
