@@ -82,10 +82,7 @@ CREATE TRIGGER "branches_default_warehouse" AFTER INSERT ON "branches" FOR EACH 
 -- for stock in, delivery for stock out, else any the branch owns.
 ALTER TABLE "stock_movements" ADD COLUMN IF NOT EXISTS "warehouse_id" varchar(40);--> statement-breakpoint
 UPDATE "stock_movements" m SET "warehouse_id" = 'whs_' || substr(md5(m."branch_id" || ':main'), 1, 26) WHERE m."warehouse_id" IS NULL;--> statement-breakpoint
-ALTER TABLE "stock_movements" ALTER COLUMN "warehouse_id" SET NOT NULL;--> statement-breakpoint
-ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_warehouse_id_fkey" FOREIGN KEY ("warehouse_id") REFERENCES "public"."warehouses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "stock_movements_company_id_warehouse_id_item_id_idx" ON "stock_movements" USING btree ("company_id","warehouse_id","item_id");--> statement-breakpoint
-CREATE OR REPLACE FUNCTION stock_movement_warehouse() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION stock_movement_warehouse() RETURNS trigger LANGUAGE plpgsql AS $
 BEGIN
   IF NEW.warehouse_id IS NULL THEN
     SELECT wb.warehouse_id INTO NEW.warehouse_id FROM "warehouse_branches" wb
@@ -96,8 +93,13 @@ BEGIN
     SELECT w.id INTO NEW.warehouse_id FROM "warehouses" w WHERE w.branch_id = NEW.branch_id AND w.type <> 'transit' ORDER BY w.created_at, w.id LIMIT 1;
   END IF;
   RETURN NEW;
-END $$;--> statement-breakpoint
+END $;--> statement-breakpoint
 CREATE TRIGGER "stock_movements_warehouse" BEFORE INSERT ON "stock_movements" FOR EACH ROW EXECUTE FUNCTION stock_movement_warehouse();--> statement-breakpoint
+-- contract: not a tightening the previous build meets. It never writes warehouse_id, and the BEFORE INSERT
+-- trigger above fills it with the branch's default warehouse, so its inserts still succeed.
+ALTER TABLE "stock_movements" ALTER COLUMN "warehouse_id" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_warehouse_id_fkey" FOREIGN KEY ("warehouse_id") REFERENCES "public"."warehouses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "stock_movements_company_id_warehouse_id_item_id_idx" ON "stock_movements" USING btree ("company_id","warehouse_id","item_id");--> statement-breakpoint
 
 -- The header warehouse (copied to each line, WH-03), each line's own, and a copy of the address printed (WH-07).
 ALTER TABLE "documents" ADD COLUMN IF NOT EXISTS "warehouse_id" varchar(40);--> statement-breakpoint
