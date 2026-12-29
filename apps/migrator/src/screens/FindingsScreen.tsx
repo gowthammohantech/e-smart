@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ENTITY_ICON, Icon, type IconName } from '../components/Icon';
 import { errorMessage } from '../lib/api';
-import { extractSource, type Dataset, type Findings } from '../lib/connect';
+import { extractSource, type Dataset, type Findings, type ReadProgress } from '../lib/connect';
 import type { ConnectorDef } from '../lib/connectors';
 import { canBring, defaultPicks, plansFromFindings, recordsChosen, targetOf, type Picks } from '../lib/findings';
 import type { Business, Connection, SheetPlan } from '../types';
@@ -23,12 +23,15 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
   const [picks, setPicks] = useState<Picks>({});
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // A big business is read a page at a time: how far that has got.
+  const [reading, setReading] = useState<ReadProgress | null>(null);
 
   useEffect(() => {
     let live = true;
     setFindings(null);
     setError('');
-    extractSource(business.id, def.source, connection.id)
+    setReading(null);
+    extractSource(business.id, def.source, connection.id, (p) => live && setReading(p))
       .then((f) => {
         if (!live) return;
         setFindings(f);
@@ -91,7 +94,7 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
       <div className="stack" aria-busy="true">
         {header}
         <p className="muted row" role="status">
-          <span className="spinner" /> Reading your {def.title} data…
+          <span className="spinner" /> {reading ? `Reading ${reading.title.toLowerCase()}: ${reading.done.toLocaleString('en-IN')} of ${reading.total.toLocaleString('en-IN')}…` : `Reading your ${def.title} data…`}
         </p>
         <div className="kpis">
           {[0, 1, 2].map((i) => (

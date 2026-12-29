@@ -35,7 +35,9 @@ export const migrationHandlers = defineHandlers({
 
   async extractMigrationSource(ctx) {
     const source = ctx.params.source;
-    const found = await connectorFor(source).extract({ connection: ctx.body.connection, plan: ctx.company.plan }, contextOf(ctx));
+    const found = await connectorFor(source).extract({ connection: ctx.body.connection, plan: ctx.company.plan, dataset: ctx.body.dataset, cursor: ctx.body.cursor }, contextOf(ctx));
+    // Counting again after an import, to reconcile: the counts alone, nothing to read through.
+    if (ctx.body.countsOnly) return { source, ...found, datasets: found.datasets.map(({ preview: _preview, next: _next, ...d }) => ({ ...d, targets: [] })) };
     return { source, ...found };
   },
 });

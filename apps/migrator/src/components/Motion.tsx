@@ -12,7 +12,8 @@ export function useCountUp(target: number, ms = 900): number {
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / ms);
+      // A frame's time can be a touch before the start: never below nothing.
+      const p = Math.max(0, Math.min(1, (t - t0) / ms));
       setV(Math.round(target * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
@@ -78,8 +79,46 @@ export type RunStep = { id: string; title: string; count: number };
  * What the check or the import is doing: a ring for how far along it is, and each sheet ticked off as
  * it is done. `index` is the sheet being worked on. As a modal it holds the window while an import runs.
  */
-export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping }: { mode: 'check' | 'import'; steps: RunStep[]; index: number; modal?: boolean; rows?: { done: number; total: number }; onStop?: () => void; stopping?: boolean }) {
+export type Paused = { message: string; onResume: () => void; onStop: () => void };
+
+/** The server cannot be reached: nothing is lost, and the person chooses to try again or stop. */
+function PauseBox({ paused, importing }: { paused: Paused; importing: boolean }) {
+  return (
+    <div className="runpause" role="alert">
+      <strong>Can’t reach the server. Nothing is lost.</strong>
+      <span className="small">{paused.message}</span>
+      <span className="muted small">
+        {importing
+          ? 'What is already saved stays saved. Try again when the server is back: it carries on from the same rows, and nothing is saved twice.'
+          : 'Nothing is saved while checking. Try again when the server is back.'}
+      </span>
+      <div className="actions">
+        <button className="btn primary" type="button" onClick={paused.onResume}>
+          Try again
+        </button>
+        <button className="btn" type="button" onClick={paused.onStop}>
+          {importing ? 'Stop the import' : 'Stop checking'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping, paused }: { mode: 'check' | 'import' | 'verify'; steps: RunStep[]; index: number; modal?: boolean; rows?: { done: number; total: number }; onStop?: () => void; stopping?: boolean; paused?: Paused }) {
   const importing = mode === 'import';
+  if (mode === 'verify') {
+    // After an import: the source and Smart are counted again, record by record, before anything is said.
+    const verifyCard = (
+      <div className={`runpanel simple ${modal ? 'modal-card' : ''}`} role="status" aria-live="polite">
+        <span className="bigspin" aria-hidden />
+        <h2>Making sure everything reached Smart</h2>
+        <span className="muted">Counting again, in the source and in Smart, record by record{steps[index] ? ` · ${steps[index].title.toLowerCase()}` : '…'}</span>
+        <span className="muted small">Nothing is changed while we count.</span>
+        {paused && <PauseBox paused={paused} importing={false} />}
+      </div>
+    );
+    return modal ? <Overlay>{verifyCard}</Overlay> : verifyCard;
+  }
   if (!importing) {
     // The check is quick, so it is one calm line and a spinner, not a list to read.
     const calmCard = (
@@ -88,6 +127,7 @@ export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping }: 
         <h2>Checking your data</h2>
         <span className="muted">{steps[index] ? `Looking at ${steps[index].title.toLowerCase()}${rows && rows.total > 1 ? ` · ${rows.done.toLocaleString('en-IN')} of ${rows.total.toLocaleString('en-IN')}` : '…'}` : 'Almost done…'}</span>
         <span className="muted small">Nothing is saved while we check.</span>
+        {paused && <PauseBox paused={paused} importing={false} />}
       </div>
     );
     return modal ? <Overlay>{calmCard}</Overlay> : calmCard;
@@ -126,7 +166,8 @@ export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping }: 
           );
         })}
       </ul>
-      {importing && onStop && (
+      {paused && <PauseBox paused={paused} importing />}
+      {importing && onStop && !paused && (
         <div className="runstop">
           <button className="btn" type="button" onClick={onStop} disabled={stopping}>
             {stopping ? 'Stopping…' : 'Stop the import'}

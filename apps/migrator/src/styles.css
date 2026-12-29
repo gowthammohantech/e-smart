@@ -587,3 +587,34 @@ button.pick { width: 100%; text-align: left; font: inherit; color: inherit; }
 }
 
 .runstop { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #e3e8f2); flex-wrap: wrap; }
+
+/* The run waits here when the server cannot be reached: carry on, or stop. */
+.runpause { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--text); text-align: left; }
+.runpause strong { color: var(--warn); }
+.runpause .actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+
+/* ---------- reconciliation (after an import) ---------- */
+.recon-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.recon-kpi { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line, #e3e8f2); }
+.recon-kpi small { font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
+.recon-kpi strong { font-size: 30px; line-height: 1.1; }
+.recon-kpi.good strong { color: var(--good); }
+.recon-kpi.warn strong { color: var(--warn); }
+.recon-kpi.bad strong { color: var(--bad); }
+.recon-actions { gap: 10px; flex-wrap: wrap; }
+.recon-wrap { overflow-x: auto; border: 1px solid var(--line, #e3e8f2); border-radius: var(--radius-sm); }
+.recon { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.recon th { text-align: left; font-size: 12px; font-weight: 700; color: var(--muted); padding: 9px 10px; border-bottom: 1px solid var(--line, #e3e8f2); white-space: nowrap; }
+.recon td { padding: 9px 10px; border-bottom: 1px solid var(--line, #e3e8f2); vertical-align: middle; }
+.recon .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recon .strong { font-weight: 700; }
+.recon tfoot td { font-weight: 700; border-bottom: 0; background: var(--surface-2); }
+.recon-row.can-open { cursor: pointer; }
+.recon-row.can-open:hover { background: var(--surface-2); }
+.recon-who { display: inline-flex; gap: 8px; align-items: flex-start; }
+.recon-who > span { display: grid; }
+.recon-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.recon-detail td { background: var(--surface-2); }
+.recon-group { display: grid; gap: 4px; margin: 4px 0 10px; }
+.recon-group ul { margin: 2px 0 0; padding-left: 18px; max-height: 260px; overflow: auto; font-size: 13px; line-height: 1.55; }
+@media (max-width: 720px) { .recon-kpis { grid-template-columns: 1fr; } }

@@ -4,7 +4,7 @@ import { squashHeader } from '@esmart/core/lib/csv';
 import { UNITS } from '@esmart/core/data/masters';
 import { toMajor, type Money } from '@esmart/core/lib/money';
 import { api } from './api';
-import { col, financialYearStart, inChunks, shape, tally, withoutExamples, type Entity, type Field, type Mapping, type Outcome } from './kit';
+import { col, financialYearStart, inChunks, keyed, shape, tally, withoutExamples, type Entity, type Field, type Mapping, type Outcome } from './kit';
 import { ACCOUNTS } from './accounts';
 import { PENDING_RATE } from './masters';
 import { BRANCHES, BRANDS, BUDGETS, COST_CENTRES, FIXED_ASSETS, ITEM_CATEGORIES, LEDGER_ACCOUNTS, TAX_RATES, TRANSPORTERS, VEHICLES } from './masters';
@@ -123,8 +123,8 @@ export const CONTACTS: Entity = {
     };
   },
   async send(values, dryRun, env) {
-    return inChunks(values, async (rows) => {
-      const { data, error } = await api().POST('/companies/{companyId}/parties/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
+    return inChunks(values, async (rows, key) => {
+      const { data, error } = await api().POST('/companies/{companyId}/parties/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun }, ...keyed(key) });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
     }, dryRun ? 500 : REAL_BATCH, dryRun ? CHECKS_ALONGSIDE : 1);
@@ -215,8 +215,8 @@ export const ITEMS: Entity = {
         });
       }
     }
-    const sent = await inChunks(todo.map((t) => t.row), async (rows) => {
-      const { data, error } = await api().POST('/companies/{companyId}/items/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun } });
+    const sent = await inChunks(todo.map((t) => t.row), async (rows, key) => {
+      const { data, error } = await api().POST('/companies/{companyId}/items/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun }, ...keyed(key) });
       if (error || !data) throw error ?? new Error('No answer from the server');
       return shape(data as never);
     }, dryRun ? 500 : REAL_BATCH, dryRun ? CHECKS_ALONGSIDE : 1);

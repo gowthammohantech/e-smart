@@ -19,6 +19,8 @@ export type SheetPlan = {
   options: Record<string, string>;
   /** Made-up records from the demo tools, not the person's own file. */
   demo?: boolean;
+  /** For a sheet read from a connected platform: how many records the platform said it holds, for reconciling after the import. */
+  sourceCount?: number;
 };
 
 /** What happened to one sheet's rows. */

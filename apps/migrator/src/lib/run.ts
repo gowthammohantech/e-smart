@@ -1,5 +1,6 @@
 import { normalizeGstin } from '@esmart/core/domain/gstin';
 import { errorMessage } from './api';
+import { failureOf } from './kit';
 import { ENTITIES, emptyResult, norm, pool, runControl, STOPPED_MESSAGE, tally, type Entity, type Env, type Outcome, type Parsed, type SendResult } from './entities';
 import { forgetLookups, partyKey } from './lookups';
 import { PENDING } from './transactions';
@@ -17,7 +18,8 @@ export async function sendSheet(entity: Entity, values: unknown[], dryRun: boole
     return await entity.send(values, dryRun, env);
   } catch (err) {
     const message = errorMessage(err);
-    return tally(values.map((_, index) => ({ index, status: 'invalid' as const, message })));
+    const retry = failureOf(err) !== 'rows';
+    return tally(values.map((_, index) => ({ index, status: 'invalid' as const, message, ...(retry && { retry: true }) })));
   }
 }
 
@@ -191,8 +193,13 @@ export async function runPlans(args: {
   prior?: Record<string, SendResult>;
   /** Asked to stop: the rows in flight finish, the rest are left out and said so. */
   signal?: AbortSignal;
+  /**
+   * The server cannot be reached even after waiting: the run holds here until the person answers, true to send the
+   * same batch again, false to stop. Without it, the batch's rows carry the error and the run goes on.
+   */
+  onPause?: (message: string) => Promise<boolean>;
 }): Promise<{ results: PlanResult[]; answers: Record<string, SendResult> }> {
-  const { business, active, dryRun, onStep, onProgress, prior, signal } = args;
+  const { business, active, dryRun, onStep, onProgress, prior, signal, onPause } = args;
   const sendable = active.filter((a) => a.parsed.records.length > 0);
   const expected = expectedNames(active);
   const rejected = { parties: new Map<string, string>() };
@@ -215,7 +222,7 @@ export async function runPlans(args: {
       return;
     }
     if (signal?.aborted) {
-      const left = tally(a.parsed.records.map((_, index) => ({ index, status: 'invalid' as const, message: STOPPED_MESSAGE })));
+      const left = tally(a.parsed.records.map((_, index) => ({ index, status: 'invalid' as const, message: STOPPED_MESSAGE, retry: true })));
       answers[a.plan.id] = left;
       done.set(a, { plan: a.plan, parsed: a.parsed, sent: left });
       return;
@@ -255,6 +262,7 @@ export async function runPlans(args: {
   };
 
   runControl.signal = signal;
+  runControl.pause = onPause;
   forgetLookups();
   try {
     for (const [i, lane] of lanes.entries()) {
@@ -263,6 +271,7 @@ export async function runPlans(args: {
     }
   } finally {
     runControl.signal = undefined;
+    runControl.pause = undefined;
     runControl.tick = undefined;
     forgetLookups();
   }
@@ -279,7 +288,7 @@ function putBack(fresh: SendResult, sentAt: number[], known: Outcome[], total: n
   const results: Outcome[] = new Array(total);
   for (const k of known) results[k.index] = k;
   for (const r of fresh.results) results[sentAt[r.index]] = { ...r, index: sentAt[r.index] };
-  for (let i = 0; i < total; i += 1) results[i] ??= { index: i, status: 'invalid', message: STOPPED_MESSAGE };
+  for (let i = 0; i < total; i += 1) results[i] ??= { index: i, status: 'invalid', message: STOPPED_MESSAGE, retry: true };
   const out = tally(results);
   out.warnings = fresh.warnings;
   return out;

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ENTITY_ICON, Icon } from '../components/Icon';
-import { Confirm, RunPanel } from '../components/Motion';
+import { Confirm, RunPanel, type Paused } from '../components/Motion';
 import { errorMessage, serverUrl } from '../lib/api';
 import { ensureChart } from '../lib/business';
 import { ENTITIES, type Parsed, type SendResult } from '../lib/entities';
 import { defaultOptions } from '../lib/options';
 import { activeOf, parsePlans, runPlans } from '../lib/run';
+import { reconcile, verifyImport, type Reconciliation } from '../lib/reconcile';
 import type { Business, PlanResult, SheetPlan } from '../types';
 
 const entityOf = (id: SheetPlan['entity']) => ENTITIES.find((e) => e.id === id);
@@ -42,6 +43,7 @@ export function ReviewScreen({
   from,
   onBack,
   onDone,
+  recount,
 }: {
   business: Business;
   plans: SheetPlan[];
@@ -49,15 +51,20 @@ export function ReviewScreen({
   /** The platform the data was read from, when it was not a file the person brought. */
   from?: string;
   onBack: () => void;
-  onDone: (results: PlanResult[]) => void;
+  /** The import's answers, and the reconciliation worked out after it. */
+  onDone: (results: PlanResult[], recon: Reconciliation) => void;
+  /** For a connected platform: its counts asked again after the import, by dataset id. */
+  recount?: () => Promise<Record<string, number>>;
 }) {
   const [checked, setChecked] = useState<Record<string, SendResult>>({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [progress, setProgress] = useState<{ mode: 'check' | 'import'; index: number } | null>(null);
+  const [progress, setProgress] = useState<{ mode: 'check' | 'import' | 'verify'; index: number } | null>(null);
   const [rows, setRows] = useState<{ done: number; total: number } | undefined>();
   const [stopping, setStopping] = useState(false);
   const stop = useRef<AbortController | null>(null);
+  // The server cannot be reached: the run waits for the person to try again or stop.
+  const [paused, setPaused] = useState<Paused | null>(null);
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [allProblems, setAllProblems] = useState(false);
@@ -125,6 +132,22 @@ export function ReviewScreen({
         dryRun,
         prior: dryRun ? undefined : checked,
         signal: stop.current.signal,
+        onPause: (message) =>
+          new Promise<boolean>((resolve) => {
+            setPaused({
+              message,
+              onResume: () => {
+                setPaused(null);
+                resolve(true);
+              },
+              onStop: () => {
+                setPaused(null);
+                setStopping(true);
+                stop.current?.abort();
+                resolve(false);
+              },
+            });
+          }),
         onProgress: (p) => setRows({ done: p.done, total: p.total }),
         onStep: (message) => {
           setBusy(message);
@@ -132,16 +155,31 @@ export function ReviewScreen({
         },
       });
       setProgress((p) => (p ? { ...p, index: steps.length } : p));
-      if (dryRun) {
+      if (dryRun && stop.current?.signal.aborted) {
+        // A check stopped part way says nothing reliable about the rows: nothing is kept, and it can be run again.
+        setError('The check was stopped because the server could not be reached. Nothing was saved. Check again when the server is back.');
+      } else if (dryRun) {
         // A moment on the finished wait, so a quick check still reads as done.
         await new Promise((r) => setTimeout(r, 450));
         setChecked(answers);
         setAllProblems(false);
-      } else onDone(results);
+      } else {
+        // Before anything is said: the source and Smart counted again, record by record, and put side by side.
+        setProgress({ mode: 'verify', index: -1 });
+        let recon: Reconciliation;
+        try {
+          recon = await verifyImport({ business, active, imported: results, recount });
+        } catch {
+          // Smart could not be checked again: the reconciliation goes by what the import said, and says it is not verified.
+          recon = reconcile({ imported: results });
+        }
+        onDone(results, recon);
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy('');
+      setPaused(null);
       setProgress(null);
       setRows(undefined);
       stop.current = null;
@@ -482,6 +520,7 @@ export function ReviewScreen({
           index={Math.max(0, progress.index)}
           rows={rows}
           stopping={stopping}
+          paused={paused ?? undefined}
           onStop={
             progress.mode === 'import'
               ? () => {

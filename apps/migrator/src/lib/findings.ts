@@ -59,6 +59,7 @@ export function plansFromFindings(sourceName: string, datasets: Dataset[], picks
       entity: entity.id,
       mapping: entity.guess(target.sheet.rows[0]),
       options: defaultOptions(entity, ctx),
+      sourceCount: d.count,
     });
   }
   // Items are counted as of the start of this financial year unless told otherwise, and an invoice dated before that

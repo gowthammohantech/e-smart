@@ -16,6 +16,8 @@ import { DataScreen } from './screens/DataScreen';
 import { FindingsScreen } from './screens/FindingsScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { DoneScreen } from './screens/DoneScreen';
+import { countSource } from './lib/connect';
+import { retryFailed, type Reconciliation } from './lib/reconcile';
 
 type StepInfo = { id: Step; label: string; hint: string };
 
@@ -48,6 +50,8 @@ export function App() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [plans, setPlans] = useState<SheetPlan[]>([]);
   const [results, setResults] = useState<PlanResult[]>([]);
+  // What the import did, reconciled against the source and Smart afterwards.
+  const [recon, setRecon] = useState<Reconciliation | null>(null);
   // Nothing is chosen until the person picks a source, and picking again starts clean.
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -59,6 +63,8 @@ export function App() {
   // Where the person goes once a business is chosen: to connect their old account, or to bring a file.
   const afterBusiness: Step = connector ? 'connect' : 'data';
   const at = steps.findIndex((s) => s.id === step);
+  // A connected platform is asked again for its counts after an import, to reconcile against; a file needs no asking.
+  const recount = business && connection ? () => countSource(business.id, connection.source, connection.id) : undefined;
 
   const signOut = async () => {
     try {
@@ -72,6 +78,7 @@ export function App() {
     setConnection(null);
     setPlans([]);
     setResults([]);
+    setRecon(null);
     setStep('account');
   };
 
@@ -238,20 +245,29 @@ export function App() {
             setPlans={setPlans}
             from={connector ? source?.name : undefined}
             onBack={() => setStep('data')}
-            onDone={(r) => {
+            recount={recount}
+            onDone={(r, rec) => {
               setResults(r);
+              setRecon(rec);
               setStep('done');
             }}
           />
         )}
-        {step === 'done' && business && (
+        {step === 'done' && business && recon && (
           <DoneScreen
             business={business}
             results={results}
+            recon={recon}
+            onRetry={async () => {
+              const again = await retryFailed({ business, plans, imported: results, recon, recount });
+              setResults(again.imported);
+              setRecon(again.recon);
+            }}
             from={connector ? source?.name : undefined}
             onAnother={() => {
               setPlans([]);
               setResults([]);
+              setRecon(null);
               setStep('data');
             }}
           />

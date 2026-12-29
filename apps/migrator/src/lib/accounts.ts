@@ -1,7 +1,7 @@
 import { cleanAmount, matchColumns } from '@esmart/core/lib/csv';
 import { fromMajor, type Money } from '@esmart/core/lib/money';
-import { api, errorMessage } from './api';
-import { col, financialYearStart, norm, pool, STOPPED_MESSAGE, tally, tick, withoutExamples, type Entity, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
+import { api } from './api';
+import { col, financialYearStart, keyed, norm, saveEach, tally, withoutExamples, type Entity, type Mapping, type Outcome, type Parsed, type SendResult } from './kit';
 import { loadAccounts } from './lookups';
 
 /* ------------------------------------------------------------------------------------------------
@@ -108,9 +108,9 @@ export const ACCOUNTS: Entity = {
       todo.push({ index, rec });
     }
     if (!dryRun) {
-      await pool(todo, 4, async ({ index, rec }) => {
-        try {
-          await api().POST('/companies/{companyId}/payment-accounts', {
+      await saveEach(todo, async ({ rec }, key) => {
+        await api().POST('/companies/{companyId}/payment-accounts', {
+            ...keyed(key),
             params: { path: { companyId: env.companyId } },
             body: {
               name: rec.name,
@@ -126,11 +126,7 @@ export const ACCOUNTS: Entity = {
               ...(rec.upi && { upiId: rec.upi }),
             } as never,
           });
-        } catch (err) {
-          results[index] = { index, status: 'invalid', message: errorMessage(err) };
-        }
-        tick(1);
-      }, ({ index }) => void (results[index] = { index, status: 'invalid', message: STOPPED_MESSAGE }));
+      }, results);
     }
     return tally(results);
   },

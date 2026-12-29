@@ -1,15 +1,15 @@
 import { ApiError, notFound, upstream } from '../../../../http/errors';
 import { openConnection, sealConnection } from '../../connection';
 import { accessFor } from '../../plans';
-import type { Connector, ConnectorContext, Dataset, EntityId, Extraction, Sheet } from '../types';
+import type { PlanTier } from '@esmart/core/types';
+import type { Connector, ConnectorContext, Dataset, EntityId, Extraction, Sheet, Target } from '../types';
 import { TENANT_DB, openLegacy, type Legacy } from './legacyDb';
+import { PAGE_SIZE, decodeCursor, encodeCursor, keyOf, pageOrder, readPage, type Cursor, type Stream } from './paging';
 import { gstinOf, taxPercent, accountName, accountsPreview, accountsSheet, documentsSheet, expensesPreview, expensesSheet, billsPreview, contactsPreview, contactsSheet, documentsPreview, invoicesPreview, itemsPreview, itemsSheet, openingsSheet, paymentsPreview, paymentsSheet, purchaseOrdersSheet, purchasesSheet, quotesSheet, salesReturnsSheet, salesSheet, type LegacyAccount, type LegacyExpense, type LegacyLedger, type LegacyVoucher, brandsSheet, branchesPreview, branchesSheet, costCentresPreview, costCentresSheet, journalsPreview, journalsSheet, ledgersPreview, ledgersSheet, namesPreview, ratesPreview, taxRatesSheet, transportersSheet, vehiclesPreview, vehiclesSheet, type LegacyPayment, type LegacyInvoice, type LegacyItem, type LegacyLine, type LegacyParty } from './shape';
 
 const SOURCE = 'elixir-books';
 /** The platform's control database: which business (a database of its own) belongs to which email. */
 const ADMIN_DB = 'elixir_booksadmin';
-/** A ceiling so one enormous business can't hold the server: far above what a Free business has. */
-const MAX_INVOICES = 20_000;
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -84,17 +84,23 @@ async function readParties(legacy: Legacy, db: string, kind: PartyKind = 'custom
   }));
 }
 
-async function readItems(legacy: Legacy, db: string): Promise<LegacyItem[]> {
+/**
+ * The business's items. `withStock`: also what each holds now, which only the item list needs; a later page of
+ * documents reads the items only for the names their lines go by, and leaves the stock ledger alone.
+ */
+async function readItems(legacy: Legacy, db: string, withStock = true): Promise<LegacyItem[]> {
   // What each item holds now: what came in, less what went out, from the stock ledger. A business without that ledger has none to carry.
   const onHand = new Map<string, number>();
-  try {
-    const stock = await legacy.query<Row>(
-      `SELECT itemid AS id, SUM(CASE WHEN LOWER(plusorminus) = 'p' THEN qty ELSE -qty END) AS onhand
-         FROM ${tenantTable(db, 'stockvalue')} WHERE COALESCE(is_cancelled, 'F') <> 'T' GROUP BY itemid`,
-    );
-    for (const r of stock) onHand.set(str(r.id), num(r.onhand));
-  } catch (err) {
-    if (!isUnexpectedLayout(err)) throw err;
+  if (withStock) {
+    try {
+      const stock = await legacy.query<Row>(
+        `SELECT itemid AS id, SUM(CASE WHEN LOWER(plusorminus) = 'p' THEN qty ELSE -qty END) AS onhand
+           FROM ${tenantTable(db, 'stockvalue')} WHERE COALESCE(is_cancelled, 'F') <> 'T' GROUP BY itemid`,
+      );
+      for (const r of stock) onHand.set(str(r.id), num(r.onhand));
+    } catch (err) {
+      if (!isUnexpectedLayout(err)) throw err;
+    }
   }
   const rows = await legacy.query<Row>(
     `SELECT i.itemmasterid AS id, i.itemid AS code, i.itemdesc AS name, i.gsgroup AS kind, i.sellingrate, i.purchaserate, i.stock AS tracked, i.minordlvl AS reorder, u.unitid AS unit
@@ -183,21 +189,50 @@ function mergeSameGstin(legacy: Legacy, lists: LegacyParty[][]): number {
   return merged;
 }
 
-async function readInvoices(legacy: Legacy, db: string): Promise<{ invoices: LegacyInvoice[]; lines: LegacyLine[]; cancelled: number; beyondCeiling: number }> {
+/** A document and its lines, as one page holds them. */
+type Doc = { doc: LegacyInvoice; lines: LegacyLine[] };
+/** A page of a dataset's documents, with their lines; `next` when there are more. */
+export type DocPage = { docs: LegacyInvoice[]; lines: LegacyLine[]; next?: Cursor };
+
+/** The lines that belong to each document of a page, put with it. */
+function withLines(docs: LegacyInvoice[], lines: LegacyLine[]): Doc[] {
+  const byDoc = new Map<string, LegacyLine[]>();
+  for (const l of lines) byDoc.set(l.invoiceId, [...(byDoc.get(l.invoiceId) ?? []), l]);
+  return docs.map((doc) => ({ doc, lines: byDoc.get(doc.id) ?? [] }));
+}
+
+/** One page of a dataset, from its tables in turn. */
+async function pageOf(streams: Stream<Doc>[], at: Cursor | undefined, size = PAGE_SIZE): Promise<DocPage> {
+  const { items, next } = await readPage(streams, at, size);
+  return { docs: items.map((i) => i.doc), lines: items.flatMap((i) => i.lines), ...(next && { next }) };
+}
+
+/** How many documents a table holds that are not cancelled (and pass its filter): the real total, whatever a page holds. */
+async function countOf(legacy: Legacy, db: string, table: string, filter?: string): Promise<number> {
+  const [row] = await legacy.query<Row>(`SELECT COUNT(*) AS n FROM ${tenantTable(db, table)} WHERE COALESCE(is_cancelled, 'F') <> 'T'${filter ? ` AND ${filter}` : ''}`);
+  return num(row?.n);
+}
+
+/** How many a table holds that were cancelled, to say why they are not brought over. */
+const cancelledIn = async (legacy: Legacy, db: string, table: string) => num((await legacy.query<Row>(`SELECT COUNT(*) AS n FROM ${tenantTable(db, table)} WHERE is_cancelled = 'T'`))[0]?.n);
+
+/** Sales invoices, a page at a time in date order, each with its lines. */
+const invoiceStream = (legacy: Legacy, db: string): Stream<Doc> => async (after, limit) => {
   const B = tenantTable(db, 'dsalbasic');
+  const order = pageOrder({ date: 'b.docdate', number: 'b.docid', id: 'b.dsalbasicid' });
+  const from = order.after(after);
   const headers = await legacy.query<Row>(
     `SELECT b.dsalbasicid AS id, b.docid AS number, DATE_FORMAT(b.docdate, '%Y-%m-%d') AS date, COALESCE(NULLIF(l.accountname, ''), b.partyname) AS party,
             COALESCE(NULLIF(b.gstno, ''), l.gstno) AS gstin, b.refno AS reference, b.typeofpay AS paymentType, l.creditdays, b.net,
-            CASE WHEN b.revchargeyn = 'YES' AND b.net - b.gross < 1 THEN 'YES' ELSE 'NO' END AS rc
+            CASE WHEN b.revchargeyn = 'YES' AND b.net - b.gross < 1 THEN 'YES' ELSE 'NO' END AS rc, ${order.select}
        FROM ${B} b
        LEFT JOIN ${tenantTable(db, 'ledgercreation')} l ON l.ledgercreationid = b.partyid
-      WHERE COALESCE(b.is_cancelled, 'F') <> 'T'
-      ORDER BY b.docdate, b.docid
-      LIMIT ${MAX_INVOICES + 1}`,
+      WHERE COALESCE(b.is_cancelled, 'F') <> 'T' AND ${from.sql}
+      ORDER BY ${order.orderBy}
+      LIMIT ${limit + 1}`,
+    from.params,
   );
-  const beyondCeiling = Math.max(0, headers.length - MAX_INVOICES);
-  const kept = headers.slice(0, MAX_INVOICES);
-  const cancelledRow = await legacy.query<Row>(`SELECT COUNT(*) AS n FROM ${B} WHERE is_cancelled = 'T'`);
+  const kept = headers.slice(0, limit);
   const invoices: LegacyInvoice[] = kept.map((r) => ({
     id: str(r.id),
     number: str(r.number),
@@ -210,90 +245,84 @@ async function readInvoices(legacy: Legacy, db: string): Promise<{ invoices: Leg
     net: num(r.net),
     reverseCharge: /^y/i.test(str(r.rc)),
   }));
-  if (!invoices.length) return { invoices, lines: [], cancelled: num(cancelledRow[0]?.n), beyondCeiling };
+  if (!invoices.length) return { items: [], more: false };
   const lineRows = await legacy.query<Row>(
     `SELECT d.dsalbasicid AS invoiceId, d.dsaldetailrow AS lineNo, d.itemid AS itemId, i.itemdesc AS item, d.serdesc AS description, d.qty, d.unit, d.rate,
             d.discamount, d.discper, d.hsnper AS taxText, d.igstper, d.cgstper, d.sgstper, h.hsncode AS hsn
        FROM ${tenantTable(db, 'dsaldetail')} d
        LEFT JOIN ${tenantTable(db, 'itemmaster')} i ON i.itemmasterid = d.itemid
        LEFT JOIN ${tenantTable(db, 'hsncodes')} h ON h.hsncodesid = d.hsncode
-      WHERE d.dsalbasicid IN (SELECT dsalbasicid FROM ${B} WHERE COALESCE(is_cancelled, 'F') <> 'T')
+      WHERE d.dsalbasicid IN (?)
       ORDER BY d.dsalbasicid, d.dsaldetailrow`,
+    [invoices.map((i) => i.id)],
   );
-  const keep = new Set(invoices.map((i) => i.id));
-  const lines: LegacyLine[] = lineRows
-    .filter((r) => keep.has(str(r.invoiceId)))
-    .map((r) => ({
-      invoiceId: str(r.invoiceId),
-      row: num(r.lineNo),
-      itemId: str(r.itemId),
-      // A line may name a thing the item list no longer has: its own description then stands in.
-      item: str(r.item) || str(r.description),
-      description: str(r.description),
-      qty: num(r.qty),
-      unit: str(r.unit),
-      rate: num(r.rate),
-      discountAmount: num(r.discamount),
-      discountPercent: num(r.discper),
-      taxText: str(r.taxText),
-      igst: num(r.igstper),
-      cgst: num(r.cgstper),
-      sgst: num(r.sgstper),
-      hsn: str(r.hsn),
-    }));
-  return { invoices, lines, cancelled: num(cancelledRow[0]?.n), beyondCeiling };
-}
+  const lines: LegacyLine[] = lineRows.map((r) => ({
+    invoiceId: str(r.invoiceId),
+    row: num(r.lineNo),
+    itemId: str(r.itemId),
+    // A line may name a thing the item list no longer has: its own description then stands in.
+    item: str(r.item) || str(r.description),
+    description: str(r.description),
+    qty: num(r.qty),
+    unit: str(r.unit),
+    rate: num(r.rate),
+    discountAmount: num(r.discamount),
+    discountPercent: num(r.discper),
+    taxText: str(r.taxText),
+    igst: num(r.igstper),
+    cgst: num(r.cgstper),
+    sgst: num(r.sgstper),
+    hsn: str(r.hsn),
+  }));
+  return { items: withLines(invoices, lines), last: keyOf(kept[kept.length - 1]), more: headers.length > limit };
+};
 
-/** Purchase bills and their lines, in the same shape as sales invoices so one layout reads both. */
-async function readPurchaseBills(legacy: Legacy, db: string): Promise<{ bills: LegacyInvoice[]; lines: LegacyLine[]; cancelled: number }> {
+/** Purchase bills from the bill table, a page at a time, in the same shape as sales invoices so one layout reads both. */
+const billStream = (legacy: Legacy, db: string): Stream<Doc> => async (after, limit) => {
   const B = tenantTable(db, 'pbillbasic');
+  const order = pageOrder({ date: 'b.docdate', number: 'b.docid', id: 'b.pbillbasicid' });
+  const from = order.after(after);
   const headers = await legacy.query<Row>(
     `SELECT b.pbillbasicid AS id, b.docid AS number, DATE_FORMAT(b.docdate, '%Y-%m-%d') AS date, COALESCE(NULLIF(l.accountname, ''), '') AS party,
-            COALESCE(NULLIF(b.gstno, ''), l.gstno) AS gstin, b.refno AS reference, b.net
+            COALESCE(NULLIF(b.gstno, ''), l.gstno) AS gstin, b.refno AS reference, b.net, ${order.select}
        FROM ${B} b
        LEFT JOIN ${tenantTable(db, 'ledgercreation')} l ON l.ledgercreationid = b.partyid
-      WHERE COALESCE(b.is_cancelled, 'F') <> 'T'
-      ORDER BY b.docdate, b.docid
-      LIMIT ${MAX_INVOICES}`,
+      WHERE COALESCE(b.is_cancelled, 'F') <> 'T' AND ${from.sql}
+      ORDER BY ${order.orderBy}
+      LIMIT ${limit + 1}`,
+    from.params,
   );
-  const cancelledRow = await legacy.query<Row>(`SELECT COUNT(*) AS n FROM ${B} WHERE is_cancelled = 'T'`);
-  const bills: LegacyInvoice[] = headers.map((r) => ({ id: str(r.id), number: str(r.number), date: str(r.date), party: str(r.party), gstin: str(r.gstin), reference: str(r.reference), net: num(r.net) }));
-  // The business's everyday purchase bills are kept in another table ("direct purchase"): read together with these.
-  const direct = await readDocuments(legacy, db, DIRECT_PURCHASES);
-  const directCancelled = await legacy.query<Row>(`SELECT COUNT(*) AS n FROM ${tenantTable(db, 'dpbasic')} WHERE is_cancelled = 'T'`).catch(() => [{ n: 0 }] as Row[]);
-  const cancelledTotal = num(cancelledRow[0]?.n) + num(directCancelled[0]?.n);
-  if (!bills.length) return { bills: direct.docs, lines: direct.lines, cancelled: cancelledTotal };
+  const kept = headers.slice(0, limit);
+  const bills: LegacyInvoice[] = kept.map((r) => ({ id: str(r.id), number: str(r.number), date: str(r.date), party: str(r.party), gstin: str(r.gstin), reference: str(r.reference), net: num(r.net) }));
+  if (!bills.length) return { items: [], more: false };
   const lineRows = await legacy.query<Row>(
     `SELECT d.pbillbasicid AS invoiceId, d.pbilldetailrow AS lineNo, d.itemid AS itemId, i.itemdesc AS item, d.description, d.qty, '' AS unit, d.rate,
             d.discamount, d.discper, d.igstper, d.cgstper, d.sgstper, h.hsncode AS hsn
        FROM ${tenantTable(db, 'pbilldetail')} d
        LEFT JOIN ${tenantTable(db, 'itemmaster')} i ON i.itemmasterid = d.itemid
        LEFT JOIN ${tenantTable(db, 'hsncodes')} h ON h.hsncodesid = d.hsncode
-      WHERE d.pbillbasicid IN (SELECT pbillbasicid FROM ${B} WHERE COALESCE(is_cancelled, 'F') <> 'T')
+      WHERE d.pbillbasicid IN (?)
       ORDER BY d.pbillbasicid, d.pbilldetailrow`,
+    [bills.map((b) => b.id)],
   );
-  const keep = new Set(bills.map((b) => b.id));
-  const lines: LegacyLine[] = lineRows
-    .filter((r) => keep.has(str(r.invoiceId)))
-    .map((r) => ({
-      invoiceId: str(r.invoiceId),
-      row: num(r.lineNo),
-      itemId: str(r.itemId),
-      item: str(r.item) || str(r.description),
-      description: str(r.description),
-      qty: num(r.qty),
-      unit: str(r.unit),
-      rate: num(r.rate),
-      discountAmount: num(r.discamount),
-      discountPercent: num(r.discper),
-      igst: num(r.igstper),
-      cgst: num(r.cgstper),
-      sgst: num(r.sgstper),
-      hsn: str(r.hsn),
-    }));
-  const all = [...bills, ...direct.docs].sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
-  return { bills: all, lines: [...lines, ...direct.lines], cancelled: cancelledTotal };
-}
+  const lines: LegacyLine[] = lineRows.map((r) => ({
+    invoiceId: str(r.invoiceId),
+    row: num(r.lineNo),
+    itemId: str(r.itemId),
+    item: str(r.item) || str(r.description),
+    description: str(r.description),
+    qty: num(r.qty),
+    unit: str(r.unit),
+    rate: num(r.rate),
+    discountAmount: num(r.discamount),
+    discountPercent: num(r.discper),
+    igst: num(r.igstper),
+    cgst: num(r.cgstper),
+    sgst: num(r.sgstper),
+    hsn: str(r.hsn),
+  }));
+  return { items: withLines(bills, lines), last: keyOf(kept[kept.length - 1]), more: headers.length > limit };
+};
 
 type DocSpec = {
   basic: string;
@@ -325,51 +354,53 @@ type DocSpec = {
   partyName?: string;
 };
 
-/** Quotations, sales returns and purchase orders: documents with lines, read in the one shape every document uses. */
-async function readDocuments(legacy: Legacy, db: string, spec: DocSpec): Promise<{ docs: LegacyInvoice[]; lines: LegacyLine[] }> {
+/** Any other kind of document, a page at a time in date order, read in the one shape every document uses. */
+const docStream = (legacy: Legacy, db: string, spec: DocSpec): Stream<Doc> => async (after, limit) => {
   const B = tenantTable(db, spec.basic);
+  const order = pageOrder({ date: 'b.docdate', number: 'b.docid', id: `b.${spec.id}` });
+  const from = order.after(after);
   const headers = await legacy.query<Row>(
     `SELECT b.${spec.id} AS id, b.docid AS number, DATE_FORMAT(b.docdate, '%Y-%m-%d') AS date, ${spec.partyName ?? `COALESCE(NULLIF(l.accountname, ''), '')`} AS party,
             COALESCE(NULLIF(l.gstno, ''), '') AS gstin, ${spec.reference ?? `''`} AS reference, b.${spec.net} AS net,
-            ${spec.original ? `${spec.original.number} AS originalNumber, DATE_FORMAT(${spec.original.date}, '%Y-%m-%d') AS originalDate` : `'' AS originalNumber, '' AS originalDate`}, ${spec.reverseCharge ?? `''`} AS rc
+            ${spec.original ? `${spec.original.number} AS originalNumber, DATE_FORMAT(${spec.original.date}, '%Y-%m-%d') AS originalDate` : `'' AS originalNumber, '' AS originalDate`}, ${spec.reverseCharge ?? `''`} AS rc, ${order.select}
        FROM ${B} b
        LEFT JOIN ${tenantTable(db, 'ledgercreation')} l ON l.ledgercreationid = b.${spec.party}
-      WHERE COALESCE(b.is_cancelled, 'F') <> 'T'${spec.filter ? ` AND ${spec.filter}` : ''}
-      ORDER BY b.docdate, b.docid
-      LIMIT ${MAX_INVOICES}`,
+      WHERE COALESCE(b.is_cancelled, 'F') <> 'T'${spec.filter ? ` AND ${spec.filter}` : ''} AND ${from.sql}
+      ORDER BY ${order.orderBy}
+      LIMIT ${limit + 1}`,
+    from.params,
   );
-  const docs: LegacyInvoice[] = headers.map((r) => ({ id: str(r.id), number: str(r.number), date: str(r.date), party: str(r.party), gstin: str(r.gstin), reference: str(r.reference), net: num(r.net), originalNumber: str(r.originalNumber), originalDate: str(r.originalDate), reverseCharge: /^y/i.test(str(r.rc)) }));
-  if (!docs.length) return { docs, lines: [] };
+  const kept = headers.slice(0, limit);
+  const docs: LegacyInvoice[] = kept.map((r) => ({ id: str(r.id), number: str(r.number), date: str(r.date), party: str(r.party), gstin: str(r.gstin), reference: str(r.reference), net: num(r.net), originalNumber: str(r.originalNumber), originalDate: str(r.originalDate), reverseCharge: /^y/i.test(str(r.rc)) }));
+  if (!docs.length) return { items: [], more: false };
   const lineRows = await legacy.query<Row>(
     `SELECT d.${spec.fk} AS invoiceId, d.${spec.rowCol} AS lineNo, d.itemid AS itemId, i.itemdesc AS item, ${spec.description} AS description, ${spec.qtyExpr ?? `d.${spec.qty}`} AS qty, ${spec.unit} AS unit, ${spec.rateExpr ?? `d.${spec.rate}`} AS rate,
             ${spec.extra}, ${spec.hsn(db)} AS hsn
        FROM ${tenantTable(db, spec.detail)} d
        LEFT JOIN ${tenantTable(db, 'itemmaster')} i ON i.itemmasterid = d.itemid
-      WHERE d.${spec.fk} IN (SELECT ${spec.id} FROM ${B} WHERE COALESCE(is_cancelled, 'F') <> 'T'${spec.filter ? ` AND ${spec.filter}` : ''})
+      WHERE d.${spec.fk} IN (?)
       ORDER BY d.${spec.fk}, d.${spec.rowCol}`,
+    [docs.map((d) => d.id)],
   );
-  const keep = new Set(docs.map((d) => d.id));
-  const lines: LegacyLine[] = lineRows
-    .filter((r) => keep.has(str(r.invoiceId)))
-    .map((r) => ({
-      invoiceId: str(r.invoiceId),
-      row: num(r.lineNo),
-      itemId: str(r.itemId),
-      item: str(r.item) || str(r.description),
-      description: str(r.description),
-      qty: num(r.qty),
-      unit: str(r.unit),
-      rate: num(r.rate),
-      discountAmount: num(r.discamount),
-      discountPercent: num(r.discper),
-      taxText: str(r.taxText),
-      igst: num(r.igstper),
-      cgst: num(r.cgstper),
-      sgst: num(r.sgstper),
-      hsn: str(r.hsn),
-    }));
-  return { docs, lines };
-}
+  const lines: LegacyLine[] = lineRows.map((r) => ({
+    invoiceId: str(r.invoiceId),
+    row: num(r.lineNo),
+    itemId: str(r.itemId),
+    item: str(r.item) || str(r.description),
+    description: str(r.description),
+    qty: num(r.qty),
+    unit: str(r.unit),
+    rate: num(r.rate),
+    discountAmount: num(r.discamount),
+    discountPercent: num(r.discper),
+    taxText: str(r.taxText),
+    igst: num(r.igstper),
+    cgst: num(r.cgstper),
+    sgst: num(r.sgstper),
+    hsn: str(r.hsn),
+  }));
+  return { items: withLines(docs, lines), last: keyOf(kept[kept.length - 1]), more: headers.length > limit };
+};
 
 /** "Direct purchase": the purchase bills a business enters day to day, with the supplier's own bill number in `refno`. */
 const DIRECT_PURCHASES: DocSpec = {
@@ -402,10 +433,10 @@ const CUSTOMER_CREDIT_NOTES = noteSpec('sdcnbasic', 'sdcndetail', 'cn', false);
 const SUPPLIER_DEBIT_NOTES = noteSpec('pdcnbasic', 'pdcndetail', 'dn', true);
 const SUPPLIER_CREDIT_NOTES = noteSpec('pdcnbasic', 'pdcndetail', 'cn', true);
 
-/** A table some businesses lack is simply empty for them. */
-const readOptional = (legacy: Legacy, db: string, spec: DocSpec) =>
-  readDocuments(legacy, db, spec).catch((err: unknown) => {
-    if (isUnexpectedLayout(err)) return { docs: [] as LegacyInvoice[], lines: [] as LegacyLine[] };
+/** A kind of document some businesses have no table for: for them there is simply none. */
+const optionalStream = (stream: Stream<Doc>): Stream<Doc> => (after, limit) =>
+  stream(after, limit).catch((err: unknown) => {
+    if (isUnexpectedLayout(err)) return { items: [], more: false };
     throw err;
   });
 
@@ -426,6 +457,8 @@ const ORDERS: DocSpec = {
   extra: `d.discamt AS discamount, d.discper, '' AS taxText, d.igstper, d.cgstper, d.sgstper`, unit: 'd.unit', hsn: () => 'd.hsnsaccode', description: 'd.servicedesc',
   partyName: `COALESCE(NULLIF(l.accountname, ''), NULLIF(b.suppliername, ''), '')`,
 };
+/** Every kind of document read in the one shape, for what is worked out across all of them. */
+const ALL_DOC_SPECS = [DIRECT_PURCHASES, QUOTES, RETURNS, ORDERS, SALES_ORDERS, PROFORMAS, DELIVERIES, CUSTOMER_DEBIT_NOTES, CUSTOMER_CREDIT_NOTES, GOODS_RECEIPTS, PURCHASE_RETURNS, SUPPLIER_DEBIT_NOTES, SUPPLIER_CREDIT_NOTES];
 
 /**
  * The business's receipt and payment vouchers. A line to a customer is money received, a line to a supplier money paid;
@@ -545,7 +578,7 @@ const readBrands = (legacy: Legacy, db: string) =>
  */
 async function readLoose(legacy: Legacy, db: string, table: string, want: Record<string, RegExp>, require: string[]): Promise<Record<string, string>[]> {
   return optional(async () => {
-    const rows = await legacy.query<Row>(`SELECT * FROM ${tenantTable(db, table)} WHERE COALESCE(is_cancelled, 'F') <> 'T' LIMIT 5000`);
+    const rows = await legacy.query<Row>(`SELECT * FROM ${tenantTable(db, table)} WHERE COALESCE(is_cancelled, 'F') <> 'T'`);
     if (!rows.length) return [];
     const columns = Object.keys(rows[0]);
     const pick = Object.fromEntries(Object.entries(want).map(([k, re]) => [k, columns.find((c) => re.test(c))]));
@@ -561,17 +594,86 @@ const readBranches = (legacy: Legacy, db: string) =>
   readLoose(legacy, db, 'branchmast', { name: /^(branchname|branchdesc|branchnames?|name|branch)$/i, code: /^(branchcode|shortname|branchshortname|code)$/i, line1: /^(address1|addressline1|address|branchaddress1)$/i, line2: /^(address2|addressline2|branchaddress2)$/i, city: /^(city|cityname|branchcity)$/i, state: /^(state|statename|branchstate)$/i, pin: /^(pincode|pin|zip|postalcode)$/i, gstin: /^(gstno|gstin|branchgstin)$/i, phone: /^(phone|phoneno|mobile|contactno)$/i }, ['name']);
 const readCostCentres = (legacy: Legacy, db: string) => readLoose(legacy, db, 'ncostmaster', { name: /^(ncostname|costcentrename|costcentre|costname|name|description|ncostdesc)$/i, category: /^(costtype|category|type)$/i }, ['name']);
 
-/** The tax rates the business's items and documents use, so the ones Smart lacks can be added first. */
-function ratesUsed(items: LegacyLine[][]): number[] {
+/* ---- What is worked out across every document, however many pages they come in ---- */
+
+/** A table of documents, as the counts and the names across every page read it. */
+type DocTable = { basic: string; party: string; partyName: string; filter?: string };
+const tableOf = (spec: DocSpec): DocTable => ({ basic: spec.basic, party: spec.party, partyName: spec.partyName ?? `COALESCE(NULLIF(l.accountname, ''), '')`, filter: spec.filter });
+const INVOICE_TABLE: DocTable = { basic: 'dsalbasic', party: 'partyid', partyName: `COALESCE(NULLIF(l.accountname, ''), b.partyname)` };
+const BILL_TABLE: DocTable = { basic: 'pbillbasic', party: 'partyid', partyName: `COALESCE(NULLIF(l.accountname, ''), '')` };
+
+/** A query on a table some businesses lack gives nothing for them. */
+const orNone = (err: unknown): Row[] => {
+  if (isUnexpectedLayout(err)) return [];
+  throw err;
+};
+
+/** How many documents the tables hold, not cancelled: the real total, however many pages they take. */
+async function totalOf(legacy: Legacy, db: string, tables: DocTable[]): Promise<number> {
+  let n = 0;
+  for (const t of tables) n += await countOf(legacy, db, t.basic, t.filter).catch((err: unknown) => (orNone(err), 0));
+  return n;
+}
+
+/** Every name the tables' documents are made out to, as the contact lists name them (after merging contacts that share a GSTIN). */
+async function partyNamesOf(legacy: Legacy, db: string, tables: DocTable[]): Promise<string[]> {
+  const aliases = partyAliases.get(legacy);
+  const names = new Set<string>();
+  for (const t of tables) {
+    const rows = await legacy
+      .query<Row>(
+        `SELECT DISTINCT ${t.partyName} AS party
+           FROM ${tenantTable(db, t.basic)} b
+           LEFT JOIN ${tenantTable(db, 'ledgercreation')} l ON l.ledgercreationid = b.${t.party}
+          WHERE COALESCE(b.is_cancelled, 'F') <> 'T'${t.filter ? ` AND ${t.filter}` : ''}`,
+      )
+      .catch(orNone);
+    for (const r of rows) {
+      const name = str(r.party);
+      if (name) names.add(aliases?.get(name.trim().toLowerCase()) ?? name);
+    }
+  }
+  return [...names];
+}
+
+/**
+ * Each item's last sale: its line on the latest invoice it is on (the last such line), for the item list's price, unit,
+ * GST and HSN when the item itself does not say. Read across every invoice, not only one page of them.
+ */
+async function readLastSold(legacy: Legacy, db: string): Promise<LegacyLine[]> {
+  const D = tenantTable(db, 'dsaldetail');
+  const rows = await legacy.query<Row>(
+    `SELECT d.dsalbasicid AS invoiceId, d.dsaldetailrow AS lineNo, d.itemid AS itemId, d.unit, d.rate, d.hsnper AS taxText, d.igstper, d.cgstper, d.sgstper, h.hsncode AS hsn
+       FROM ${D} d
+       JOIN (SELECT x.itemid, MAX(x.dsalbasicid) AS lastId
+               FROM ${D} x
+               JOIN ${tenantTable(db, 'dsalbasic')} b ON b.dsalbasicid = x.dsalbasicid
+              WHERE COALESCE(b.is_cancelled, 'F') <> 'T' AND x.itemid IS NOT NULL
+              GROUP BY x.itemid) m ON m.itemid = d.itemid AND m.lastId = d.dsalbasicid
+       LEFT JOIN ${tenantTable(db, 'hsncodes')} h ON h.hsncodesid = d.hsncode
+      ORDER BY d.dsalbasicid, d.dsaldetailrow`,
+  );
+  return rows.map((r) => ({ invoiceId: str(r.invoiceId), row: num(r.lineNo), itemId: str(r.itemId), qty: 0, unit: str(r.unit), rate: num(r.rate), taxText: str(r.taxText), igst: num(r.igstper), cgst: num(r.cgstper), sgst: num(r.sgstper), hsn: str(r.hsn) }));
+}
+
+/** The tax rates the business's documents use, across every document of every kind, so the ones Smart lacks can be added first. */
+async function readRatesUsed(legacy: Legacy, db: string): Promise<number[]> {
+  const live = (basic: string, id: string, filter?: string) => `IN (SELECT ${id} FROM ${tenantTable(db, basic)} WHERE COALESCE(is_cancelled, 'F') <> 'T'${filter ? ` AND ${filter}` : ''})`;
+  const queries = [
+    `SELECT DISTINCT d.hsnper AS taxText, d.igstper, d.cgstper, d.sgstper FROM ${tenantTable(db, 'dsaldetail')} d WHERE d.dsalbasicid ${live('dsalbasic', 'dsalbasicid')}`,
+    `SELECT DISTINCT '' AS taxText, d.igstper, d.cgstper, d.sgstper FROM ${tenantTable(db, 'pbilldetail')} d WHERE d.pbillbasicid ${live('pbillbasic', 'pbillbasicid')}`,
+    ...ALL_DOC_SPECS.map((spec) => `SELECT DISTINCT x.taxText, x.igstper, x.cgstper, x.sgstper FROM (SELECT ${spec.extra} FROM ${tenantTable(db, spec.detail)} d WHERE d.${spec.fk} ${live(spec.basic, spec.id, spec.filter)}) x`),
+  ];
   const seen = new Set<number>();
-  for (const lines of items) {
-    for (const l of lines) {
-      const rate = taxPercent(l);
+  for (const q of queries) {
+    for (const r of await legacy.query<Row>(q).catch(orNone)) {
+      const rate = taxPercent({ taxText: str(r.taxText), igst: num(r.igstper), cgst: num(r.cgstper), sgst: num(r.sgstper) });
       if (rate !== undefined && rate > 0 && rate <= 100) seen.add(Math.round(rate * 1000) / 1000);
     }
   }
   return [...seen].sort((a, b) => a - b);
 }
+
 
 const JOURNAL_TYPES = /^(OTHERS?|CORRECTIVE|JOURNAL)$/i;
 const TRANSFER_TYPES = /^(BANK TO BANK TRANSFER|CASH TO CASH TRANSFER|CASH DEPOSIT|CASH WITHDRAWAL|CASH TO BANK TRANSFER|BANK TO CASH TRANSFER)$/i;
@@ -656,6 +758,110 @@ async function readVouchers2(legacy: Legacy, db: string): Promise<{ vouchers: Le
   return out;
 }
 
+/* ---- The kinds of document, each read a page at a time ---- */
+
+/**
+ * A kind of document the business may bring over. The first read returns its first page with everything else; a
+ * dataset with more says `next`, and each later read returns that kind alone, a page at a time, until there is none.
+ */
+type DocKind = {
+  id: string;
+  title: string;
+  blurb: string;
+  /** Sales documents come with every plan; buying ones need the Purchases feature. */
+  side: 'sales' | 'buying';
+  /** The tables it is read from, in turn. */
+  streams: (legacy: Legacy, db: string) => Stream<Doc>[];
+  tables: DocTable[];
+  preview: (docs: LegacyInvoice[]) => Dataset['preview'];
+  targets: (docs: LegacyInvoice[], lines: LegacyLine[]) => Target[];
+};
+
+const plainKind = (id: string, title: string, blurb: string, side: DocKind['side'], spec: DocSpec, first: string, who: string, entity: EntityId, sheet: (docs: LegacyInvoice[], lines: LegacyLine[]) => Sheet, optional = false): DocKind => ({
+  id,
+  title,
+  blurb,
+  side,
+  streams: (legacy, db) => [optional ? optionalStream(docStream(legacy, db, spec)) : docStream(legacy, db, spec)],
+  tables: [tableOf(spec)],
+  preview: (docs) => documentsPreview(first, who, docs),
+  targets: (docs, lines) => [{ entity, label: title, sheet: sheet(docs, lines) }],
+});
+
+const DOC_KINDS: DocKind[] = [
+  {
+    id: 'invoices',
+    title: 'Sales invoices',
+    blurb: 'Every invoice you raised, with its lines, under its original number and date.',
+    side: 'sales',
+    streams: (legacy, db) => [invoiceStream(legacy, db)],
+    tables: [INVOICE_TABLE],
+    preview: invoicesPreview,
+    targets: (docs, lines) => [
+      {
+        entity: 'sales',
+        label: 'As normal invoices',
+        hint: 'Saved as invoices with their original numbers, dates and lines. You can keep them as drafts to look over, or issue them.',
+        sheet: salesSheet(docs, lines),
+      },
+      {
+        entity: 'openings',
+        label: 'As opening invoices',
+        hint: 'Saved as opening invoices: what customers still owe you, invoice by invoice, for the full invoice amount. Nothing is posted as a new sale.',
+        sheet: openingsSheet(docs),
+      },
+    ],
+  },
+  {
+    id: 'purchaseBills',
+    title: 'Purchase bills',
+    blurb: 'Bills from your suppliers, with their lines, under their original numbers and dates.',
+    side: 'buying',
+    // The business's everyday purchase bills are kept in another table ("direct purchase"): read after the bill table.
+    streams: (legacy, db) => [billStream(legacy, db), docStream(legacy, db, DIRECT_PURCHASES)],
+    tables: [BILL_TABLE, tableOf(DIRECT_PURCHASES)],
+    preview: billsPreview,
+    targets: (docs, lines) => [{ entity: 'purchases', label: 'As purchase bills', sheet: purchasesSheet(docs, lines) }],
+  },
+  plainKind('quotations', 'Quotations', 'Quotes you sent to customers, with their lines, saved as drafts.', 'sales', QUOTES, 'Quotation', 'Customer', 'quotes', quotesSheet),
+  plainKind('salesReturns', 'Sales returns', 'Goods and credit given back to customers, saved as credit notes with the reason kept in the notes.', 'sales', RETURNS, 'Return', 'Customer', 'salesReturns', salesReturnsSheet),
+  plainKind('purchaseOrders', 'Purchase orders', 'Orders you placed with suppliers, with their lines, saved as drafts.', 'buying', ORDERS, 'Order', 'Supplier', 'purchaseOrders', purchaseOrdersSheet),
+  // The rest of the documents Smart keeps, each read from its own table, which some businesses lack.
+  plainKind('salesOrders', 'Sales orders', 'Orders customers placed with you, with their lines, saved as drafts.', 'sales', SALES_ORDERS, 'Order', 'Customer', 'salesOrders', (d, l) => documentsSheet('Sales Orders', 'Order No', 'Customer', d, l), true),
+  plainKind('proformas', 'Proforma invoices', 'Advance invoices you sent before the sale, saved as drafts.', 'sales', PROFORMAS, 'Proforma', 'Customer', 'proformas', (d, l) => documentsSheet('Proforma Invoices', 'Proforma No', 'Customer', d, l), true),
+  plainKind('deliveries', 'Delivery challans', 'Goods sent to customers, with their lines, saved as drafts.', 'sales', DELIVERIES, 'Challan', 'Customer', 'deliveries', (d, l) => documentsSheet('Delivery Challans', 'Challan No', 'Customer', d, l), true),
+  plainKind('creditNotes', 'Credit notes', 'Credit given to customers on an invoice, with the invoice each adjusts.', 'sales', CUSTOMER_CREDIT_NOTES, 'Credit note', 'Customer', 'salesReturns', (d, l) => documentsSheet('Credit Notes', 'Credit Note No', 'Customer', d, l, true), true),
+  plainKind('debitNotes', 'Debit notes', 'Extra charged to customers on an invoice, with the invoice each adjusts.', 'sales', CUSTOMER_DEBIT_NOTES, 'Debit note', 'Customer', 'debitNotes', (d, l) => documentsSheet('Debit Notes', 'Debit Note No', 'Customer', d, l, true), true),
+  plainKind('goodsReceipts', 'Goods receipt notes', 'Goods received from suppliers, with their lines, saved as drafts.', 'buying', GOODS_RECEIPTS, 'GRN', 'Supplier', 'goodsReceipts', (d, l) => documentsSheet('Goods Receipts', 'GRN No', 'Supplier', d, l), true),
+  plainKind('purchaseReturns', 'Purchase returns', 'Goods sent back to suppliers, with their lines.', 'buying', PURCHASE_RETURNS, 'Return', 'Supplier', 'purchaseReturns', (d, l) => documentsSheet('Purchase Returns', 'Return No', 'Supplier', d, l), true),
+  plainKind('supplierDebitNotes', 'Supplier debit notes', 'Debit notes you raised on a supplier’s bill, with the bill each adjusts.', 'buying', SUPPLIER_DEBIT_NOTES, 'Debit note', 'Supplier', 'supplierDebitNotes', (d, l) => documentsSheet('Supplier Debit Notes', 'Debit Note No', 'Supplier', d, l, true), true),
+  plainKind('supplierCreditNotes', 'Supplier credit notes', 'Credit notes a supplier gave you on a bill, with the bill each adjusts.', 'buying', SUPPLIER_CREDIT_NOTES, 'Credit note', 'Supplier', 'supplierCreditNotes', (d, l) => documentsSheet('Supplier Credit Notes', 'Credit Note No', 'Supplier', d, l, true), true),
+];
+
+const accessOf = (plan: PlanTier, side: DocKind['side']) => (side === 'sales' ? accessFor(plan) : accessFor(plan, 'purchases'));
+
+/** One page of a kind of document, with the names its lines and parties go by in the lists of items and contacts. */
+async function readKind(legacy: Legacy, db: string, kind: DocKind, at?: Cursor): Promise<DocPage> {
+  return renamed(legacy, await pageOf(kind.streams(legacy, db), at));
+}
+
+/** A kind of document as a dataset: one page of it in its sheets, the real total as its count, and `next` when there is more. */
+async function kindDataset(legacy: Legacy, db: string, kind: DocKind, page: DocPage, plan: PlanTier): Promise<Dataset> {
+  const access = accessOf(plan, kind.side);
+  const open = access.state === 'available';
+  return {
+    id: kind.id,
+    title: kind.title,
+    blurb: kind.blurb,
+    count: await totalOf(legacy, db, kind.tables),
+    preview: kind.preview(page.docs),
+    access,
+    // A kind the person cannot bring is still counted and listed, but it has no way to be saved, so it cannot be picked.
+    targets: open ? kind.targets(page.docs, page.lines) : [],
+    ...(open && page.next && { next: encodeCursor(page.next) }),
+  };
+}
+
 export const elixirBooks: Connector = {
   id: SOURCE,
 
@@ -678,7 +884,7 @@ export const elixirBooks: Connector = {
     }
   },
 
-  async extract({ connection, plan }, ctx: ConnectorContext): Promise<Extraction> {
+  async extract({ connection, plan, dataset, cursor }, ctx: ConnectorContext): Promise<Extraction> {
     const { ref: db } = openConnection(ctx.deps.config.JWT_SECRET, connection, { source: SOURCE, scope: ctx.scope, now: ctx.deps.now() });
     const legacy = await openLegacy(ctx.deps.config.LEGACY_BOOKS_DATABASE_URL, ctx.log);
     try {
@@ -692,11 +898,25 @@ export const elixirBooks: Connector = {
 
       const parties = await readParties(legacy, db, 'customer');
       const suppliers = await readParties(legacy, db, 'supplier');
-      const items = await readItems(legacy, db);
+      // A later page of documents needs the items only for their names, not what they hold.
+      const items = await readItems(legacy, db, !dataset);
       const merged = mergeSameGstin(legacy, [parties, suppliers]);
       if (merged) skipped.push({ label: 'Contacts sharing a GSTIN', count: merged, reason: 'Smart keeps one contact to a GSTIN, so each is merged into the first contact with that GSTIN, and its documents are made out to that one.' });
-      const invoices = renamed(legacy, await readInvoices(legacy, db));
-      const bills = renamed(legacy, await readPurchaseBills(legacy, db));
+
+      // A later page of one kind of document: that kind alone. The contacts and items are read all the same, for the
+      // names its lines and parties go by.
+      if (dataset) {
+        const kind = DOC_KINDS.find((k) => k.id === dataset);
+        if (!kind) throw notFound('dataset');
+        const page = await readKind(legacy, db, kind, decodeCursor(cursor));
+        return { business: businessLabel(db), datasets: [await kindDataset(legacy, db, kind, page, plan)], skipped: [] };
+      }
+
+      // The first page of each kind of document; the rest come a page at a time, as the Migrator asks for them.
+      const pages = new Map<string, DocPage>();
+      for (const kind of DOC_KINDS) pages.set(kind.id, await readKind(legacy, db, kind));
+      const kindNamed = (id: string) => DOC_KINDS.find((k) => k.id === id) as DocKind;
+      const pushKind = async (id: string) => void datasets.push(await kindDataset(legacy, db, kindNamed(id), pages.get(id) as DocPage, plan));
 
       datasets.push({
         id: 'customers',
@@ -707,7 +927,8 @@ export const elixirBooks: Connector = {
         access: sales,
         targets: ready(sales, [{ entity: 'contacts', label: 'Customers', sheet: contactsSheet(parties) }]),
       });
-      const itemsSheetRows = itemsSheet(items, invoices.lines);
+      // Each item as it was last sold, across every invoice.
+      const itemsSheetRows = itemsSheet(items, await readLastSold(legacy, db));
       datasets.push({
         id: 'items',
         title: 'Items & services',
@@ -717,30 +938,9 @@ export const elixirBooks: Connector = {
         access: sales,
         targets: ready(sales, [{ entity: 'items', label: 'Items & services', sheet: itemsSheetRows }]),
       });
-      datasets.push({
-        id: 'invoices',
-        title: 'Sales invoices',
-        blurb: 'Every invoice you raised, with its lines, under its original number and date.',
-        count: invoices.invoices.length,
-        preview: invoicesPreview(invoices.invoices),
-        access: sales,
-        targets: ready(sales, [
-          {
-            entity: 'sales',
-            label: 'As normal invoices',
-            hint: 'Saved as invoices with their original numbers, dates and lines. You can keep them as drafts to look over, or issue them.',
-            sheet: salesSheet(invoices.invoices, invoices.lines),
-          },
-          {
-            entity: 'openings',
-            label: 'As opening invoices',
-            hint: 'Saved as opening invoices: what customers still owe you, invoice by invoice, for the full invoice amount. Nothing is posted as a new sale.',
-            sheet: openingsSheet(invoices.invoices),
-          },
-        ]),
-      });
-      if (invoices.cancelled) skipped.push({ label: 'Cancelled invoices', count: invoices.cancelled, reason: 'They were cancelled in Elixir Books, so they are not brought over.' });
-      if (invoices.beyondCeiling) skipped.push({ label: 'Invoices past the first 20,000', count: invoices.beyondCeiling, reason: 'Too many to read in one go.' });
+      await pushKind('invoices');
+      const invoicesCancelled = await cancelledIn(legacy, db, 'dsalbasic');
+      if (invoicesCancelled) skipped.push({ label: 'Cancelled invoices', count: invoicesCancelled, reason: 'They were cancelled in Elixir Books, so they are not brought over.' });
 
       datasets.push({
         id: 'suppliers',
@@ -751,23 +951,13 @@ export const elixirBooks: Connector = {
         access: buying,
         targets: ready(buying, [{ entity: 'contacts', label: 'Suppliers', sheet: contactsSheet(suppliers, 'Supplier') }]),
       });
-      datasets.push({
-        id: 'purchaseBills',
-        title: 'Purchase bills',
-        blurb: 'Bills from your suppliers, with their lines, under their original numbers and dates.',
-        count: bills.bills.length,
-        preview: billsPreview(bills.bills),
-        access: buying,
-        targets: ready(buying, [{ entity: 'purchases', label: 'As purchase bills', sheet: purchasesSheet(bills.bills, bills.lines) }]),
-      });
-      if (bills.cancelled) skipped.push({ label: 'Cancelled purchase bills', count: bills.cancelled, reason: 'They were cancelled in Elixir Books, so they are not brought over.' });
+      await pushKind('purchaseBills');
+      const billsCancelled = (await cancelledIn(legacy, db, 'pbillbasic')) + (await cancelledIn(legacy, db, 'dpbasic').catch(() => 0));
+      if (billsCancelled) skipped.push({ label: 'Cancelled purchase bills', count: billsCancelled, reason: 'They were cancelled in Elixir Books, so they are not brought over.' });
 
       // The rest of what the account holds. Each can be brought over; what the plan lacks is marked, not hidden.
       const payables = accessFor(plan, 'payables');
       const others = accessFor(plan, 'otherContacts');
-      const quotes = renamed(legacy, await readDocuments(legacy, db, QUOTES));
-      const returns = renamed(legacy, await readDocuments(legacy, db, RETURNS));
-      const orders = renamed(legacy, await readDocuments(legacy, db, ORDERS));
       const vouchers = await readVouchers(legacy, db);
       const received = vouchers.receipts;
       const paid = vouchers.payments;
@@ -789,40 +979,7 @@ export const elixirBooks: Connector = {
       const accountOf = (id: string | null | undefined) => (id ? (names.get(id) ?? '') : '');
       const transporters = await readParties(legacy, db, 'transporter');
 
-      const doc = (id: string, title: string, blurb: string, access: Dataset['access'], list: { docs: LegacyInvoice[]; lines: LegacyLine[] }, first: string, who: string, entity: EntityId, sheet: Sheet): Dataset => ({
-        id,
-        title,
-        blurb,
-        count: list.docs.length,
-        preview: documentsPreview(first, who, list.docs),
-        access,
-        targets: ready(access, [{ entity, label: title, sheet }]),
-      });
-      datasets.push(doc('quotations', 'Quotations', 'Quotes you sent to customers, with their lines, saved as drafts.', sales, quotes, 'Quotation', 'Customer', 'quotes', quotesSheet(quotes.docs, quotes.lines)));
-      datasets.push(doc('salesReturns', 'Sales returns', 'Goods and credit given back to customers, saved as credit notes with the reason kept in the notes.', sales, returns, 'Return', 'Customer', 'salesReturns', salesReturnsSheet(returns.docs, returns.lines)));
-      datasets.push(doc('purchaseOrders', 'Purchase orders', 'Orders you placed with suppliers, with their lines, saved as drafts.', buying, orders, 'Order', 'Supplier', 'purchaseOrders', purchaseOrdersSheet(orders.docs, orders.lines)));
-      // The rest of the documents Smart keeps, each read from its own table.
-      const more = async (spec: DocSpec) => renamed(legacy, await readOptional(legacy, db, spec));
-      const [salesOrders, proformas, deliveries, debitNotes, creditNotes, goodsReceipts, purchaseReturns, supplierDebits, supplierCredits] = [
-        await more(SALES_ORDERS),
-        await more(PROFORMAS),
-        await more(DELIVERIES),
-        await more(CUSTOMER_DEBIT_NOTES),
-        await more(CUSTOMER_CREDIT_NOTES),
-        await more(GOODS_RECEIPTS),
-        await more(PURCHASE_RETURNS),
-        await more(SUPPLIER_DEBIT_NOTES),
-        await more(SUPPLIER_CREDIT_NOTES),
-      ];
-      datasets.push(doc('salesOrders', 'Sales orders', 'Orders customers placed with you, with their lines, saved as drafts.', sales, salesOrders, 'Order', 'Customer', 'salesOrders', documentsSheet('Sales Orders', 'Order No', 'Customer', salesOrders.docs, salesOrders.lines)));
-      datasets.push(doc('proformas', 'Proforma invoices', 'Advance invoices you sent before the sale, saved as drafts.', sales, proformas, 'Proforma', 'Customer', 'proformas', documentsSheet('Proforma Invoices', 'Proforma No', 'Customer', proformas.docs, proformas.lines)));
-      datasets.push(doc('deliveries', 'Delivery challans', 'Goods sent to customers, with their lines, saved as drafts.', sales, deliveries, 'Challan', 'Customer', 'deliveries', documentsSheet('Delivery Challans', 'Challan No', 'Customer', deliveries.docs, deliveries.lines)));
-      datasets.push(doc('creditNotes', 'Credit notes', 'Credit given to customers on an invoice, with the invoice each adjusts.', sales, creditNotes, 'Credit note', 'Customer', 'salesReturns', documentsSheet('Credit Notes', 'Credit Note No', 'Customer', creditNotes.docs, creditNotes.lines, true)));
-      datasets.push(doc('debitNotes', 'Debit notes', 'Extra charged to customers on an invoice, with the invoice each adjusts.', sales, debitNotes, 'Debit note', 'Customer', 'debitNotes', documentsSheet('Debit Notes', 'Debit Note No', 'Customer', debitNotes.docs, debitNotes.lines, true)));
-      datasets.push(doc('goodsReceipts', 'Goods receipt notes', 'Goods received from suppliers, with their lines, saved as drafts.', buying, goodsReceipts, 'GRN', 'Supplier', 'goodsReceipts', documentsSheet('Goods Receipts', 'GRN No', 'Supplier', goodsReceipts.docs, goodsReceipts.lines)));
-      datasets.push(doc('purchaseReturns', 'Purchase returns', 'Goods sent back to suppliers, with their lines.', buying, purchaseReturns, 'Return', 'Supplier', 'purchaseReturns', documentsSheet('Purchase Returns', 'Return No', 'Supplier', purchaseReturns.docs, purchaseReturns.lines)));
-      datasets.push(doc('supplierDebitNotes', 'Supplier debit notes', 'Debit notes you raised on a supplier’s bill, with the bill each adjusts.', buying, supplierDebits, 'Debit note', 'Supplier', 'supplierDebitNotes', documentsSheet('Supplier Debit Notes', 'Debit Note No', 'Supplier', supplierDebits.docs, supplierDebits.lines, true)));
-      datasets.push(doc('supplierCreditNotes', 'Supplier credit notes', 'Credit notes a supplier gave you on a bill, with the bill each adjusts.', buying, supplierCredits, 'Credit note', 'Supplier', 'supplierCreditNotes', documentsSheet('Supplier Credit Notes', 'Credit Note No', 'Supplier', supplierCredits.docs, supplierCredits.lines, true)));
+      for (const kind of DOC_KINDS) if (kind.id !== 'invoices' && kind.id !== 'purchaseBills') await pushKind(kind.id);
       datasets.push({
         id: 'receipts',
         title: 'Receipts',
@@ -881,7 +1038,7 @@ export const elixirBooks: Connector = {
       const offer = (id: string, title: string, blurb: string, count: number, preview: Dataset['preview'], access: Dataset['access'], entity: EntityId, sheet: Sheet) => {
         if (count > 0) datasets.push({ id, title, blurb, count, preview, access, targets: ready(access, [{ entity, label: title, sheet }]) });
       };
-      const rates = ratesUsed([invoices.lines, bills.lines, quotes.lines, returns.lines, orders.lines, salesOrders.lines, proformas.lines, deliveries.lines, goodsReceipts.lines, purchaseReturns.lines, creditNotes.lines, debitNotes.lines, supplierDebits.lines, supplierCredits.lines]);
+      const rates = await readRatesUsed(legacy, db);
       const standard = new Set([0, 5, 12, 18, 28]);
       const unusual = rates.filter((r) => !standard.has(r));
       offer('taxRates', 'Tax rates', 'GST rates your data uses that Smart may not have (3%, say). They are added first, so the items and documents that use them are not left out.', unusual.length, ratesPreview(unusual), sales, 'taxRates', taxRatesSheet(unusual));
@@ -905,9 +1062,15 @@ export const elixirBooks: Connector = {
       // Smart needs, or every document naming them would be left out. They are added to the contacts that are brought over.
       const key = (name: string) => name.trim().toLowerCase();
       const known = new Set([...parties, ...suppliers, ...transporters].map((p) => key(p.name)));
-      const walkIns = (docs: LegacyInvoice[][]) => {
+      // Who the documents of each side are made out to, across every page of them.
+      const SELLING = ['invoices', 'quotations', 'salesReturns', 'salesOrders', 'proformas', 'deliveries', 'creditNotes', 'debitNotes'];
+      const BUYING = ['purchaseBills', 'purchaseOrders', 'goodsReceipts', 'purchaseReturns', 'supplierDebitNotes', 'supplierCreditNotes'];
+      const namedOn = async (ids: string[]) => partyNamesOf(legacy, db, ids.flatMap((id) => kindNamed(id).tables));
+      const sellingNames = await namedOn(SELLING);
+      const buyingNames = await namedOn(BUYING);
+      const walkIns = (names: string[]) => {
         const seen = new Map<string, LegacyParty>();
-        for (const list of docs) for (const d of list) if (d.party && !known.has(key(d.party)) && !seen.has(key(d.party))) seen.set(key(d.party), { id: `walk-in-${seen.size}`, name: d.party });
+        for (const name of names) if (!known.has(key(name)) && !seen.has(key(name))) seen.set(key(name), { id: `walk-in-${seen.size}`, name });
         return [...seen.values()];
       };
       const addContacts = (datasetId: string, extra: LegacyParty[], kind: 'Customer' | 'Supplier') => {
@@ -921,15 +1084,14 @@ export const elixirBooks: Connector = {
       // contact that is both. Smart keeps one record for it, and refuses a bill to a plain customer. Only where the plan
       // can hold a "both" (it takes the Purchases feature).
       if (buying.state === 'available') {
-        const named = (lists: LegacyInvoice[][]) => new Set(lists.flatMap((l) => l.map((d) => key(d.party))).filter(Boolean));
         const bothOf = (datasetId: string, names: Set<string>) => {
           for (const row of datasets.find((d) => d.id === datasetId)?.targets[0]?.sheet.rows.slice(1) ?? []) if (names.has(key(row[1] ?? ''))) row[0] = 'Both';
         };
-        bothOf('customers', named([bills.bills, orders.docs, goodsReceipts.docs, purchaseReturns.docs, supplierDebits.docs, supplierCredits.docs]));
-        bothOf('suppliers', named([invoices.invoices, quotes.docs, returns.docs, salesOrders.docs, proformas.docs, deliveries.docs, creditNotes.docs, debitNotes.docs]));
+        bothOf('customers', new Set(buyingNames.map(key)));
+        bothOf('suppliers', new Set(sellingNames.map(key)));
       }
-      addContacts('customers', walkIns([invoices.invoices, quotes.docs, returns.docs, salesOrders.docs, proformas.docs, deliveries.docs, creditNotes.docs, debitNotes.docs]), 'Customer');
-      addContacts('suppliers', walkIns([bills.bills, orders.docs, goodsReceipts.docs, purchaseReturns.docs, supplierDebits.docs, supplierCredits.docs]), 'Supplier');
+      addContacts('customers', walkIns(sellingNames), 'Customer');
+      addContacts('suppliers', walkIns(buyingNames), 'Supplier');
 
       return { business: businessLabel(db), datasets, skipped };
     } catch (err) {
