@@ -221,7 +221,7 @@ export class AdaequareReturns implements ReturnsProvider {
     };
     try {
       const request = { baseUrl: baseUrlOf(gspBaseUrl(this.config, this.target)), path, token: await this.token(), headers, query: opts.query, body: opts.body };
-      const envelope = method === 'get' ? await this.transport.get<T>(request) : await this.transport.post<T>(method === 'put' ? { ...request, method: 'PUT' } : request);
+      const envelope = method === 'get' ? await this.transport.get<T>(request) : await this.transport.post<T>(method === 'put' ? { ...request, verb: 'PUT' } : request);
       return (envelope.result ?? (envelope as unknown as { data: T }).data) as T;
     } catch (error) {
       if (error instanceof GspAuthError || error instanceof GspConfigError) throw new ReturnsError('NOT_CONFIGURED', error.message);

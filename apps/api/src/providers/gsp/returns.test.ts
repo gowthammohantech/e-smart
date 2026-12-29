@@ -109,7 +109,7 @@ describe('Adaequare returns', () => {
     const gsp = new AdaequareReturns(config(), transport);
     const saved = await gsp.save(ctx, 'gstr1', '092026', { b2b: [] });
     expect(saved.referenceId).toBe('REF1');
-    expect(calls[0].request.method).toBe('PUT');
+    expect(calls[0].request.verb).toBe('PUT');
     expect(calls[0].request.path).toBe('/enriched/returns/gstr1');
     expect(calls[0].request.query).toEqual({ action: 'RETSAVE' });
     expect(calls[0].request.body).toEqual({ b2b: [] });
