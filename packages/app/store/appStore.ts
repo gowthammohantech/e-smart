@@ -10,6 +10,7 @@ import {
   Company,
   PlanTier,
   Transporter,
+  Warehouse,
   ComplianceIssue,
   ComplianceSettings,
   DeviceSession,
@@ -108,6 +109,7 @@ export type AppData = {
   complianceSettings: ComplianceSettings[];
   ewayBills: EwayBill[];
   transporters: Transporter[];
+  warehouses: Warehouse[];
 };
 
 export type Session = {
@@ -154,6 +156,7 @@ export function emptyData(): AppData {
     complianceSettings: [],
     ewayBills: [],
     transporters: [],
+    warehouses: [],
   };
 }
 
@@ -242,7 +245,7 @@ type Actions = {
 
   /* inventory */
   addStockMovement: (m: Omit<StockMovement, 'id' | 'createdAt' | 'createdBy'>) => void;
-  transferStock: (args: { itemId: string; fromBranchId: string; toBranchId: string; quantity: number; date: string; notes?: string }) => void;
+  transferStock: (args: { itemId: string; fromBranchId: string; toBranchId: string; fromWarehouseId?: string; toWarehouseId?: string; quantity: number; date: string; notes?: string }) => void;
 
   /* supporting: attachments upload through remote/attachments */
   pushNotification: (n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) => void;
@@ -282,6 +285,9 @@ export type NewDocumentInput = {
   reference?: string;
   supplierDocNumber?: string;
   supplierDocDate?: string;
+  /** With branch-wise numbering: the voucher type picked; unset takes the only or default one. */
+  voucherTypeId?: string | null;
+  warehouseId?: string | null;
   billOfEntry?: BusinessDocument['billOfEntry'];
   shippingBill?: BusinessDocument['shippingBill'];
   isdInvoice?: boolean;
@@ -794,6 +800,8 @@ export const useAppStore = create<AppState>()(
             reference: draft.reference,
             supplierDocNumber: draft.supplierDocNumber,
             supplierDocDate: draft.supplierDocDate,
+            voucherTypeId: draft.voucherTypeId,
+            warehouseId: draft.warehouseId,
             billOfEntry: draft.billOfEntry,
             shippingBill: draft.shippingBill,
             isdInvoice: draft.isdInvoice,
@@ -1158,7 +1166,7 @@ export const useAppStore = create<AppState>()(
           audit('stock movement', 'inventory', movement.id, item?.name ?? m.itemId);
         },
 
-        transferStock: ({ itemId, fromBranchId, toBranchId, quantity, date, notes }) => {
+        transferStock: ({ itemId, fromBranchId, toBranchId, fromWarehouseId, toWarehouseId, quantity, date, notes }) => {
           const s = get();
           const item = s.items.find((i) => i.id === itemId);
           const base: Omit<StockMovement, 'id' | 'type' | 'branchId'> = {
@@ -1174,8 +1182,11 @@ export const useAppStore = create<AppState>()(
           set({
             stockMovements: [
               ...s.stockMovements,
-              { ...base, id: uid('stk'), type: 'transferOut', branchId: fromBranchId },
-              { ...base, id: uid('stk'), type: 'transferIn', branchId: toBranchId },
+              { ...base, id: uid('stk'), type: 'transferOut', branchId: fromBranchId, warehouseId: fromWarehouseId },
+              // Between two branches the goods wait in the sending branch's TRANSIT until the other confirms (WH-06).
+              fromBranchId === toBranchId
+                ? { ...base, id: uid('stk'), type: 'transferIn', branchId: toBranchId, warehouseId: toWarehouseId }
+                : { ...base, id: uid('stk'), type: 'transferIn', branchId: fromBranchId },
             ],
           });
           audit('stock transfer', 'inventory', itemId, item?.name ?? itemId);

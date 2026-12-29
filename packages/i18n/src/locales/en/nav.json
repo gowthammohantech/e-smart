@@ -135,7 +135,8 @@
     "gstUtilization": "Utilization Entry",
     "gstChallan": "GST Challan",
     "gstJournal": "GST Journal",
-    "privacy": "Privacy"
+    "privacy": "Privacy",
+    "warehouses": "Warehouses"
   },
   "tabBadgeA11y": "{{label}}, {{count}} new",
   "more": {
@@ -184,7 +185,8 @@
       "aiUsage": "AI Usage",
       "invoiceDesign": "Invoice Design",
       "vehicles": "Vehicles",
-      "privacy": "Privacy and usage data"
+      "privacy": "Privacy and usage data",
+      "warehouses": "Warehouses"
     },
     "signOut": {
       "row": "Sign Out",

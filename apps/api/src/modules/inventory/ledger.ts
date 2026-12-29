@@ -16,6 +16,7 @@ export function movementToWire(r: MovementRow): Schema<'StockMovement'> {
     id: r.id,
     companyId: r.companyId,
     branchId: r.branchId,
+    warehouseId: r.warehouseId,
     itemId: r.itemId,
     type: r.type,
     quantity: Number(r.quantity),
@@ -35,6 +36,7 @@ export function toCoreMovement(r: MovementRow): StockMovement {
     id: r.id,
     companyId: r.companyId,
     branchId: r.branchId,
+    warehouseId: r.warehouseId,
     itemId: r.itemId,
     type: r.type,
     quantity: Number(r.quantity),
@@ -54,14 +56,15 @@ export function toCoreItem(row: ItemRow): Item {
   return { ...(w as unknown as Item), createdAt: w.createdAt ?? '' };
 }
 
-/** The company's movements (optionally for some items, at one branch, up to a date), for core. */
-export async function coreMovements(db: DbOrTx, companyId: string, opts: { itemIds?: string[]; branchIds?: string[]; to?: string } = {}): Promise<StockMovement[]> {
+/** The company's movements (optionally for some items, at some branches or warehouses, up to a date), for core. */
+export async function coreMovements(db: DbOrTx, companyId: string, opts: { itemIds?: string[]; branchIds?: string[]; warehouseIds?: string[]; to?: string } = {}): Promise<StockMovement[]> {
   const filters: SQL[] = [eq(M.companyId, companyId)];
   if (opts.itemIds) {
     if (!opts.itemIds.length) return [];
     filters.push(inArray(M.itemId, opts.itemIds));
   }
   if (opts.branchIds?.length) filters.push(inArray(M.branchId, opts.branchIds));
+  if (opts.warehouseIds?.length) filters.push(inArray(M.warehouseId, opts.warehouseIds));
   if (opts.to) filters.push(lte(M.date, opts.to));
   const rows = await db.select().from(M).where(and(...filters)).orderBy(M.date, M.createdAt);
   return rows.map(toCoreMovement);

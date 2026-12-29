@@ -162,6 +162,7 @@ export const SETTINGS: { key: SettingsGroupKey; labelKey: string; pages: MenuPag
     pages: [
       { key: 'company', labelKey: 'nav:more.entry.businessProfile', icon: 'domain', route: '/settings/company' },
       { key: 'branches', labelKey: 'nav:more.entry.branches', icon: 'warehouse', route: '/settings/branches' },
+      { key: 'warehouses', labelKey: 'nav:more.entry.warehouses', icon: 'warehouse', route: '/settings/warehouses' },
       { key: 'users', labelKey: 'nav:more.entry.usersAndRoles', icon: 'account-multiple-outline', route: '/settings/users' },
       { key: 'taxes', labelKey: 'nav:more.entry.taxes', icon: 'percent-outline', route: '/settings/taxes' },
       { key: 'currencies', labelKey: 'nav:more.entry.currenciesAndRates', icon: 'currency-usd', route: '/settings/currencies' },

@@ -1039,6 +1039,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/branch-numbering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn branch-wise document numbering on or off
+         * @description On, every sales and purchase document numbers from its branch's numbering rows (Document Numbering): a branch with no row for the document's year, transaction and voucher type is refused with `409 NUMBERING_SERIES_MISSING`. Off, the company-wide numbering series number them, as before. Payments, expenses and vouchers always use the company-wide series.
+         */
+        put: operations["setBranchNumbering"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/voucher-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        /** The voucher types of each transaction (Domestic, Export…), each counting on its own */
+        get: operations["listVoucherTypes"];
+        put?: never;
+        post: operations["createVoucherType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/voucher-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Renames it or makes it inactive: an inactive voucher type is not offered on new documents, and documents already numbered under it keep it. */
+        put: operations["saveVoucherType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/numbering-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        /** The branch-wise numbering rows, every branch's, of one financial year or all */
+        get: operations["listNumberingRows"];
+        put?: never;
+        /** @description Checked as GST reads a number (`422 NUMBER_TOO_LONG`, `NUMBERING_CHARACTER`, `NUMBERING_START`, `NUMBERING_DIGITS`, `NUMBERING_NONE_LEFT`), for a branch that already has a row for the year, transaction and voucher type (`422 NUMBERING_DUPLICATE`) and for a pattern another row gives under the same GSTIN (`422 NUMBERING_SAME_PATTERN`). `sharedWith` shares it with other branches of the same GSTIN, or copies it to them as rows counting on their own. */
+        post: operations["createNumberingRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/numbering-rows/copy-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy to New Year
+         * @description Makes next year's rows from a branch's active rows of `fromYear`: the year in the prefix or suffix moved on (/25-26 to /26-27), Last No. Used 0, digits, default and branch sharing kept. Rows the branch already has in the new year are skipped; a row shared with it is copied by its owner branch only. With `dryRun` nothing is written, for the user to check first.
+         */
+        post: operations["copyNumberingYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/numbering-rows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Once a number is given from it, its year, transaction, voucher type, prefix, suffix and Last No. Used stay and its digits may only go up (`422 NUMBERING_IN_USE`). Ticking it default unticks the branch's other default for the transaction. */
+        put: operations["saveNumberingRow"];
+        post?: never;
+        /** @description Only a row no number has come from; one that has is made inactive instead (`409 NUMBERING_IN_USE`). */
+        delete: operations["removeNumberingRow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/numbering-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a new document's numbering offers, for the document screen. Nothing is consumed.
+         * @description The voucher types the branch numbers this transaction from in the year the date falls in, the one to fill (NUM-03) and, for each, the number the next document would get and whether it is the last the digits hold (`last`) or none is left (`full`). `enabled` is false when the company numbers the company-wide way.
+         */
+        get: operations["numberingOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/compliance-settings": {
         parameters: {
             query?: never;
@@ -3435,11 +3581,75 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** Transfers, newest first; those still in transit first when asked by status */
+        get: operations["listStockTransfers"];
         put?: never;
-        /** Move stock between branches. Writes a paired transferOut and transferIn. */
+        /**
+         * Move stock between warehouses (WH-06)
+         * @description In one branch, or to and from a job worker, the stock moves at once (a paired transferOut and transferIn). Between two branches it goes into the sending branch's TRANSIT warehouse and waits there until the other branch receives it (receiveStockTransfer). Give the warehouses, or the branches to use their default ones.
+         */
         post: operations["transferStock"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/stock/transfers/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The other branch confirms the goods came in; they leave TRANSIT for its warehouse */
+        post: operations["receiveStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        /** Every warehouse, inactive ones too, by Warehouse Id. */
+        get: operations["listWarehouses"];
+        put?: never;
+        post: operations["createWarehouse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/warehouses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Once used (WH-08): branch and Warehouse Id. are locked; type and storage change only with no stock and no open document; the party only with no stock. Name, phone and address change for new documents only. */
+        put: operations["saveWarehouse"];
+        post?: never;
+        /** @description Only one never used: a used warehouse is made inactive instead (409 WAREHOUSE_IN_USE). A branch keeps at least one. */
+        delete: operations["removeWarehouse"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5328,6 +5538,8 @@ export interface components {
              * @default false
              */
             allowNegativeStock: boolean;
+            /** @description Sales and purchase documents number from the branch-wise rows (Document Numbering) rather than the company-wide series. Changed through PUT /branch-numbering, on Pro and Business. */
+            readonly branchNumbering?: boolean;
             /**
              * @description RBI's bank rate in percent; MSME late-payment interest is three times it (MSMED Act s.16)
              * @default 5.5
@@ -5583,6 +5795,97 @@ export interface components {
             phone?: string;
             /** @enum {string} */
             status?: "active" | "inactive";
+        };
+        /**
+         * @description The documents branch-wise numbering covers
+         * @enum {string}
+         */
+        BranchNumberingKind: "quote" | "proforma" | "salesOrder" | "delivery" | "invoice" | "salesReturn" | "creditNote" | "debitNote" | "purchaseOrder" | "goodsReceipt" | "purchaseBill" | "purchaseReturn" | "supplierCreditNote" | "supplierDebitNote" | "selfInvoice";
+        VoucherType: components["schemas"]["Versioned"] & {
+            readonly id?: string;
+            readonly companyId?: string;
+            kind: components["schemas"]["BranchNumberingKind"];
+            /** @example Domestic */
+            name: string;
+            /** @default true */
+            active: boolean;
+        };
+        NumberingRow: components["schemas"]["Versioned"] & {
+            readonly id?: string;
+            readonly companyId?: string;
+            /** @description The branch that owns it */
+            branchId: string;
+            /**
+             * Format: date
+             * @description The first day of its financial year
+             */
+            yearStart: string;
+            kind: components["schemas"]["BranchNumberingKind"];
+            voucherTypeId: string;
+            /** @example EBS/ */
+            prefix: string;
+            /** @example 4 */
+            digits: number;
+            /** @example /26-27 */
+            suffix?: string;
+            /**
+             * @description Where numbering starts in mid-year: 250 makes the next number 251. Read only once a number is given.
+             * @default 0
+             */
+            lastNoUsed: number;
+            /** @description The last running number given; null until the first */
+            readonly lastIssued?: number | null;
+            /**
+             * Format: date
+             * @description The date of the latest document numbered from it
+             */
+            readonly lastDate?: string | null;
+            /** @default false */
+            isDefault: boolean;
+            /** @default true */
+            active: boolean;
+            /** @description The registration its numbers are unique under */
+            readonly gstin?: string | null;
+            /** @description A Separate count copy: the row it was copied from */
+            readonly sourceRowId?: string | null;
+            /** @description Other branches on this row: `shared` count from it (same GSTIN only); `separate` have a copy that counts on its own (under the same GSTIN with its own prefix) */
+            sharedWith?: {
+                branchId: string;
+                /** @enum {string} */
+                count: "shared" | "separate";
+                /** @description Separate count: the prefix of the copy; left out, this row's */
+                prefix?: string;
+                /** @description Separate count: the copy */
+                readonly rowId?: string;
+            }[];
+        };
+        NumberingOptions: {
+            enabled: boolean;
+            /** Format: date */
+            yearStart?: string;
+            /**
+             * @description none: the save is refused until a row is set up; only: filled and read only; default: filled, can change; pick: the user picks
+             * @enum {string}
+             */
+            mode?: "none" | "only" | "default" | "pick";
+            /** @description The voucher type to fill */
+            voucherTypeId?: string | null;
+            voucherTypes: {
+                voucherTypeId: string;
+                name: string;
+                isDefault: boolean;
+                /** @description The branch that shares its row, by name */
+                sharedFrom?: string | null;
+                /** @example EBS/0001/26-27 */
+                next: string;
+                /** @enum {string} */
+                state: "ok" | "last" | "full";
+                /**
+                 * Format: date
+                 * @description The latest date numbered from the row: a document dated before it gets a later number than one dated after
+                 */
+                lastDate?: string | null;
+            }[];
         };
         ChargeName: components["schemas"]["Versioned"] & {
             readonly id?: string;
@@ -6422,6 +6725,8 @@ export interface components {
              * @enum {string}
              */
             stockCondition?: "good" | "damaged" | "rejected";
+            /** @description Where this line's goods go in or out (WH-03). Left out, the document's warehouse. */
+            warehouseId?: string | null;
         };
         TaxComponent: {
             /** @enum {string} */
@@ -6504,6 +6809,10 @@ export interface components {
              * @description On a purchase: the date on the supplier's own bill, which GSTR-2B shows. Unset reads as the document date
              */
             supplierDocDate?: string;
+            /** @description With branch-wise numbering: the voucher type its number comes from. Left out, the only or default one (NUM-03); locked once the document has its number. */
+            voucherTypeId?: string | null;
+            /** @description On a document that moves stock: the warehouse its goods go in or out of, copied to each line (WH-03). Left out, the branch's default for the direction. */
+            warehouseId?: string | null;
             /** @description On an import bill (a purchase bill from an overseas supplier): the bill of entry customs assessed it on, with the IGST and cess paid there. That IGST is input credit, claimed in 3B 4A(1) once 2B shows the bill of entry. */
             billOfEntry?: {
                 number: string;
@@ -6606,6 +6915,19 @@ export interface components {
             tdsExpected?: components["schemas"]["TdsDeduction"];
             /** @description The self-invoice for a reverse-charge purchase from an unregistered supplier (Rule 46(f)) */
             readonly selfInvoiceNumber?: string;
+            /** @description The warehouse's address as it was when the document was issued (WH-07): ship to on a purchase order, dispatch from on a delivery. A LOGICAL warehouse gives its branch's. */
+            readonly warehouseAddress?: {
+                code?: string;
+                name?: string;
+                line1?: string;
+                line2?: string;
+                city?: string;
+                state?: string;
+                stateCode?: string;
+                postalCode?: string;
+                country?: string;
+                phone?: string;
+            };
             /**
              * Format: date
              * @description Input tax credit reversed after 180 days unpaid
@@ -7423,6 +7745,7 @@ export interface components {
             id?: string;
             companyId?: string;
             branchId?: string;
+            warehouseId?: string;
             itemId?: string;
             /** @description On lists: the item's name, so a list needn't look each one up */
             itemName?: string;
@@ -7439,6 +7762,84 @@ export interface components {
             createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        /**
+         * @description What the warehouse holds, which decides the documents it can be picked on (WH-01)
+         * @enum {string}
+         */
+        WarehouseType: "general" | "packing" | "quarantine" | "reject" | "scrap" | "bonded" | "transit" | "service" | "internal" | "external";
+        Warehouse: components["schemas"]["Versioned"] & {
+            readonly id?: string;
+            readonly companyId?: string;
+            /** @description The owner branch */
+            branchId: string;
+            /**
+             * @description Warehouse Id.: letters, digits and dashes
+             * @example CHN-MAIN
+             */
+            code: string;
+            name: string;
+            type: components["schemas"]["WarehouseType"];
+            /**
+             * @description MAIN and TEMPORARY are real places with an address; LOGICAL exists only in the system and prints its branch's address. TRANSIT is always LOGICAL.
+             * @enum {string}
+             */
+            storage: "main" | "temporary" | "logical";
+            /**
+             * Format: date
+             * @description TEMPORARY only, and required there: no goods come in after this day
+             */
+            validTill?: string | null;
+            /** @description EXTERNAL only, and required there: the job worker or landlord who holds our stock */
+            partyId?: string | null;
+            phone?: string;
+            /** @description Required for MAIN and TEMPORARY storage */
+            address?: components["schemas"]["Address"];
+            /** @default true */
+            active: boolean;
+            /** @description Every branch that uses it, the owner included, with that branch's own default ticks. Others must have the owner's GSTIN. Ticking a default unticks the branch's old one. */
+            branches?: {
+                branchId: string;
+                /**
+                 * @description Default for receiving in this branch
+                 * @default false
+                 */
+                receiving: boolean;
+                /**
+                 * @description Default for delivery in this branch
+                 * @default false
+                 */
+                delivery: boolean;
+            }[];
+            /** @description Stock has moved through it or a document names it: see WH-08 for what can still change */
+            readonly used?: boolean;
+            /** @description Units of every item on hand there */
+            readonly stock?: number;
+        };
+        StockTransfer: {
+            id: string;
+            itemId: string;
+            itemName?: string;
+            quantity: number;
+            fromBranchId: string;
+            fromWarehouseId: string;
+            toBranchId: string;
+            toWarehouseId: string;
+            /** @description Between two branches: the TRANSIT warehouse it waits in */
+            viaWarehouseId?: string | null;
+            /**
+             * @description WH-06. Between two branches of one GSTIN the goods travel on a delivery challan; of two GSTINs, on a tax invoice with GST
+             * @enum {string}
+             */
+            route?: "internal" | "jobWorker" | "sameGstin" | "otherGstin";
+            /** @enum {string} */
+            status: "inTransit" | "received";
+            /** Format: date */
+            sentDate: string;
+            /** Format: date */
+            receivedDate?: string | null;
+            notes?: string;
+            version?: number;
         };
         Attachment: {
             readonly id?: string;
@@ -10505,6 +10906,295 @@ export interface operations {
                         /** @example INV/25-26/MUM/0042 */
                         number?: string;
                     };
+                };
+            };
+        };
+    };
+    setBranchNumbering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Company"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listVoucherTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: components["schemas"]["VoucherType"][];
+                    };
+                };
+            };
+        };
+    };
+    createVoucherType: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherType"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherType"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveVoucherType: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag from the last read */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoucherType"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherType"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listNumberingRows: {
+        parameters: {
+            query?: {
+                /** @description The first day of the financial year; left out, every year */
+                year?: string;
+            };
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: components["schemas"]["NumberingRow"][];
+                    };
+                };
+            };
+        };
+    };
+    createNumberingRow: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberingRow"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingRow"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    copyNumberingYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    branchId: string;
+                    /** Format: date */
+                    fromYear: string;
+                    /** @default false */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The rows made, or that would be */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["NumberingRow"][];
+                        /** @description Rows the new year already has */
+                        skipped: number;
+                        /** @description Rows whose pattern has no year: copied as they are, for the user to check */
+                        noYear?: string[];
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveNumberingRow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag from the last read */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberingRow"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingRow"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeNumberingRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
+    numberingOptions: {
+        parameters: {
+            query: {
+                branchId: string;
+                kind: components["schemas"]["BranchNumberingKind"];
+                date: string;
+            };
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingOptions"];
                 };
             };
         };
@@ -15201,6 +15891,8 @@ export interface operations {
                 lowStock?: boolean;
                 /** @description What a document dated this day can take out: stock by the end of it, never more than the lowest on a later day */
                 asOf?: string;
+                /** @description One warehouse's stock (one total for every branch it is shared with), in place of a branch's */
+                warehouseId?: string;
             };
             header?: never;
             path: {
@@ -15220,6 +15912,8 @@ export interface operations {
                         data?: {
                             itemId?: string;
                             branchId?: string | null;
+                            /** @description Asked by warehouse: the warehouse */
+                            warehouseId?: string;
                             onHand?: number;
                             reorderLevel?: number;
                             low?: boolean;
@@ -15317,6 +16011,8 @@ export interface operations {
             content: {
                 "application/json": {
                     branchId: string;
+                    /** @description The branch's warehouse the stock is counted in; left out, its default (receiving for stock in, delivery for stock out) */
+                    warehouseId?: string;
                     /** Format: date */
                     date: string;
                     /**
@@ -15357,6 +16053,33 @@ export interface operations {
             };
         };
     };
+    listStockTransfers: {
+        parameters: {
+            query?: {
+                status?: "inTransit" | "received";
+                branchId?: components["parameters"]["BranchIdQuery"];
+            };
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: components["schemas"]["StockTransfer"][];
+                    };
+                };
+            };
+        };
+    };
     transferStock: {
         parameters: {
             query?: never;
@@ -15372,8 +16095,14 @@ export interface operations {
             content: {
                 "application/json": {
                     itemId: string;
-                    fromBranchId: string;
-                    toBranchId: string;
+                    /** @description Left out, the from warehouse's owner */
+                    fromBranchId?: string;
+                    /** @description Left out, the to warehouse's owner */
+                    toBranchId?: string;
+                    /** @description Left out, the from branch's default for delivery */
+                    fromWarehouseId?: string;
+                    /** @description Left out, the to branch's default for receiving */
+                    toWarehouseId?: string;
                     quantity: number;
                     /** Format: date */
                     date: string;
@@ -15382,7 +16111,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Transferred */
+            /** @description Transferred, or sent into transit */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -15390,10 +16119,157 @@ export interface operations {
                 content: {
                     "application/json": {
                         data?: components["schemas"]["StockMovement"][];
+                        transfer?: components["schemas"]["StockTransfer"];
                     };
                 };
             };
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    receiveStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description The day they came in: not before they were sent
+                     */
+                    date: string;
+                    /** @description Another of the receiving branch's warehouses than the one the sender named */
+                    toWarehouseId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Received */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransfer"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: components["schemas"]["Warehouse"][];
+                    };
+                };
+            };
+        };
+    };
+    createWarehouse: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Warehouse"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveWarehouse: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag from the last read */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Warehouse"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Warehouse"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeWarehouse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyId"];
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
         };
     };
     listAttachments: {

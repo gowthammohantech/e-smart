@@ -50,6 +50,7 @@ import {
   useHasModule,
   useParty,
   usePayments,
+  useWarehouses,
 } from '../../store/selectors';
 import { fetchDocumentRecord, queryClient, useAdjustable, useDocumentRecord, useEwayBillRecord, usePartyRecord, useStockAvailable, useStockMovedBy } from '../../remote/queries';
 import { detailRouteFor, finaliseActionLabel, listRouteFor } from './DocumentEditor';
@@ -159,6 +160,9 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   const ewayBill = useActiveEwayBill(doc.id);
   const complianceSettings = useComplianceSettings();
   const hasInventory = useHasModule('inventory');
+  // The warehouse its goods went in or out of, when the business keeps more than one.
+  const warehouses = useWarehouses();
+  const docWarehouse = hasInventory && warehouses.length > 1 ? warehouses.find((w) => w.id === doc.warehouseId) : undefined;
   const storeItems = useAppStore((s) => s.items);
   // Finalising from here checks stock as the editor does: what the server says is there on the date.
   const sourceMoved = useStockMovedBy(doc.sourceDocumentId).data ?? false;
@@ -839,6 +843,7 @@ ${url}`;
           ) : null}
           {doc.crossBorderTax ? <Badge label={tr(doc.crossBorderTax === 'withTax' ? 'sales:detail.crossBorderWithTax' : 'sales:detail.crossBorderWithoutTax')} tone="info" /> : null}
           {doc.reference ? <Badge label={tr('sales:detail.referenceBadge', { reference: doc.reference })} tone="neutral" /> : null}
+          {docWarehouse ? <Badge label={tr('sales:detail.warehouseBadge', { code: docWarehouse.code })} tone="neutral" /> : null}
           {doc.supplierDocNumber ? <Badge label={`${tr('sales:detail.theirNumber', { number: doc.supplierDocNumber })}${doc.supplierDocDate ? ` · ${formatDate(doc.supplierDocDate)}` : ''}`} tone="neutral" /> : null}
           {costCentre ? <Badge label={costCentre.name} tone="neutral" icon="sitemap-outline" /> : null}
         </View>

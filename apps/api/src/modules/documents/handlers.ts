@@ -262,6 +262,7 @@ async function editLatestInvoice(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body:
   if (body.kind !== current.kind) throw invalid('kind', 'A document’s type can’t be changed here. Use Convert to create a different type of document.');
   const f = fieldsFromWire(body, current);
   if (f.branchId !== current.branchId) throw invalid('branchId', `${current.number} keeps its branch: its number was drawn there`);
+  if (f.voucherTypeId !== current.voucherTypeId) throw invalid('voucherTypeId', `${current.number} keeps its voucher type: its number was drawn from it`);
   const dateIssue = (message: string, code: string) => unprocessable([{ field: 'date', message, severity: 'blocking' }], code);
   if (f.date !== current.date) {
     throw dateIssue(`${current.number} keeps its date (${current.date}): cancel it and issue a new invoice to date it otherwise`, 'DATE_LOCKED');
@@ -543,6 +544,8 @@ function frozenChanges(row: DocRow, body: Schema<'NewDocumentInput'>, stored: Li
   cmp('placeOfSupplyStateCode', body.placeOfSupplyStateCode, row.placeOfSupplyStateCode);
   cmp('supplierDocNumber', body.supplierDocNumber, row.supplierDocNumber);
   cmp('supplierDocDate', body.supplierDocDate, row.supplierDocDate);
+  // Its number was drawn from this voucher type's series.
+  cmp('voucherTypeId', body.voucherTypeId, row.voucherTypeId);
   cmp('sourceDocumentId', body.sourceDocumentId, row.sourceDocumentId);
   cmp('noteGst', body.noteGst, row.noteGst ?? undefined);
   cmp('crossBorderTax', body.crossBorderTax, row.crossBorderTax ?? undefined);

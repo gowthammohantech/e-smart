@@ -135,7 +135,8 @@
     "gstUtilization": "வரவுப் பயன்பாட்டுப் பதிவு",
     "gstChallan": "GST செலுத்துச்சீட்டு",
     "gstJournal": "GST பேரேட்டுப் பதிவு",
-    "privacy": "தனியுரிமை"
+    "privacy": "தனியுரிமை",
+    "warehouses": "கிடங்குகள்"
   },
   "tabBadgeA11y": "{{label}}, {{count}} புதியவை",
   "more": {
@@ -184,7 +185,8 @@
       "aiUsage": "AI பயன்பாடு",
       "invoiceDesign": "விலைப்பட்டியல் வடிவமைப்பு",
       "vehicles": "வாகனங்கள்",
-      "privacy": "தனியுரிமையும் பயன்பாட்டுத் தரவும்"
+      "privacy": "தனியுரிமையும் பயன்பாட்டுத் தரவும்",
+      "warehouses": "கிடங்குகள்"
     },
     "signOut": {
       "row": "வெளியேறு",

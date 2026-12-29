@@ -234,6 +234,8 @@ const GATED_PATHS: [prefix: string, module: Module | null][] = [
   ['/payables', 'payables'],
   ['/payments/made', 'payables'],
   ['/inventory', 'inventory'],
+  // Warehouses hold stock: they come with it.
+  ['/settings/warehouses', 'inventory'],
   ['/expenses', 'expenses'],
   ['/settings/expense-categories', 'expenses'],
   // Retail item fields: none on Free, and switched off by the owner on the others.

@@ -56,6 +56,10 @@ type EditorProps = {
   rates?: { billed?: Money; full: boolean };
   /** The tax is fixed: a debit note's invoice item is charged as the invoice charged it. */
   taxLocked?: boolean;
+  /** The warehouses a stock line may go to (WH-03), when there is more than one; unset hides the field. */
+  warehouses?: { value: string; label: string; description?: string }[];
+  /** The document's warehouse, which a line without its own takes. */
+  headerWarehouseId?: string | null;
 };
 
 /**
@@ -88,6 +92,8 @@ function LineEditorForm({
   note = false,
   rates,
   taxLocked = false,
+  warehouses,
+  headerWarehouseId,
 }: EditorProps & { line: DocumentLine }) {
   const t = useTheme();
   const desktop = useIsDesktop();
@@ -128,6 +134,10 @@ function LineEditorForm({
     });
   };
   const [hsnCode, setHsnCode] = useState(line?.hsnCode ?? '');
+  // A stock line's own warehouse; none takes the document's.
+  const [warehouseId, setWarehouseId] = useState(line?.warehouseId ?? null);
+  const [warehouseOpen, setWarehouseOpen] = useState(false);
+  const shownWarehouse = warehouses?.find((w) => w.value === (warehouseId ?? headerWarehouseId));
   // The code is checked as typed (4, 6 or 8 digits): red at once if wrong, and Save line waits.
   const liveHsn = validHsn(hsnCode, { required: false });
   const [unitOpen, setUnitOpen] = useState(false);
@@ -205,12 +215,13 @@ function LineEditorForm({
       taxInclusive: reimbursement ? false : taxInclusive,
       gst,
       costCentreId: ownCentre ? costCentreId : undefined,
+      ...(warehouses ? { warehouseId: warehouseId && warehouseId !== headerWarehouseId ? warehouseId : undefined } : {}),
     });
     onClose();
   };
 
   // Ctrl+S (⌘+S) saves the line while this sheet is up, not over its pickers.
-  useSaveShortcut(save, visible && !unitOpen && !taxOpen);
+  useSaveShortcut(save, visible && !unitOpen && !taxOpen && !warehouseOpen);
 
   return (
     <Sheet
@@ -347,6 +358,17 @@ function LineEditorForm({
           ) : null}
         </View>
 
+        {warehouses && line.itemId ? (
+          <PickerField
+            label={tr('sales:line.warehouse')}
+            value={shownWarehouse ? `${shownWarehouse.label} (${shownWarehouse.description ?? ''})` : undefined}
+            placeholder={tr('sales:line.pickWarehouse')}
+            onPress={() => setWarehouseOpen(true)}
+            icon="warehouse"
+            hint={!warehouseId || warehouseId === headerWarehouseId ? tr('sales:line.warehouseFromDocument') : undefined}
+          />
+        ) : null}
+
         <PickerField
           label={tr('sales:line.tax')}
           value={category ? `${category.name} (${formatPercent(category.rate)})` : keptRate !== undefined ? formatPercent(keptRate) : tr('common:totals.noTax')}
@@ -452,6 +474,20 @@ function LineEditorForm({
           setQuantity((q) => Number(q.toFixed(d)) || 1);
         }}
       />
+      {warehouses ? (
+        <SelectSheet
+          visible={warehouseOpen}
+          onClose={() => setWarehouseOpen(false)}
+          title={tr('sales:line.warehouse')}
+          options={warehouses}
+          value={warehouseId ?? headerWarehouseId ?? ''}
+          onSelect={(id) => {
+            setWarehouseId(id);
+            setWarehouseOpen(false);
+          }}
+          searchable={warehouses.length > 8}
+        />
+      ) : null}
       <SelectSheet
         visible={taxOpen}
         onClose={() => setTaxOpen(false)}

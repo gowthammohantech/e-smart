@@ -683,18 +683,43 @@ export function useItemLedger(id: string | undefined, branchId?: string, enabled
 }
 
 /** What's on hand of every tracked item at a branch (or across the ones the user sees): item id → quantity. */
-export function useServerStockLevels(branchId?: string, enabled = true) {
+export function useServerStockLevels(branchId?: string, enabled = true, warehouseId?: string | null) {
   const companyId = useAppStore((s) => s.activeCompanyId);
   return useQuery({
-    queryKey: [...itemKeys.all(companyId), 'levels', branchId ?? ''],
+    queryKey: [...itemKeys.all(companyId), 'levels', branchId ?? '', warehouseId ?? ''],
     enabled: enabled && !!companyId,
     queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/companies/{companyId}/stock/levels', { params: { path: { companyId }, query: { branchId: branchId || undefined } }, signal });
+      // One warehouse: its single total, whichever branches share it (WH-09).
+      const query = warehouseId ? { warehouseId } : { branchId: branchId || undefined };
+      const { data } = await api.GET('/companies/{companyId}/stock/levels', { params: { path: { companyId }, query }, signal });
       const out: Record<string, number> = {};
       for (const l of data?.data ?? []) if (l.itemId) out[l.itemId] = (out[l.itemId] ?? 0) + (l.onHand ?? 0);
       return out;
     },
   });
+}
+
+export type StockTransferRow = Schema<'StockTransfer'>;
+
+/** Transfers between branches still waiting in TRANSIT for the receiving branch to confirm (WH-06). */
+export function useTransfersInTransit(enabled = true) {
+  const companyId = useAppStore((s) => s.activeCompanyId);
+  return useQuery({
+    queryKey: [...itemKeys.all(companyId), 'transfers', 'inTransit'],
+    enabled: enabled && !!companyId,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/companies/{companyId}/stock/transfers', { params: { path: { companyId }, query: { status: 'inTransit' } }, signal });
+      return data?.data ?? [];
+    },
+  });
+}
+
+/** The receiving branch confirms the goods arrived: they leave TRANSIT for the warehouse they were sent to. */
+export async function receiveStockTransfer(id: string, date: string) {
+  const companyId = useAppStore.getState().activeCompanyId;
+  const { error } = await api.POST('/companies/{companyId}/stock/transfers/{id}/receive', { params: { path: { companyId, id } }, body: { date } });
+  if (error) throw error;
+  itemsChanged();
 }
 
 /** What a document dated `asOf` at a branch can take out of each item, as finalising will check it. */

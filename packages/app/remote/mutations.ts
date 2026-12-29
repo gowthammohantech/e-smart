@@ -261,7 +261,7 @@ export const MUTATIONS: Partial<Record<keyof AppState, Builder>> = {
     });
   },
   transferStock: ({ args, before }) => {
-    const a = args[0] as { itemId: string; fromBranchId: string; toBranchId: string; quantity: number; date: string; notes?: string };
+    const a = args[0] as { itemId: string; fromBranchId: string; toBranchId: string; fromWarehouseId?: string; toWarehouseId?: string; quantity: number; date: string; notes?: string };
     const item = byId(before.items, a.itemId);
     if (!item) return;
     outbox.action({ method: 'POST', path: `${c(item.companyId)}/stock/transfers`, body: a, entityType: 'item', entityId: a.itemId, label: `Transfer ${item.name}` });

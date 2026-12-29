@@ -102,6 +102,8 @@ export const transportMode = pgEnum("transport_mode", ['road', 'rail', 'air', 's
 export const userRole = pgEnum("user_role", ['owner', 'admin', 'accountant', 'sales', 'viewer'])
 export const userStatus = pgEnum("user_status", ['active', 'invited', 'disabled'])
 export const vehicleType = pgEnum("vehicle_type", ['regular', 'overDimensional'])
+export const warehouseType = pgEnum("warehouse_type", ['general', 'packing', 'quarantine', 'reject', 'scrap', 'bonded', 'transit', 'service', 'internal', 'external'])
+export const warehouseStorage = pgEnum("warehouse_storage", ['main', 'temporary', 'logical'])
 export const webhookSource = pgEnum("webhook_source", ['razorpay', 'whatsapp'])
 
 
@@ -521,6 +523,224 @@ export const numberingSeries = pgTable("numbering_series", {
 		}),
 ]);
 
+// Branch-wise numbering (0090): the kinds of one transaction that count apart (Domestic, Export).
+export const voucherTypes = pgTable("voucher_types", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	kind: numberingKind().notNull(),
+	name: varchar({ length: 40 }).notNull(),
+	active: boolean().default(true).notNull(),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	uniqueIndex("voucher_types_company_id_kind_name_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), sql`lower(${table.name})`),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "voucher_types_company_id_fkey"
+		}),
+]);
+
+// One branch-wise numbering row: owner branch, year (by its start date), transaction and voucher type, and
+// Prefix + No. of Digits + Suffix. The next running number is (lastIssued ?? lastNoUsed) + 1.
+export const numberingRows = pgTable("numbering_rows", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	yearStart: date("year_start").notNull(),
+	kind: numberingKind().notNull(),
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }).notNull(),
+	prefix: varchar({ length: 16 }).default('').notNull(),
+	digits: smallint().default(4).notNull(),
+	suffix: varchar({ length: 16 }).default('').notNull(),
+	lastNoUsed: integer("last_no_used").default(0).notNull(),
+	// The last running number given; null until the first, and until then the pattern can still change.
+	lastIssued: integer("last_issued"),
+	lastDate: date("last_date"),
+	isDefault: boolean("is_default").default(false).notNull(),
+	active: boolean().default(true).notNull(),
+	// The registration its numbers are unique under: the branch's own GSTIN, else the company's.
+	gstin: varchar({ length: 15 }),
+	// A Separate count row copied from another branch's row by its multi-branch toggle.
+	sourceRowId: varchar("source_row_id", { length: 40 }),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	index("numbering_rows_company_id_year_start_kind_idx").using("btree", table.companyId.asc().nullsLast(), table.yearStart.asc().nullsLast(), table.kind.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "numbering_rows_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "numbering_rows_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.voucherTypeId],
+			foreignColumns: [voucherTypes.id],
+			name: "numbering_rows_voucher_type_id_fkey"
+		}),
+]);
+
+// Which row a branch numbers from for each year + transaction + voucher type: its own, or one shared with
+// it by a branch of the same GSTIN. The key keeps a branch to one series for each (NUM-02).
+export const numberingBranches = pgTable("numbering_branches", {
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	yearStart: date("year_start").notNull(),
+	kind: numberingKind().notNull(),
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }).notNull(),
+	rowId: varchar("row_id", { length: 40 }).notNull(),
+	shared: boolean().default(false).notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	primaryKey({ columns: [table.branchId, table.yearStart, table.kind, table.voucherTypeId], name: "numbering_branches_pkey" }),
+	index("numbering_branches_row_id_idx").using("btree", table.rowId.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "numbering_branches_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "numbering_branches_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.rowId],
+			foreignColumns: [numberingRows.id],
+			name: "numbering_branches_row_id_fkey"
+		}),
+]);
+
+// Warehouses (0091): where stock is received and delivered. One owner branch; shared with others of its GSTIN.
+export const warehouses = pgTable("warehouses", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	// The owner branch: only it shares the warehouse with others (WH-09).
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	code: varchar({ length: 20 }).notNull(),
+	name: varchar({ length: 100 }).notNull(),
+	type: warehouseType().default('general').notNull(),
+	storage: warehouseStorage().default('main').notNull(),
+	// TEMPORARY storage only: after this day goods still go out, but none come in.
+	validTill: date("valid_till"),
+	// Who holds our stock, for an EXTERNAL warehouse; null for every other type.
+	partyId: varchar("party_id", { length: 40 }),
+	phone: varchar({ length: 20 }),
+	addressLine1: varchar("address_line1", { length: 200 }),
+	addressLine2: varchar("address_line2", { length: 200 }),
+	addressCity: varchar("address_city", { length: 100 }),
+	addressState: varchar("address_state", { length: 100 }),
+	addressStateCode: varchar("address_state_code", { length: 2 }),
+	addressPostalCode: varchar("address_postal_code", { length: 12 }),
+	addressCountry: char("address_country", { length: 2 }),
+	active: boolean().default(true).notNull(),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	uniqueIndex("warehouses_company_id_code_key").using("btree", table.companyId.asc().nullsLast(), sql`upper(${table.code})`),
+	index("warehouses_branch_id_idx").using("btree", table.branchId.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "warehouses_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "warehouses_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.partyId],
+			foreignColumns: [parties.id],
+			name: "warehouses_party_id_fkey"
+		}),
+]);
+
+// The branches that use a warehouse, the owner included, each with its own default ticks.
+export const warehouseBranches = pgTable("warehouse_branches", {
+	warehouseId: varchar("warehouse_id", { length: 40 }).notNull(),
+	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	receiving: boolean().default(false).notNull(),
+	delivery: boolean().default(false).notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	primaryKey({ columns: [table.warehouseId, table.branchId], name: "warehouse_branches_pkey" }),
+	index("warehouse_branches_branch_id_idx").using("btree", table.branchId.asc().nullsLast()),
+	uniqueIndex("warehouse_branches_receiving_key").using("btree", table.branchId.asc().nullsLast()).where(sql`${table.receiving}`),
+	uniqueIndex("warehouse_branches_delivery_key").using("btree", table.branchId.asc().nullsLast()).where(sql`${table.delivery}`),
+	foreignKey({
+			columns: [table.warehouseId],
+			foreignColumns: [warehouses.id],
+			name: "warehouse_branches_warehouse_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.branchId],
+			foreignColumns: [branches.id],
+			name: "warehouse_branches_branch_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "warehouse_branches_company_id_fkey"
+		}),
+]);
+
+// A stock transfer. Between two branches it waits in the sender's TRANSIT warehouse (via) until received.
+export const stockTransfers = pgTable("stock_transfers", {
+	id: varchar({ length: 40 }).primaryKey().notNull(),
+	companyId: varchar("company_id", { length: 40 }).notNull(),
+	itemId: varchar("item_id", { length: 40 }).notNull(),
+	quantity: numeric({ precision: 18, scale:  3 }).notNull(),
+	fromBranchId: varchar("from_branch_id", { length: 40 }).notNull(),
+	fromWarehouseId: varchar("from_warehouse_id", { length: 40 }).notNull(),
+	toBranchId: varchar("to_branch_id", { length: 40 }).notNull(),
+	toWarehouseId: varchar("to_warehouse_id", { length: 40 }).notNull(),
+	viaWarehouseId: varchar("via_warehouse_id", { length: 40 }),
+	// inTransit until the other branch confirms; received once the goods are in.
+	status: varchar({ length: 12 }).default('received').notNull(),
+	sentDate: date("sent_date").notNull(),
+	receivedDate: date("received_date"),
+	notes: text(),
+	createdBy: varchar("created_by", { length: 40 }).notNull(),
+	receivedBy: varchar("received_by", { length: 40 }),
+	version: integer().default(1).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+}, (table): PgTableExtraConfigValue[] => [
+	index("stock_transfers_company_id_status_idx").using("btree", table.companyId.asc().nullsLast(), table.status.asc().nullsLast()),
+	foreignKey({
+			columns: [table.companyId],
+			foreignColumns: [companies.id],
+			name: "stock_transfers_company_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.itemId],
+			foreignColumns: [items.id],
+			name: "stock_transfers_item_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.fromWarehouseId],
+			foreignColumns: [warehouses.id],
+			name: "stock_transfers_from_warehouse_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.toWarehouseId],
+			foreignColumns: [warehouses.id],
+			name: "stock_transfers_to_warehouse_id_fkey"
+		}),
+	foreignKey({
+			columns: [table.viaWarehouseId],
+			foreignColumns: [warehouses.id],
+			name: "stock_transfers_via_warehouse_id_fkey"
+		}),
+]);
+
 export const complianceSettings = pgTable("compliance_settings", {
 	companyId: varchar("company_id", { length: 40 }).primaryKey().notNull(),
 	einvoiceEnabled: boolean("einvoice_enabled").default(false).notNull(),
@@ -669,6 +889,14 @@ export const documents = pgTable("documents", {
 	supplierDocNumber: varchar("supplier_doc_number", { length: 40 }),
 	// On a purchase: the date on the supplier's own bill, which GSTR-2B shows; null reads as the document date.
 	supplierDocDate: date("supplier_doc_date"),
+	// Branch-wise numbering (0090): the voucher type, the row the number came from, and the GSTIN:year the
+	// number is unique within (empty for a company-wide number).
+	voucherTypeId: varchar("voucher_type_id", { length: 40 }),
+	numberingRowId: varchar("numbering_row_id", { length: 40 }),
+	numberScope: varchar("number_scope", { length: 24 }).default('').notNull(),
+	// The header warehouse, copied to each line (WH-03), and its address as printed when issued (WH-07).
+	warehouseId: varchar("warehouse_id", { length: 40 }),
+	warehouseAddress: jsonb("warehouse_address").$type<{ name: string; code: string; line1?: string; line2?: string; city?: string; state?: string; stateCode?: string; postalCode?: string; country?: string; phone?: string }>(),
 	currency: char({ length: 3 }).notNull(),
 	exchangeRate: numeric("exchange_rate", { precision: 18, scale:  8 }).default('1').notNull(),
 	documentDiscountMode: discountMode("document_discount_mode").default('amount').notNull(),
@@ -778,9 +1006,9 @@ export const documents = pgTable("documents", {
 	index("documents_company_id_branch_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.branchId.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_company_id_kind_number_idx").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.number.asc().nullsLast()),
 	// Drafts, and drafts cancelled before numbering, all carry `KIND-DRAFT`.
-	uniqueIndex("documents_company_id_kind_number_issued_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.number.asc().nullsLast()).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
+	uniqueIndex("documents_company_id_kind_number_issued_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.numberScope.asc().nullsLast(), table.number.asc().nullsLast()).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
 	// The same number in another case is the same number: GST reads them without case.
-	uniqueIndex("documents_company_id_kind_number_ci_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), sql`lower(${table.number})`).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
+	uniqueIndex("documents_company_id_kind_number_ci_key").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.numberScope.asc().nullsLast(), sql`lower(${table.number})`).where(sql`${table.number} NOT LIKE '%-DRAFT'`),
 	index("documents_company_id_kind_status_date_idx").using("btree", table.companyId.asc().nullsLast(), table.kind.asc().nullsLast(), table.status.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_company_id_party_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.partyId.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("documents_source_document_id_idx").using("btree", table.sourceDocumentId.asc().nullsLast()),
@@ -863,6 +1091,8 @@ export const documentLines = pgTable("document_lines", {
 	costCentreId: varchar("cost_centre_id", { length: 40 }),
 	// On a sales return: good, damaged or rejected. Only good goods go back into stock; null reads as good.
 	stockCondition: varchar("stock_condition", { length: 10 }),
+	// Where this line's goods go in or out; null takes the document's warehouse.
+	warehouseId: varchar("warehouse_id", { length: 40 }),
 }, (table): PgTableExtraConfigValue[] => [
 	uniqueIndex("document_lines_document_id_position_idx").using("btree", table.documentId.asc().nullsLast(), table.position.asc().nullsLast()),
 	index("document_lines_item_id_idx").using("btree", table.itemId.asc().nullsLast()),
@@ -1156,6 +1386,8 @@ export const stockMovements = pgTable("stock_movements", {
 	id: varchar({ length: 40 }).primaryKey().notNull(),
 	companyId: varchar("company_id", { length: 40 }).notNull(),
 	branchId: varchar("branch_id", { length: 40 }).notNull(),
+	// Where it happened. Left out on insert, the branch's default warehouse is filled in (a trigger).
+	warehouseId: varchar("warehouse_id", { length: 40 }).notNull().$default(() => null as unknown as string),
 	itemId: varchar("item_id", { length: 40 }).notNull(),
 	type: stockMovementType().notNull(),
 	quantity: numeric({ precision: 18, scale:  3 }).notNull(),
@@ -1175,6 +1407,12 @@ export const stockMovements = pgTable("stock_movements", {
 	index("stock_movements_company_id_item_id_branch_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.itemId.asc().nullsLast(), table.branchId.asc().nullsLast(), table.date.asc().nullsLast()),
 	index("stock_movements_reference_id_idx").using("btree", table.referenceId.asc().nullsLast()),
 	index("stock_movements_transfer_group_id_idx").using("btree", table.transferGroupId.asc().nullsLast()),
+	index("stock_movements_company_id_warehouse_id_item_id_idx").using("btree", table.companyId.asc().nullsLast(), table.warehouseId.asc().nullsLast(), table.itemId.asc().nullsLast()),
+	foreignKey({
+			columns: [table.warehouseId],
+			foreignColumns: [warehouses.id],
+			name: "stock_movements_warehouse_id_fkey"
+		}),
 	foreignKey({
 			columns: [table.companyId],
 			foreignColumns: [companies.id],
@@ -2020,6 +2258,8 @@ export const companies = pgTable("companies", {
 	stockCosting: varchar("stock_costing", { length: 8 }).default('average').notNull(),
 	// Off by default: a sale cannot take a tracked item below zero at its branch.
 	allowNegativeStock: boolean("allow_negative_stock").default(false).notNull(),
+	// Sales and purchase documents number from the branch-wise rows (numbering_rows), not numbering_series.
+	branchNumbering: boolean("branch_numbering").default(false).notNull(),
 	// RBI's bank rate (percent) for MSME late-payment interest, three times it (MSMED Act s.16).
 	msmeBankRate: numeric("msme_bank_rate", { precision: 5, scale: 2 }).default('5.5').notNull(),
 	// How many days apart a 2B line and a bill with the same amounts may be dated and still be claimed without a person.

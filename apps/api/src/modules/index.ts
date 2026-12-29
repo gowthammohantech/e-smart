@@ -20,6 +20,7 @@ import { adjustmentListHandlers } from './payments/adjustments';
 import { paymentRequestHandlers } from './payments/requests';
 import { expensesHandlers } from './expenses/handlers';
 import { inventoryHandlers } from './inventory/handlers';
+import { warehouseHandlers } from './inventory/warehouses';
 import { attachmentsHandlers } from './attachments/handlers';
 import { ocrHandlers } from './ocr/handlers';
 import { ledgerHandlers } from './ledger/handlers';
@@ -72,6 +73,7 @@ export const handlers: Handlers = {
   ...paymentRequestHandlers,
   ...expensesHandlers,
   ...inventoryHandlers,
+  ...warehouseHandlers,
   ...attachmentsHandlers,
   ...ocrHandlers,
   ...ledgerHandlers,
