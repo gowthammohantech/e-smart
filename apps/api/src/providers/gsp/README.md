@@ -177,7 +177,7 @@ and the apps fall back to manual entry.
 username and an OTP to their registered phone, not our API login. The taxpayer switches API access
 on in the portal first (Profile → Manage API Access).
 
-**GSTR-2B and GSTR-1 follow Adaequare's own documents** (the Enriched taxpayer API PDF and its
+**Every call follows Adaequare's own documents** (the Enriched taxpayer API PDF and its
 Postman collection), each call with the taxpayer's `username`, `state-cd`, `gstin`, `ret_period`,
 `requestid` and `otp` headers and the GSP bearer:
 
@@ -191,15 +191,21 @@ Postman collection), each call with the taxpayer's `username`, `state-cd`, `gsti
 | EVC OTP | `GET /enriched/authenticate?action=EVCOTP&gstin=…&pan=…&form_type=R1`, `st: EVC` and `pan` headers |
 | File GSTR-1 | `POST /enriched/returns/gstr1?action=RETFILE`, `st: EVC`, `pan` and `evcotp` headers, no body |
 | Return tracker | `GET /enriched/returns?action=RETTRACK&gstin=…&fy=…` |
+| Save GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETSAVE`, the GSTR-3B JSON as the body |
+| Set off GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETOFFSET` |
+| GSTR-3B summary | `GET /enriched/returns/gstr3b?action=RETSUM&gstin=…&ret_period=…` (the whole return) |
+| File GSTR-3B | `POST /enriched/returns/gstr3b?action=RETFILE`, body `{ data: <RETSUM> }`, EVC headers as GSTR-1 |
+| Ledger balances | `GET /enriched/ledgers?action=BAL&gstin=…&ret_period=…` (credit in `itc_bal`) |
 
 The document answers a save, proceed and file with a sentence ("GSTR1 filed successfully"), with no
 reference or acknowledgement number; a filing without one is settled from the return tracker. The
 Postman "EVC file" also sends a `gspname` header (`ADAEQUARE_APP_01`), left out until Adaequare says
 what it should be for us.
 
-**GSTR-3B and the ledgers are unconfirmed.** Their routes and action names follow GSTN's taxpayer
-API (RETSAVE, RETOFFSET, RETSUM, RETFILE, ledgers BAL) under `/enriched/gsp/taxpayerapi/…`.
-`parseGstr2b` reads the GSTR-2B JSON GSTN publishes.
+Still to settle for GSTR-3B: the documents show its RETFILE without a signature and no GSTR-3B EVC
+example, so its EVC headers are assumed to be GSTR-1's; and the document's RETOFFSET body is GSTN's
+`{ pdcash, pditc }` keyed by the portal's `liab_ldg_id` (from GETTAXPAYABLE), while the app sends its
+own set-off. `parseGstr2b` reads the GSTR-2B JSON GSTN publishes.
 
 The Enriched API keeps the portal session itself, so:
 

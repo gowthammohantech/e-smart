@@ -61,6 +61,12 @@ export default defineRailway((ctx) => {
     PDF_PROVIDER: preserve(),
     COMPLIANCE_PROVIDER: preserve(),
     GSTIN_PROVIDER: preserve(),
+    // GST returns through Adaequare's Enriched taxpayer API: gsp, or disabled (production's default when unset).
+    // GST_FILING_ENABLED=true shows the EVC and File steps. With RETURNS_PROVIDER=gsp the default gateway must be
+    // Adaequare: TAXATION_GSP_PROVIDER_CODE=ADAEQUARE_GSP, or TAXATION_TAXPAYER_PROVIDER=adaequare.
+    RETURNS_PROVIDER: preserve(),
+    GST_FILING_ENABLED: preserve(),
+    TAXATION_TAXPAYER_PROVIDER: preserve(),
     // The GSP targets for COMPLIANCE_PROVIDER / GSTIN_PROVIDER = gsp. A target is a gateway plus an environment
     // (sandbox or production), each with its own URL and credentials; the default is TAXATION_GSP_PROVIDER_CODE +
     // TAXATION_GSP_ENVIRONMENT, and an operator can pick another per company in the admin portal. A target whose

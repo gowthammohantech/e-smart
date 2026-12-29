@@ -23,31 +23,28 @@ import { FetchGspTransport, GspAuthError, GspConfigError, GspRequestError, type 
 /**
  * Adaequare's GST returns ("taxpayer") API, joined onto `TAXATION_GSP_BASE_URL`.
  *
- * GSTR-2B, GSTR-1, the return status, the EVC OTP and the return tracker follow Adaequare's Enriched
- * taxpayer API document and Postman collection: `/enriched/…` routes with the taxpayer's `username`
- * and `otp` headers, and Adaequare keeps the portal session. The Enriched API has no OTP call: a call
- * without the `otp` header makes the portal send one to the taxpayer's registered mobile and email,
- * and answers `errorCode: "RETOTPREQUEST"`.
+ * Every call follows Adaequare's Enriched taxpayer API document and Postman collection: `/enriched/…`
+ * routes with the taxpayer's `username` and `otp` headers, and Adaequare keeps the portal session. The
+ * Enriched API has no OTP call: a call without the `otp` header makes the portal send one to the
+ * taxpayer's registered mobile and email, and answers `errorCode: "RETOTPREQUEST"`.
  *
- * **GSTR-3B's save, set-off, summary and filing and the ledgers are unconfirmed.** They follow GSTN's
- * taxpayer API (RETSAVE, RETOFFSET, RETSUM, RETFILE, BAL) under `/enriched/gsp/taxpayerapi`. Run each
- * against Adaequare's sandbox before filing for anyone (see README.md), and keep GST_FILING_ENABLED
- * off until then.
+ * None of it has run against Adaequare's sandbox yet (see README.md): keep GST_FILING_ENABLED off for
+ * anyone's real GSTIN until it has.
  */
-const API = '/enriched/gsp/taxpayerapi';
 const PATHS = {
   /** GET2B: GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY. */
   gstr2b: '/enriched/returns/gstr2b',
-  /** RETSAVE (PUT), RETSUM (GET) and RETFILE (POST, EVC in the `st`, `pan` and `evcotp` headers). */
-  enrichedGstr1: '/enriched/returns/gstr1',
+  /** RETSAVE (PUT), RETSUM (GET) and RETFILE (POST, EVC in the `st`, `pan` and `evcotp` headers); GSTR-3B also RETOFFSET (PUT). */
+  gstr1: '/enriched/returns/gstr1',
+  gstr3b: '/enriched/returns/gstr3b',
   /** RETNEWPTF (POST), with `rtn_typ` and `userrole` headers. */
   proceed: '/enriched/returns/gstrptf',
   /** RETSTATUS and RETTRACK, for every return. */
   enrichedReturns: '/enriched/returns',
   /** EVCOTP, for every return (form_type R1 or R3B). */
   evc: '/enriched/authenticate',
-  gstr3b: `${API}/v3.0/returns/gstr3b`,
-  ledgers: `${API}/v1.0/ledgers`,
+  /** BAL: the cash and credit ledger balances. */
+  ledgers: '/enriched/ledgers',
 } as const;
 
 /** Portal session tokens last 6 hours unless the portal says otherwise. */
@@ -211,14 +208,13 @@ export class AdaequareReturns implements ReturnsProvider {
     method: 'get' | 'post' | 'put',
     path: string,
     gstin: string,
-    opts: { username?: string; authToken?: string; otp?: string; period?: string; headers?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {},
+    opts: { username?: string; otp?: string; period?: string; headers?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {},
   ): Promise<T> {
     const headers: Record<string, string> = {
       gstin,
       'state-cd': gstin.slice(0, 2),
       requestid: randomUUID(),
       ...(opts.username && { username: opts.username }),
-      ...(opts.authToken && { 'auth-token': opts.authToken }),
       ...(opts.otp && { otp: opts.otp }),
       ...(opts.period && { ret_period: opts.period }),
       ...opts.headers,
@@ -287,11 +283,7 @@ export class AdaequareReturns implements ReturnsProvider {
     return { ...session, expiresAt: new Date(now + SESSION_MS) };
   }
 
-  /** GSTR-3B's unconfirmed routes: the session as GSTN's `auth-token` header. */
-  private auth(ctx: Ctx, period?: string) {
-    return { username: ctx.username, authToken: ctx.session.authToken, period };
-  }
-  /** The Enriched API's routes: the OTP the session was opened with, in the `otp` header. */
+  /** Every call: the OTP the session was opened with, in the `otp` header. */
   private enriched(ctx: Ctx, period?: string) {
     return { username: ctx.username, otp: ctx.session.authToken, period };
   }
@@ -310,19 +302,21 @@ export class AdaequareReturns implements ReturnsProvider {
     }
   }
   /**
-   * GSTR-1: PUT /enriched/returns/gstr1?action=RETSAVE with the GSTR-1 JSON as the body. The document's
+   * PUT /enriched/returns/gstr1|gstr3b?action=RETSAVE with the return's JSON as the body. The document's
    * answer is only "GSTR1 saved successfully", with no reference: then the reference is blank.
    */
   async save(ctx: Ctx, returnType: ReturnType, period: string, payload: unknown) {
-    const res =
-      returnType === 'gstr1'
-        ? await this.call<{ reference_id?: string } | string>('put', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'RETSAVE' }, body: payload })
-        : await this.call<{ reference_id?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETSAVE', data: payload } });
+    const res = await this.call<{ reference_id?: string } | string>('put', PATHS[returnType], ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'RETSAVE' }, body: payload });
     return { referenceId: referenceOf(res) };
   }
+  /**
+   * PUT /enriched/returns/gstr3b?action=RETOFFSET. The document's body is GSTN's `{ pdcash, pditc }`, each
+   * line keyed by the portal's `liab_ldg_id` (from GETTAXPAYABLE); what goes here is the set-off as the
+   * books worked it out, not yet in that shape.
+   */
   async offset(ctx: Ctx, period: string, utilization: unknown) {
-    const res = await this.call<{ reference_id?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETOFFSET', data: utilization } });
-    return { referenceId: String(res.reference_id ?? '') };
+    const res = await this.call<{ reference_id?: string } | string>('put', PATHS.gstr3b, ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'RETOFFSET' }, body: utilization });
+    return { referenceId: referenceOf(res) };
   }
   /**
    * GET /enriched/returns?action=RETSTATUS&gstin=…&ret_period=…&ref_id=…. A save that gave no reference
@@ -343,17 +337,22 @@ export class AdaequareReturns implements ReturnsProvider {
       .filter(Boolean);
     return { status: map[res?.status_cd ?? ''] ?? 'inProgress', errors: errors.length ? errors : undefined };
   }
+  /** GET /enriched/returns/gstr1|gstr3b?action=RETSUM&gstin=…&ret_period=…: the portal's copy of the return. */
+  private async retsum<T>(ctx: Ctx, returnType: ReturnType, period: string) {
+    return this.call<T>('get', PATHS[returnType], ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'RETSUM', gstin: ctx.gstin, ret_period: period } });
+  }
   /**
-   * GSTR-1: GET /enriched/returns/gstr1?action=RETSUM&gstin=…&ret_period=…. The document's answer carries
-   * the totals by section (`sec_sum`), not at the top, so they are added up when the top has none.
+   * The portal's summary. GSTR-1's answer carries its totals by section (`sec_sum`), added up when the
+   * top has none. GSTR-3B's answer is the whole return: its outward supplies (`sup_details.osup_det`).
    */
   async summary(ctx: Ctx, returnType: ReturnType, period: string) {
-    type Sum = { ttl_tax?: number; ttl_txval?: number; chksum?: string; sec_sum?: { ttl_tax?: number; ttl_txval?: number }[] };
-    const query = { action: 'RETSUM', gstin: ctx.gstin, ret_period: period };
-    const res =
-      returnType === 'gstr1'
-        ? await this.call<Sum>('get', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), query })
-        : await this.call<Sum>('get', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), query });
+    type Tax = { txval?: number; iamt?: number; camt?: number; samt?: number; csamt?: number };
+    type Sum = { ttl_tax?: number; ttl_txval?: number; chksum?: string; sec_sum?: { ttl_tax?: number; ttl_txval?: number }[]; sup_details?: { osup_det?: Tax } };
+    const res = await this.retsum<Sum>(ctx, returnType, period);
+    if (returnType === 'gstr3b') {
+      const o = res?.sup_details?.osup_det ?? {};
+      return { taxableMinor: r(o.txval), taxMinor: r(o.iamt) + r(o.camt) + r(o.samt) + r(o.csamt), hash: String(res?.chksum ?? '') };
+    }
     const sections = res?.sec_sum ?? [];
     const total = (key: 'ttl_tax' | 'ttl_txval') => res?.[key] ?? sections.reduce((a, s) => a + Number(s[key] ?? 0), 0);
     return { taxableMinor: r(total('ttl_txval')), taxMinor: r(total('ttl_tax')), hash: String(res?.chksum ?? '') };
@@ -378,15 +377,20 @@ export class AdaequareReturns implements ReturnsProvider {
     });
   }
   /**
-   * GSTR-1 by EVC, as the Postman collection's "EVC file": POST /enriched/returns/gstr1?action=RETFILE
-   * with `st: EVC`, `pan` and `evcotp` headers and no body. The document's answer is only "GSTR1 filed
-   * successfully": without an acknowledgement number it is settled from the return tracker.
+   * Filing by EVC: POST /enriched/returns/gstr1|gstr3b?action=RETFILE with `st: EVC`, `pan` and `evcotp`
+   * headers, as the Postman collection's GSTR-1 "EVC file" (no body). GSTR-3B's RETFILE carries the return
+   * in its body (`{ data: … }`, the portal's RETSUM copy); its EVC headers are assumed to be GSTR-1's, as
+   * the documents show no GSTR-3B EVC filing. The answer is only "filed successfully": without an
+   * acknowledgement number it is settled from the return tracker.
    */
-  async file(ctx: Ctx, returnType: ReturnType, period: string, pan: string, evcOtp: string, summaryHash: string) {
-    const res =
-      returnType === 'gstr1'
-        ? await this.call<{ ack_num?: string } | string>('post', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), headers: { st: 'EVC', pan, evcotp: evcOtp }, query: { action: 'RETFILE' } })
-        : await this.call<{ ack_num?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETFILE', data: { chksum: summaryHash }, st: 'EVC', sid: `${pan}|${evcOtp}` } });
+  async file(ctx: Ctx, returnType: ReturnType, period: string, pan: string, evcOtp: string, _summaryHash: string) {
+    const body = returnType === 'gstr3b' ? { data: await this.retsum<unknown>(ctx, 'gstr3b', period) } : undefined;
+    const res = await this.call<{ ack_num?: string } | string>('post', PATHS[returnType], ctx.gstin, {
+      ...this.enriched(ctx, period),
+      headers: { st: 'EVC', pan, evcotp: evcOtp },
+      query: { action: 'RETFILE' },
+      body,
+    });
     const arn = typeof res === 'object' && res ? res.ack_num : undefined;
     if (!arn) throw new ReturnsError('UNANSWERED', 'Filed without an acknowledgement number; check the return status');
     return { arn };
@@ -404,11 +408,13 @@ export class AdaequareReturns implements ReturnsProvider {
         filedOn: x.dof ? iso(x.dof) : undefined,
       }));
   }
+  /** GET /enriched/ledgers?action=BAL&gstin=…&ret_period=…. The document names the credit `itc_bal`; GSTN's `itc_blnc` is read too. */
   async ledgers(ctx: Ctx, period: string): Promise<Ledgers> {
     type Bal = { igst?: { tx?: number }; cgst?: { tx?: number }; sgst?: { tx?: number }; cess?: { tx?: number } };
-    const res = await this.call<{ cash_bal?: Bal; itc_blnc?: { igst_bal?: number; cgst_bal?: number; sgst_bal?: number; cess_bal?: number } }>('get', PATHS.ledgers, ctx.gstin, { ...this.auth(ctx, period), query: { action: 'BAL', gstin: ctx.gstin, ret_period: period } });
-    const c = res.cash_bal ?? {};
-    const i = res.itc_blnc ?? {};
+    type Itc = { igst_bal?: number; cgst_bal?: number; sgst_bal?: number; cess_bal?: number };
+    const res = await this.call<{ cash_bal?: Bal; itc_bal?: Itc; itc_blnc?: Itc }>('get', PATHS.ledgers, ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'BAL', gstin: ctx.gstin, ret_period: period } });
+    const c = res?.cash_bal ?? {};
+    const i = res?.itc_bal ?? res?.itc_blnc ?? {};
     return {
       cash: { igst: r(c.igst?.tx), cgst: r(c.cgst?.tx), sgst: r(c.sgst?.tx), cess: r(c.cess?.tx) },
       credit: { igst: r(i.igst_bal), cgst: r(i.cgst_bal), sgst: r(i.sgst_bal), cess: r(i.cess_bal) },
