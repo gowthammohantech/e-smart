@@ -109,7 +109,8 @@ The sign-in screen's **Give it a try** signs visitors into one shared account: e
 ## Deploys and migrations
 
 - Migrations are forward-only. **Expand, then contract:** a release only adds tables, columns and nullable fields. Removing one is a later release, after nothing reads it.
-- A migration that drops, renames or retypes something fails `npm run check:migrations` unless its statement is marked `-- contract: <what stopped using it, which release>`.
+- A migration that drops, renames or retypes something fails `npm run check:migrations` unless its statement is marked `-- contract: <what stopped using it, which release>`. From 0090 on, so does one that adds a required column without a default, sets `NOT NULL` or drops a constraint on an existing table: the previous build may still be writing to it.
+- The check doesn't see a new unique, check or foreign key constraint on an existing table. Make sure the previous build's writes satisfy it.
 - Rolling back a bad deploy means redeploying the previous build in Railway. That's safe because the database only gained things.
 - If a migration itself is wrong, fix it forward with a new migration. Restore only for data loss.
 
