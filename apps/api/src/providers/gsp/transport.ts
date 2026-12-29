@@ -60,6 +60,8 @@ export interface GspRequest {
   query?: Readonly<Record<string, string>>;
   headers?: Readonly<Record<string, string>>;
   body?: unknown;
+  /** A write sent as PUT instead of POST: the Enriched API's RETSAVE. */
+  method?: 'PUT';
 }
 
 export interface GspTransport {
@@ -111,10 +113,10 @@ export class FetchGspTransport implements GspTransport {
   }
 
   post<T>(request: GspRequest) {
-    return this.call<T>(request, 'POST', GSP_WRITE_TIMEOUT_MS, 422);
+    return this.call<T>(request, request.method ?? 'POST', GSP_WRITE_TIMEOUT_MS, 422);
   }
 
-  private async call<T>(request: GspRequest, method: 'GET' | 'POST', timeoutMs: number, envelopeFailureStatus: number): Promise<GspEnvelope<T>> {
+  private async call<T>(request: GspRequest, method: 'GET' | 'POST' | 'PUT', timeoutMs: number, envelopeFailureStatus: number): Promise<GspEnvelope<T>> {
     const url = new URL(`${request.baseUrl.replace(/\/+$/, '')}${request.path}`);
     for (const [key, value] of Object.entries(request.query ?? {})) url.searchParams.set(key, value);
 

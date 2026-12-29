@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Config } from '../../config';
 import { gspBaseUrl } from '../../config';
 import {
+  PORTAL_OTP_SENT,
   ReturnsError,
   type Ctx,
   type Gstr2bEntry,
@@ -14,6 +15,7 @@ import {
   type TrackedReturn,
 } from '../returns';
 import { baseUrlOf } from './common';
+import { asCode } from './envelope';
 import { GSP_TOKEN_EXPIRY_SKEW_MS } from './constants';
 import { defaultGspTarget, gspApplication, type GspTarget } from './provider-name';
 import { FetchGspTransport, GspAuthError, GspConfigError, GspRequestError, type GspTransport } from './transport';
@@ -21,29 +23,30 @@ import { FetchGspTransport, GspAuthError, GspConfigError, GspRequestError, type 
 /**
  * Adaequare's GST returns ("taxpayer") API, joined onto `TAXATION_GSP_BASE_URL`.
  *
- * **Every route here is unconfirmed.** They follow GSTN's taxpayer API (action names RETSAVE,
- * RETOFFSET, RETSTATUS, RETNEWPTF, RETFILE, RETTRACK, OTPREQUEST, AUTHTOKEN, REFRESHTOKEN, EVCOTP)
- * under Adaequare's `/enriched/gsp/taxpayerapi` wrapper, which does GSTN's payload encryption.
- * Run each against Adaequare's sandbox before filing for anyone (see README.md), and keep
- * GST_FILING_ENABLED off until then.
+ * GSTR-2B, GSTR-1, the return status, the EVC OTP and the return tracker follow Adaequare's Enriched
+ * taxpayer API document and Postman collection: `/enriched/…` routes with the taxpayer's `username`
+ * and `otp` headers, and Adaequare keeps the portal session. The Enriched API has no OTP call: a call
+ * without the `otp` header makes the portal send one to the taxpayer's registered mobile and email,
+ * and answers `errorCode: "RETOTPREQUEST"`.
  *
- * GSTR-2B is the exception: it follows Adaequare's Enriched taxpayer API document and Postman
- * collection (GET2B, with `username` and `otp` headers; Adaequare keeps the portal session). The
- * OTP request is still the unconfirmed OTPREQUEST above: those documents don't say how the
- * Enriched API sends a taxpayer an OTP.
+ * **GSTR-3B's save, set-off, summary and filing and the ledgers are unconfirmed.** They follow GSTN's
+ * taxpayer API (RETSAVE, RETOFFSET, RETSUM, RETFILE, BAL) under `/enriched/gsp/taxpayerapi`. Run each
+ * against Adaequare's sandbox before filing for anyone (see README.md), and keep GST_FILING_ENABLED
+ * off until then.
  */
 const API = '/enriched/gsp/taxpayerapi';
 const PATHS = {
-  authenticate: `${API}/v1.0/authenticate`,
-  /**
-   * GSTR-2B through Adaequare's Enriched API, as its taxpayer API document and Postman collection give
-   * it: GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY with the taxpayer's `username`
-   * and `otp` headers. Adaequare keeps the portal session itself, so no auth-token goes with it.
-   */
+  /** GET2B: GET /enriched/returns/gstr2b?action=GET2B&gstin=…&rtnprd=MMYYYY. */
   gstr2b: '/enriched/returns/gstr2b',
-  gstr1: `${API}/v3.0/returns/gstr1`,
+  /** RETSAVE (PUT), RETSUM (GET) and RETFILE (POST, EVC in the `st`, `pan` and `evcotp` headers). */
+  enrichedGstr1: '/enriched/returns/gstr1',
+  /** RETNEWPTF (POST), with `rtn_typ` and `userrole` headers. */
+  proceed: '/enriched/returns/gstrptf',
+  /** RETSTATUS and RETTRACK, for every return. */
+  enrichedReturns: '/enriched/returns',
+  /** EVCOTP, for every return (form_type R1 or R3B). */
+  evc: '/enriched/authenticate',
   gstr3b: `${API}/v3.0/returns/gstr3b`,
-  returns: `${API}/v1.0/returns`,
   ledgers: `${API}/v1.0/ledgers`,
 } as const;
 
@@ -172,6 +175,9 @@ export function parseGstr2b(json: unknown): Gstr2bResult {
   return { status: 'generated', generatedAt: iso(data.gendt), entries };
 }
 
+/** The portal's reference for a save or proceed, when the answer is more than a sentence. */
+const referenceOf = (res: { reference_id?: string } | string | null | undefined) => (typeof res === 'object' && res?.reference_id ? String(res.reference_id) : '');
+
 /** A portal error code in a message: AUTH4033, RET191106, RET2B1016 (2B not generated yet), RT-EVC-01. */
 const CODES = /\b(AUTH\d+|RET2B\d+|RET\d+|RT-[A-Z0-9-]+)\b/g;
 
@@ -201,7 +207,12 @@ export class AdaequareReturns implements ReturnsProvider {
   }
 
   /** One call: the GSP bearer, the taxpayer's headers, and the portal's failures in our terms. */
-  private async call<T>(method: 'get' | 'post', path: string, gstin: string, opts: { username?: string; authToken?: string; otp?: string; period?: string; query?: Record<string, string>; body?: unknown } = {}): Promise<T> {
+  private async call<T>(
+    method: 'get' | 'post' | 'put',
+    path: string,
+    gstin: string,
+    opts: { username?: string; authToken?: string; otp?: string; period?: string; headers?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {},
+  ): Promise<T> {
     const headers: Record<string, string> = {
       gstin,
       'state-cd': gstin.slice(0, 2),
@@ -210,14 +221,17 @@ export class AdaequareReturns implements ReturnsProvider {
       ...(opts.authToken && { 'auth-token': opts.authToken }),
       ...(opts.otp && { otp: opts.otp }),
       ...(opts.period && { ret_period: opts.period }),
+      ...opts.headers,
     };
     try {
       const request = { baseUrl: baseUrlOf(gspBaseUrl(this.config, this.target)), path, token: await this.token(), headers, query: opts.query, body: opts.body };
-      const envelope = method === 'get' ? await this.transport.get<T>(request) : await this.transport.post<T>(request);
+      const envelope = method === 'get' ? await this.transport.get<T>(request) : await this.transport.post<T>(method === 'put' ? { ...request, method: 'PUT' } : request);
       return (envelope.result ?? (envelope as unknown as { data: T }).data) as T;
     } catch (error) {
       if (error instanceof GspAuthError || error instanceof GspConfigError) throw new ReturnsError('NOT_CONFIGURED', error.message);
       if (error instanceof GspRequestError) {
+        // Before "unavailable": this answer comes with status 500. The portal wants an OTP, and has sent one.
+        if (asCode(error.envelope?.errorCode) === PORTAL_OTP_SENT) throw new ReturnsError('SESSION_EXPIRED', 'The GST portal has sent a new OTP', [PORTAL_OTP_SENT]);
         if (error.isUnavailable) throw new ReturnsError('UNANSWERED', 'No answer from the GST portal');
         const codes = [...new Set(error.message.match(CODES) ?? [])];
         if (codes.some((c) => c.startsWith('AUTH'))) throw new ReturnsError('SESSION_EXPIRED', 'The GST portal session has expired', codes);
@@ -227,8 +241,24 @@ export class AdaequareReturns implements ReturnsProvider {
     }
   }
 
-  async requestOtp(gstin: string, username: string) {
-    await this.call('post', PATHS.authenticate, gstin, { username, body: { action: 'OTPREQUEST', username } });
+  /**
+   * The Enriched API has no OTP call: a GSTR-2B call for last month without the `otp` header makes the
+   * portal send one, and answers RETOTPREQUEST. An answer without it (2B, or "not generated" RET2B…)
+   * means Adaequare still holds an open portal session for this username: no OTP is sent, and that
+   * session is the connection. Its token is blank, so later calls go without an `otp` header too.
+   */
+  async requestOtp(gstin: string, username: string): Promise<PortalSession | null> {
+    const now = this.clock();
+    const period = lastMonth(now);
+    const open: PortalSession = { authToken: '', expiresAt: new Date(now + SESSION_MS), refreshableUntil: new Date(now + REFRESH_MS) };
+    try {
+      await this.call('get', PATHS.gstr2b, gstin, { username, period, query: { action: 'GET2B', gstin, rtnprd: period } });
+      return open;
+    } catch (error) {
+      if (error instanceof ReturnsError && error.portalCodes.includes(PORTAL_OTP_SENT)) return null;
+      if (error instanceof ReturnsError && error.portalCodes.some((c) => c.startsWith('RET2B'))) return open;
+      throw error;
+    }
   }
   /**
    * The Enriched API has no login call: Adaequare opens the portal session from the `username` and
@@ -257,8 +287,13 @@ export class AdaequareReturns implements ReturnsProvider {
     return { ...session, expiresAt: new Date(now + SESSION_MS) };
   }
 
+  /** GSTR-3B's unconfirmed routes: the session as GSTN's `auth-token` header. */
   private auth(ctx: Ctx, period?: string) {
     return { username: ctx.username, authToken: ctx.session.authToken, period };
+  }
+  /** The Enriched API's routes: the OTP the session was opened with, in the `otp` header. */
+  private enriched(ctx: Ctx, period?: string) {
+    return { username: ctx.username, otp: ctx.session.authToken, period };
   }
 
   async getGstr2b(ctx: Ctx, period: string): Promise<Gstr2bResult> {
@@ -274,38 +309,92 @@ export class AdaequareReturns implements ReturnsProvider {
       throw error;
     }
   }
+  /**
+   * GSTR-1: PUT /enriched/returns/gstr1?action=RETSAVE with the GSTR-1 JSON as the body. The document's
+   * answer is only "GSTR1 saved successfully", with no reference: then the reference is blank.
+   */
   async save(ctx: Ctx, returnType: ReturnType, period: string, payload: unknown) {
-    const res = await this.call<{ reference_id?: string }>('post', PATHS[returnType], ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETSAVE', data: payload } });
-    return { referenceId: String(res.reference_id ?? '') };
+    const res =
+      returnType === 'gstr1'
+        ? await this.call<{ reference_id?: string } | string>('put', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), query: { action: 'RETSAVE' }, body: payload })
+        : await this.call<{ reference_id?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETSAVE', data: payload } });
+    return { referenceId: referenceOf(res) };
   }
   async offset(ctx: Ctx, period: string, utilization: unknown) {
     const res = await this.call<{ reference_id?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETOFFSET', data: utilization } });
     return { referenceId: String(res.reference_id ?? '') };
   }
+  /**
+   * GET /enriched/returns?action=RETSTATUS&gstin=…&ret_period=…&ref_id=…. A save that gave no reference
+   * was taken as it was sent (the Enriched API answers "saved successfully"), so there is nothing to ask.
+   * The document's `error_report` is by section ({ b2b: [{ error_msg, error_cd, … }] }); a list is read too.
+   */
   async returnStatus(ctx: Ctx, period: string, referenceId: string): Promise<ReturnStatus> {
-    const res = await this.call<{ status_cd?: string; error_report?: { error_msg?: string }[] }>('get', PATHS.returns, ctx.gstin, { ...this.auth(ctx, period), query: { action: 'RETSTATUS', gstin: ctx.gstin, ret_period: period, ref_id: referenceId } });
+    if (!referenceId) return { status: 'processed' };
+    type Err = { error_msg?: string };
+    const res = await this.call<{ status_cd?: string; error_report?: Err[] | Record<string, Err[] | unknown> }>('get', PATHS.enrichedReturns, ctx.gstin, {
+      ...this.enriched(ctx, period),
+      query: { action: 'RETSTATUS', gstin: ctx.gstin, ret_period: period, ref_id: referenceId },
+    });
     const map: Record<string, ReturnStatus['status']> = { P: 'processed', PE: 'processedWithErrors', IP: 'inProgress', ER: 'error' };
-    return { status: map[res.status_cd ?? ''] ?? 'inProgress', errors: res.error_report?.map((e) => e.error_msg ?? '').filter(Boolean) };
+    const report = res?.error_report;
+    const errors = (Array.isArray(report) ? report : Object.values(report ?? {}).flatMap((v) => (Array.isArray(v) ? (v as Err[]) : [])))
+      .map((e) => e.error_msg ?? '')
+      .filter(Boolean);
+    return { status: map[res?.status_cd ?? ''] ?? 'inProgress', errors: errors.length ? errors : undefined };
   }
+  /**
+   * GSTR-1: GET /enriched/returns/gstr1?action=RETSUM&gstin=…&ret_period=…. The document's answer carries
+   * the totals by section (`sec_sum`), not at the top, so they are added up when the top has none.
+   */
   async summary(ctx: Ctx, returnType: ReturnType, period: string) {
-    const res = await this.call<{ ttl_tax?: number; ttl_txval?: number; chksum?: string }>('get', PATHS[returnType], ctx.gstin, { ...this.auth(ctx, period), query: { action: 'RETSUM', gstin: ctx.gstin, ret_period: period } });
-    return { taxableMinor: r(res.ttl_txval), taxMinor: r(res.ttl_tax), hash: String(res.chksum ?? '') };
+    type Sum = { ttl_tax?: number; ttl_txval?: number; chksum?: string; sec_sum?: { ttl_tax?: number; ttl_txval?: number }[] };
+    const query = { action: 'RETSUM', gstin: ctx.gstin, ret_period: period };
+    const res =
+      returnType === 'gstr1'
+        ? await this.call<Sum>('get', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), query })
+        : await this.call<Sum>('get', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), query });
+    const sections = res?.sec_sum ?? [];
+    const total = (key: 'ttl_tax' | 'ttl_txval') => res?.[key] ?? sections.reduce((a, s) => a + Number(s[key] ?? 0), 0);
+    return { taxableMinor: r(total('ttl_txval')), taxMinor: r(total('ttl_tax')), hash: String(res?.chksum ?? '') };
   }
+  /** POST /enriched/returns/gstrptf?action=RETNEWPTF, `rtn_typ` and `userrole` headers, body { gstin, ret_period }. */
   async proceedToFile(ctx: Ctx, returnType: ReturnType, period: string) {
-    const res = await this.call<{ reference_id?: string }>('post', PATHS[returnType], ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETNEWPTF', data: { gstin: ctx.gstin, ret_period: period } } });
-    return { referenceId: String(res.reference_id ?? '') };
+    const form = returnType.toUpperCase();
+    const res = await this.call<{ reference_id?: string } | string>('post', PATHS.proceed, ctx.gstin, {
+      ...this.enriched(ctx, period),
+      headers: { rtn_typ: form, userrole: form },
+      query: { action: 'RETNEWPTF' },
+      body: { gstin: ctx.gstin, ret_period: period },
+    });
+    return { referenceId: referenceOf(res) };
   }
+  /** GET /enriched/authenticate?action=EVCOTP&gstin=…&pan=…&form_type=R1|R3B, with `st: EVC` and `pan` headers. */
   async requestEvc(ctx: Ctx, returnType: ReturnType, pan: string) {
-    await this.call('get', PATHS.authenticate, ctx.gstin, { ...this.auth(ctx), query: { action: 'EVCOTP', pan, form_type: returnType === 'gstr1' ? 'R1' : 'R3B' } });
+    await this.call('get', PATHS.evc, ctx.gstin, {
+      ...this.enriched(ctx),
+      headers: { st: 'EVC', pan },
+      query: { action: 'EVCOTP', gstin: ctx.gstin, pan, form_type: returnType === 'gstr1' ? 'R1' : 'R3B' },
+    });
   }
+  /**
+   * GSTR-1 by EVC, as the Postman collection's "EVC file": POST /enriched/returns/gstr1?action=RETFILE
+   * with `st: EVC`, `pan` and `evcotp` headers and no body. The document's answer is only "GSTR1 filed
+   * successfully": without an acknowledgement number it is settled from the return tracker.
+   */
   async file(ctx: Ctx, returnType: ReturnType, period: string, pan: string, evcOtp: string, summaryHash: string) {
-    const res = await this.call<{ ack_num?: string }>('post', PATHS[returnType], ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETFILE', data: { chksum: summaryHash }, st: 'EVC', sid: `${pan}|${evcOtp}` } });
-    if (!res.ack_num) throw new ReturnsError('UNANSWERED', 'Filed without an acknowledgement number; check the return status');
-    return { arn: res.ack_num };
+    const res =
+      returnType === 'gstr1'
+        ? await this.call<{ ack_num?: string } | string>('post', PATHS.enrichedGstr1, ctx.gstin, { ...this.enriched(ctx, period), headers: { st: 'EVC', pan, evcotp: evcOtp }, query: { action: 'RETFILE' } })
+        : await this.call<{ ack_num?: string }>('post', PATHS.gstr3b, ctx.gstin, { ...this.auth(ctx, period), body: { action: 'RETFILE', data: { chksum: summaryHash }, st: 'EVC', sid: `${pan}|${evcOtp}` } });
+    const arn = typeof res === 'object' && res ? res.ack_num : undefined;
+    if (!arn) throw new ReturnsError('UNANSWERED', 'Filed without an acknowledgement number; check the return status');
+    return { arn };
   }
+  /** GET /enriched/returns?action=RETTRACK&gstin=…&fy=…. */
   async trackReturns(ctx: Ctx, fy: string): Promise<TrackedReturn[]> {
-    const res = await this.call<{ EFiledlist?: { rtntype?: string; ret_prd?: string; status?: string; arn?: string; dof?: string }[] }>('get', PATHS.returns, ctx.gstin, { ...this.auth(ctx), query: { action: 'RETTRACK', gstin: ctx.gstin, fy } });
-    return (res.EFiledlist ?? [])
+    const res = await this.call<{ EFiledlist?: { rtntype?: string; ret_prd?: string; status?: string; arn?: string; dof?: string }[] }>('get', PATHS.enrichedReturns, ctx.gstin, { ...this.enriched(ctx), query: { action: 'RETTRACK', gstin: ctx.gstin, fy } });
+    return (res?.EFiledlist ?? [])
       .filter((x) => x.rtntype === 'GSTR1' || x.rtntype === 'GSTR3B')
       .map((x) => ({
         returnType: x.rtntype === 'GSTR1' ? ('gstr1' as const) : ('gstr3b' as const),

@@ -16,6 +16,8 @@ import { Fab } from '@esmart/ui/components/Fab';
 import { Segmented } from '@esmart/ui/components/Field';
 import { Sheet } from '@esmart/ui/components/Sheet';
 import { useBaseCurrency, useCanOpen } from '../../../store/selectors';
+import { STOCK_ACTIONS } from '../../../navigation/hubs';
+import { appHref } from '../../../navigation/menu';
 import { unitShortName } from '@esmart/core/data/masters';
 import { LoadFailed } from '../../../features/company/LoadFailed';
 import { useAppStore } from '../../../store/appStore';
@@ -62,10 +64,7 @@ export default function InventoryTab() {
   };
   const newActions = [
     { label: tr('common:quickAction.addItem'), icon: 'tag-plus-outline' as const, route: '/(app)/catalog/items/new' },
-    { label: tr('nav:title.stockAdjustment'), icon: 'tune' as const, route: '/(app)/inventory/adjust' },
-    { label: tr('nav:title.branchTransfer'), icon: 'swap-horizontal' as const, route: '/(app)/inventory/transfer' },
-    { label: tr('inventory:hub.setOpeningStock'), icon: 'database-import-outline' as const, route: '/(app)/inventory/opening-stock' },
-    { label: tr('inventory:hub.scanBarcode'), icon: 'barcode-scan' as const, route: '/(app)/inventory/scan' },
+    ...STOCK_ACTIONS.map((a) => ({ label: tr(a.labelKey), icon: a.icon, route: appHref(a.route) })),
     { label: tr('nav:title.stockMovements'), icon: 'format-list-bulleted' as const, route: '/(app)/inventory/movements' },
   ]
     // Only what this plan and these modules can open, as Home's sheet does.

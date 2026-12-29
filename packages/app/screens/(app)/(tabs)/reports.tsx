@@ -21,6 +21,7 @@ import { money, type Money } from '@esmart/core/lib/money';
 import { formatMoney, formatPercent } from '@esmart/core/lib/format';
 import { SHOW_SCROLLBAR, useBreakpoint } from '@esmart/ui/theme/breakpoints';
 import { focusRing, type WebPressState } from '@esmart/ui/theme/interaction';
+import { REPORTS } from '../../../navigation/hubs';
 
 type ReportLink = {
   key: string;
@@ -28,34 +29,6 @@ type ReportLink = {
   description: string;
   icon: IconName;
 };
-
-/** Each report's route key, its catalogue entry under `reports:report`, and its icon. */
-const REPORTS: {
-  key: string;
-  id: 'salesSummary' | 'purchaseSummary' | 'expenseSummary' | 'receivables' | 'payables' | 'stock' | 'taxSummary' | 'payments' | 'advances' | 'profit' | 'tdsRegister' | 'tdsPayable' | 'tdsReceivable' | 'tds26q' | 'tdsChallans' | 'tcsRegister' | 'tcsPayable' | 'msmePayables';
-  icon: ReportLink['icon'];
-  /** Listed under "TDS & TCS" rather than with the rest. */
-  tax?: boolean;
-}[] = [
-  { key: 'sales-summary', id: 'salesSummary', icon: 'trending-up' },
-  { key: 'purchase-summary', id: 'purchaseSummary', icon: 'cart-outline' },
-  { key: 'expense-summary', id: 'expenseSummary', icon: 'receipt-text-outline' },
-  { key: 'receivables', id: 'receivables', icon: 'clock-alert-outline' },
-  { key: 'payables', id: 'payables', icon: 'file-clock-outline' },
-  { key: 'stock', id: 'stock', icon: 'warehouse' },
-  { key: 'tax-summary', id: 'taxSummary', icon: 'percent-outline' },
-  { key: 'payments', id: 'payments', icon: 'cash-sync' },
-  { key: 'advances', id: 'advances', icon: 'cash-clock' },
-  { key: 'profit', id: 'profit', icon: 'chart-line' },
-  { key: 'msme-payables', id: 'msmePayables', icon: 'timer-sand' },
-  { key: 'tds-register', id: 'tdsRegister', icon: 'bank-minus', tax: true },
-  { key: 'tds-payable', id: 'tdsPayable', icon: 'bank-outline', tax: true },
-  { key: 'tds-receivable', id: 'tdsReceivable', icon: 'bank-plus', tax: true },
-  { key: 'tds-26q', id: 'tds26q', icon: 'file-table-outline', tax: true },
-  { key: 'tds-challans', id: 'tdsChallans', icon: 'bank-transfer-out', tax: true },
-  { key: 'tcs-register', id: 'tcsRegister', icon: 'cash-plus', tax: true },
-  { key: 'tcs-payable', id: 'tcsPayable', icon: 'cash-lock', tax: true },
-];
 
 export default function ReportsTab() {
   const t = useTheme();

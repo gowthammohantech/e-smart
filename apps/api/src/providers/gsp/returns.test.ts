@@ -109,8 +109,11 @@ describe('Adaequare returns', () => {
     const gsp = new AdaequareReturns(config(), transport);
     const saved = await gsp.save(ctx, 'gstr1', '092026', { b2b: [] });
     expect(saved.referenceId).toBe('REF1');
-    expect(calls[0].request.path).toBe('/enriched/gsp/taxpayerapi/v3.0/returns/gstr1');
-    expect(calls[0].request.headers).toMatchObject({ gstin: ctx.gstin, 'state-cd': '27', username: 'vertex', 'auth-token': 'tok', ret_period: '092026' });
+    expect(calls[0].request.method).toBe('PUT');
+    expect(calls[0].request.path).toBe('/enriched/returns/gstr1');
+    expect(calls[0].request.query).toEqual({ action: 'RETSAVE' });
+    expect(calls[0].request.body).toEqual({ b2b: [] });
+    expect(calls[0].request.headers).toMatchObject({ gstin: ctx.gstin, 'state-cd': '27', username: 'vertex', otp: 'tok', ret_period: '092026' });
     expect(calls[0].request.token).toBe('bearer');
   });
 
