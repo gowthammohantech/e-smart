@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -105,6 +105,11 @@ function PauseBox({ paused, importing }: { paused: Paused; importing: boolean })
 }
 
 export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping, paused }: { mode: 'check' | 'import' | 'verify'; steps: RunStep[]; index: number; modal?: boolean; rows?: { done: number; total: number }; onStop?: () => void; stopping?: boolean; paused?: Paused }) {
+  // A long list scrolls inside the panel: the sheet being worked on is kept in view.
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('li.now')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+  }, [index]);
   const importing = mode === 'import';
   if (mode === 'verify') {
     // After an import: the source and Smart are counted again, record by record, before anything is said.
@@ -154,7 +159,7 @@ export function RunPanel({ mode, steps, index, modal, rows, onStop, stopping, pa
           <span className="muted small">{stopping ? 'Stopping after the rows already on their way…' : importing ? 'Please keep this window open. Nothing is lost if it takes a while.' : 'Nothing is saved while checking.'}</span>
         </div>
       </div>
-      <ul className="runsteps">
+      <ul className="runsteps" ref={list}>
         {steps.map((s, i) => {
           const state = i < index ? 'done' : i === index ? 'now' : 'wait';
           return (

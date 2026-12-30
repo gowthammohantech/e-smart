@@ -17,6 +17,7 @@ import tally from '../assets/sources/tally.png';
 import vyapar from '../assets/sources/vyapar.png';
 import xero from '../assets/sources/xero.svg';
 import zoho from '../assets/sources/zoho.svg';
+import { fileProviderFor } from '../providers/registry';
 
 export type Source = {
   id: string;
@@ -39,6 +40,12 @@ export type Source = {
   /** Shown big at the top of the list rather than in the grid. */
   featured?: boolean;
 };
+
+/**
+ * Whether a source can be used now: marked available here, or a platform whose exported files have a converter in
+ * `providers/registry.ts`. Adding a converter is all it takes to open a platform; this list is not edited for it.
+ */
+export const isAvailable = (s: Source): boolean => s.status === 'available' || (s.kind === 'file' && !!fileProviderFor(s.id));
 
 export const SOURCES: Source[] = [
   { id: 'excel', name: 'Excel or CSV file', blurb: 'Coming from any software, or just have a spreadsheet? Use our template, or bring your own file. We match the columns for you.', icon: 'sheet', status: 'available', kind: 'file', featured: true },

@@ -16,7 +16,10 @@ import { DataScreen } from './screens/DataScreen';
 import { FindingsScreen } from './screens/FindingsScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { DoneScreen } from './screens/DoneScreen';
-import { countSource } from './lib/connect';
+import { countSource, extractSource } from './lib/connect';
+import { fileProviderFor } from './providers/registry';
+import type { ProviderFile } from './providers/types';
+import { ProviderFileScreen } from './screens/ProviderFileScreen';
 import { retryFailed, type Reconciliation } from './lib/reconcile';
 
 type StepInfo = { id: Step; label: string; hint: string };
@@ -37,6 +40,8 @@ const STEPS: StepInfo[] = [
  */
 function stepsFor(source: Source | undefined): StepInfo[] {
   if (!source) return STEPS;
+  // A platform whose exported files have a converter: its files, then what was found in them.
+  if (source.kind === 'file' && fileProviderFor(source.id)) return STEPS.map((s) => (s.id === 'data' ? { ...s, hint: `Your ${source.name} files` } : s));
   if (source.kind === 'connector') {
     return STEPS.flatMap((s) => (s.id === 'data' ? [{ id: 'connect' as const, label: 'Connect', hint: `Link your ${source.name} account` }, { ...s, hint: 'Choose what to bring' }] : [s]));
   }
@@ -55,10 +60,13 @@ export function App() {
   // Nothing is chosen until the person picks a source, and picking again starts clean.
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
+  // The files brought for a platform read through its converter, once chosen.
+  const [providerFiles, setProviderFiles] = useState<ProviderFile[] | null>(null);
   const [, bump] = useState(0);
 
   const source = SOURCES.find((s) => s.id === sourceId);
   const connector = source?.kind === 'connector' ? CONNECTORS[source.id] : undefined;
+  const fileProvider = source?.kind === 'file' ? fileProviderFor(source.id) : undefined;
   const steps = stepsFor(step === 'source' ? undefined : source);
   // Where the person goes once a business is chosen: to connect their old account, or to bring a file.
   const afterBusiness: Step = connector ? 'connect' : 'data';
@@ -76,6 +84,7 @@ export function App() {
     setAccount(null);
     setBusiness(null);
     setConnection(null);
+    setProviderFiles(null);
     setPlans([]);
     setResults([]);
     setRecon(null);
@@ -158,6 +167,7 @@ export function App() {
             onPick={(id) => {
               setSourceId(id);
               setConnection(null);
+              setProviderFiles(null);
               setPlans([]);
               setStep('account');
             }}
@@ -165,6 +175,7 @@ export function App() {
               setAccount(null);
               setBusiness(null);
               setConnection(null);
+              setProviderFiles(null);
               bump((n) => n + 1);
             }}
           />
@@ -174,6 +185,7 @@ export function App() {
             onBack={() => {
               setSourceId(null);
               setConnection(null);
+              setProviderFiles(null);
               setPlans([]);
               setStep('source');
             }}
@@ -181,6 +193,7 @@ export function App() {
               setAccount(a);
               setBusiness(null);
               setConnection(null);
+              setProviderFiles(null);
               // A business just created here is already the one to use; anyone else picks theirs.
               if (!businessId) return setStep('company');
               loadBusiness(businessId, { withChart: false })
@@ -198,7 +211,10 @@ export function App() {
             onBack={() => setStep('account')}
             onPicked={(b) => {
               // What an old account was read for is read for one business, so another business reads it again.
-              if (b.id !== business?.id) setConnection(null);
+              if (b.id !== business?.id) {
+                setConnection(null);
+                setProviderFiles(null);
+              }
               setBusiness(b);
               setStep(afterBusiness);
             }}
@@ -218,9 +234,11 @@ export function App() {
         )}
         {step === 'data' && business && connector && connection && (
           <FindingsScreen
-            def={connector}
+            title={connector.title}
+            who={connection.name}
+            loadKey={connection.id}
+            load={(onProgress) => extractSource(business.id, connector.source, connection.id, onProgress)}
             business={business}
-            connection={connection}
             onBack={() => setStep('connect')}
             onReady={(p) => {
               setPlans(p);
@@ -228,7 +246,26 @@ export function App() {
             }}
           />
         )}
-        {step === 'data' && business && !connector && (
+        {step === 'data' && business && fileProvider && !providerFiles && (
+          <ProviderFileScreen provider={fileProvider} business={business} onBack={() => setStep('company')} onFiles={setProviderFiles} />
+        )}
+        {step === 'data' && business && fileProvider && providerFiles && (
+          <FindingsScreen
+            title={fileProvider.title}
+            who={providerFiles.map((f) => f.name).join(', ')}
+            loadKey={providerFiles.map((f) => `${f.name}:${f.data.length}`).join('|')}
+            load={() => fileProvider.convert(providerFiles, { businessName: business.name })}
+            readingNote="This takes a few seconds. Your files are only read; nothing in them is changed."
+            emptyHint="If you expected some, go back and check you chose the right files."
+            business={business}
+            onBack={() => setProviderFiles(null)}
+            onReady={(p) => {
+              setPlans(p);
+              setStep('review');
+            }}
+          />
+        )}
+        {step === 'data' && business && !connector && !fileProvider && (
           <DataScreen
             business={business}
             onBack={() => setStep('company')}
@@ -243,7 +280,7 @@ export function App() {
             business={business}
             plans={plans}
             setPlans={setPlans}
-            from={connector ? source?.name : undefined}
+            from={connector || fileProvider ? source?.name : undefined}
             onBack={() => setStep('data')}
             recount={recount}
             onDone={(r, rec) => {
@@ -263,11 +300,12 @@ export function App() {
               setResults(again.imported);
               setRecon(again.recon);
             }}
-            from={connector ? source?.name : undefined}
+            from={connector || fileProvider ? source?.name : undefined}
             onAnother={() => {
               setPlans([]);
               setResults([]);
               setRecon(null);
+              setProviderFiles(null);
               setStep('data');
             }}
           />

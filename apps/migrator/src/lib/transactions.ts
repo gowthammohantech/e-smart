@@ -231,7 +231,7 @@ function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' 
         else if (tax !== undefined && !taxByRate(ctx, tax)) here(`GST ${tax}% isn’t set up. Use one of: ${ctx.taxCategories.map((c) => `${c.rate}%`).join(', ')}, or add ${tax}% in Smart under Settings, Tax rates, and import again`);
         const unitRaw = get(row, mapping, 'unit');
         const unit = unitRaw ? unitCodeOf(unitRaw) : undefined;
-        if (unitRaw && !unit) here(`Unit "${unitRaw}" isn’t recognised. Use a unit like NOS, KGS, LTR or MTR`);
+        if (unitRaw && !unit) here(`Unit "${unitRaw}" isn’t recognised. Use a GST unit code like NOS, PCS, KGS, MTR or MLT`);
         const hsn = get(row, mapping, 'hsnCode').replace(/\s/g, '');
         if (hsn && !/^\d{4}(\d{2}){0,2}$/.test(hsn)) here(`HSN/SAC "${hsn}" should be 4, 6 or 8 digits`);
         if (name && q && price && Number(q) > 0 && Number(price) >= 0) {
@@ -250,9 +250,15 @@ function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' 
       });
 
       const out: Parsed = { records: [], errors: [] };
+      // Each row by its sheet line, made once: finding a document's first row is then one look, not a search of the sheet.
+      const rowAt = new Map<number, string[]>();
+      for (const r of clean) {
+        const at = lineOf.get(r) ?? 0;
+        if (!rowAt.has(at)) rowAt.set(at, r);
+      }
       for (const d of drafts.values()) {
         if (!d.problems.length && d.date && d.items.length) {
-          const base = clean.find((r) => (lineOf.get(r) ?? 0) === d.lines[0]);
+          const base = rowAt.get(d.lines[0]);
           const dueDate = base && get(base, mapping, 'dueDate') ? toIsoDate(get(base, mapping, 'dueDate')) : undefined;
           out.records.push({
             line: d.lines[0],
@@ -270,8 +276,10 @@ function docEntity(cfg: { id: 'sales' | 'purchases' | 'quotes' | 'salesReturns' 
     },
     async send(values, dryRun, env): Promise<SendResult> {
       const recs = values as DocRecord[];
-      // What the business has, read side by side: none of these waits on another.
-      const [parties, items, inBooks] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId), documentChecker(env.companyId, cfg.kind)]);
+      // What the business has, read side by side: none of these waits on another. The documents already there are
+      // listed for the check, which says so on the review; the import sends only what the check accepted, and the
+      // server leaves out any that came in since by the same rule, so it does not list them all again.
+      const [parties, items, inBooks] = await Promise.all([loadParties(env.companyId), loadItems(env.companyId), dryRun ? documentChecker(env.companyId, cfg.kind) : Promise.resolve(async () => false)]);
       const status = !draftOnly && env.options.save === 'issue' ? 'issued' : 'draft';
       const itemBy = new Map<string, ItemRef>();
       for (const i of items) {
@@ -477,12 +485,33 @@ const methodOf = (raw: string) => (raw ? (METHOD_WORDS.find(([re]) => re.test(no
 /** How many records go to the server in one call. */
 const PER_CALL = 100;
 /**
- * Drafts go more to a call: the server writes them together, a hundred to a transaction, so a bigger call is the same
- * writes with fewer round trips. An issued document is written on its own either way, so those keep `PER_CALL`.
+ * Documents go more to a call: the server writes drafts together, a hundred to a transaction, and an issued one on
+ * its own whatever the size of the call, so a bigger call is the same writes with fewer round trips. Payments and
+ * expenses keep `PER_CALL`: each call of theirs is one transaction over the accounts they move.
  */
-export const DRAFTS_PER_CALL = 250;
-/** The batch size for these records: drafts only, more to a call; anything else, `PER_CALL`. */
-export const perCall = (kind: Kind, todo: { body: unknown }[]) => (kind === 'documents' && todo.length > 0 && todo.every((p) => (p.body as { status?: string }).status === 'draft') ? DRAFTS_PER_CALL : PER_CALL);
+export const DOCUMENTS_PER_CALL = 250;
+/** Kept for what reads it: drafts go `DOCUMENTS_PER_CALL` to a call. */
+export const DRAFTS_PER_CALL = DOCUMENTS_PER_CALL;
+const allDrafts = (todo: { body: unknown }[]) => todo.length > 0 && todo.every((p) => (p.body as { status?: string }).status === 'draft');
+/** Batches of drafts sent side by side. Anything that takes a number, moves stock or money goes one batch at a time, in order. */
+export const DRAFTS_ALONGSIDE = 3;
+/**
+ * How many batches go at once: drafts side by side only when no two of them are the same document (the same party and
+ * original number), so the server's "already there" can never depend on which batch came first; anything else, one.
+ */
+export function alongsideFor(kind: Kind, todo: { body: unknown }[]): number {
+  if (kind !== 'documents' || !allDrafts(todo)) return 1;
+  const seen = new Set<string>();
+  for (const p of todo) {
+    const b = p.body as { partyId?: string; reference?: string; supplierDocNumber?: string };
+    const key = `${b.partyId ?? ''}|${norm(b.reference ?? b.supplierDocNumber ?? '')}`;
+    if (seen.has(key)) return 1;
+    seen.add(key);
+  }
+  return DRAFTS_ALONGSIDE;
+}
+/** The batch size for these records: documents, more to a call; payments and expenses, `PER_CALL`. */
+export const perCall = (kind: Kind, todo: { body: unknown }[]) => (kind === 'documents' && todo.length > 0 ? DOCUMENTS_PER_CALL : PER_CALL);
 export type Kind = 'documents' | 'payments' | 'expenses';
 const ROUTES: Record<Kind, string> = {
   documents: '/companies/{companyId}/documents/import',
@@ -506,6 +535,7 @@ async function saveMany(kind: Kind, companyId: string, todo: { index: number; bo
       return shape(res.data as never);
     },
     perCall(kind, todo),
+    alongsideFor(kind, todo),
   );
   for (const r of sent.results) {
     const mine = todo[r.index];
@@ -656,8 +686,9 @@ export const PAYMENTS: Entity = {
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as PaymentRecord[];
     const dates = recs.map((r) => r.date).sort();
-    // What the business has, read side by side: none of these waits on another.
-    const [parties, accounts, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), dates.length ? loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
+    // What the business has, read side by side. The payments already there are counted for the check; the import
+    // sends what the check accepted, and the server leaves out any that came in since, by the same count.
+    const [parties, accounts, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), dryRun && dates.length ? loadPaymentCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
     const results: Outcome[] = [];
     const against = new Map<number, PaymentRecord['against']>();
     const todo: { index: number; body: Record<string, unknown> }[] = [];
@@ -815,8 +846,9 @@ export const EXPENSES: Entity = {
   async send(values, dryRun, env): Promise<SendResult> {
     const recs = values as ExpenseRecord[];
     const dates = recs.map((r) => r.date).sort();
-    // What the business has, read side by side: none of these waits on another.
-    const [parties, accounts, categories, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), loadCategories(env.companyId), dates.length ? loadExpenseCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
+    // What the business has, read side by side. The expenses already there are counted for the check; the import
+    // sends what the check accepted, and the server leaves out any that came in since, by the same count.
+    const [parties, accounts, categories, inBooks] = await Promise.all([loadParties(env.companyId), loadAccounts(env.companyId), loadCategories(env.companyId), dryRun && dates.length ? loadExpenseCounts(env.companyId, dates[0], dates[dates.length - 1]) : Promise.resolve(new Map<string, number>())]);
     const categoryId = new Map(categories.map((c) => [norm(c.name), c.id]));
     const results: Outcome[] = [];
     const todo: { index: number; rec: ExpenseRecord; account: AccountRef; method: string }[] = [];
@@ -1087,13 +1119,13 @@ export const JOURNALS: Entity = {
     const results: Outcome[] = [];
     let todo = all.map((j, index) => ({ j, index }));
     if (all.some(waiting)) {
+      // The accounts this file adds, as Smart knows them now: after the import has added them, they are checked like any other.
+      const keys = await chartNow(env.companyId);
+      todo = todo.map(({ j, index }) => ({ index, j: { ...j, lines: j.lines.map((l) => ({ ...l, account: l.account.startsWith(PENDING) ? (keys.get(l.account.slice(PENDING.length)) ?? l.account) : l.account })) } }));
       if (dryRun) {
-        // The accounts this same file adds are not in Smart yet to be checked against; the import finds them.
+        // A check before the import: an account the file adds is not in Smart yet to be checked against; the import adds it first.
         for (const t of todo.filter((x) => waiting(x.j))) results[t.index] = { index: t.index, status: 'created' };
         todo = todo.filter((x) => !waiting(x.j));
-      } else {
-        const keys = await chartNow(env.companyId);
-        todo = todo.map(({ j, index }) => ({ index, j: { ...j, lines: j.lines.map((l) => ({ ...l, account: l.account.startsWith(PENDING) ? (keys.get(l.account.slice(PENDING.length)) ?? l.account) : l.account })) } }));
       }
     }
     const sent = await inChunks(

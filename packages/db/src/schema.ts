@@ -1702,6 +1702,7 @@ export const expenses = pgTable("expenses", {
 	index("expenses_company_id_date_idx").using("btree", table.companyId.asc().nullsLast(), table.date.asc().nullsLast()),
 	uniqueIndex("expenses_company_id_number_idx").using("btree", table.companyId.asc().nullsLast(), table.number.asc().nullsLast()),
 	index("expenses_next_recurrence_date_idx").using("btree", table.nextRecurrenceDate.asc().nullsLast()),
+	index("expenses_account_id_idx").using("btree", table.accountId.asc().nullsLast()),
 	foreignKey({
 			columns: [table.companyId],
 			foreignColumns: [companies.id],

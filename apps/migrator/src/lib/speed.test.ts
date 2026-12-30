@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetLookups } from './lookups';
-import { DRAFTS_PER_CALL, perCall, SALES } from './transactions';
+import { alongsideFor, DRAFTS_PER_CALL, perCall, SALES } from './transactions';
 import type { Env } from './kit';
 
 /**
@@ -45,23 +45,27 @@ beforeEach(() => {
   forgetLookups();
 });
 
-describe('bigger calls for drafts change nothing but the number of calls', () => {
-  it('drafts go 250 to a call; anything issued, and payments and expenses, stay at 100', () => {
+describe('bigger calls, and drafts side by side, change nothing but the number of calls', () => {
+  it('documents go 250 to a call; payments and expenses stay at 100; only drafts go side by side, and only when no two are the same document', () => {
     expect(DRAFTS_PER_CALL).toBe(250);
     expect(perCall('documents', [{ body: { status: 'draft' } }, { body: { status: 'draft' } }])).toBe(250);
-    expect(perCall('documents', [{ body: { status: 'draft' } }, { body: { status: 'issued' } }])).toBe(100);
+    expect(perCall('documents', [{ body: { status: 'draft' } }, { body: { status: 'issued' } }])).toBe(250);
+    expect(alongsideFor('documents', [{ body: { status: 'draft', partyId: 'p1', reference: 'A' } }, { body: { status: 'draft', partyId: 'p1', reference: 'B' } }])).toBe(3);
+    expect(alongsideFor('documents', [{ body: { status: 'draft', partyId: 'p1', reference: 'A-1' } }, { body: { status: 'draft', partyId: 'p1', reference: 'a 1' } }])).toBe(1);
+    expect(alongsideFor('documents', [{ body: { status: 'issued', partyId: 'p1', reference: 'A' } }])).toBe(1);
+    expect(alongsideFor('payments', [{ body: {} }])).toBe(1);
     expect(perCall('payments', [{ body: {} }])).toBe(100);
     expect(perCall('expenses', [{ body: {} }])).toBe(100);
     expect(perCall('documents', [])).toBe(100);
   });
 
-  it('600 drafts in 3 calls give every row the same outcome as 600 issued in 6 calls', async () => {
+  it('600 drafts in 3 calls side by side give every row the same outcome as 600 issued in 3 calls one after another', async () => {
     const drafts = await SALES.send(invoices(600), false, env('draft'));
-    expect(batches).toEqual([250, 250, 100]);
+    expect([...batches].sort((a, b) => b - a)).toEqual([250, 250, 100]);
     batches.length = 0;
     forgetLookups();
     const issued = await SALES.send(invoices(600), false, env('issue'));
-    expect(batches).toEqual([100, 100, 100, 100, 100, 100]);
+    expect(batches).toEqual([250, 250, 100]);
 
     expect(drafts.results).toEqual(issued.results);
     expect({ created: drafts.created, skipped: drafts.skipped, invalid: drafts.invalid }).toEqual({ created: issued.created, skipped: issued.skipped, invalid: issued.invalid });

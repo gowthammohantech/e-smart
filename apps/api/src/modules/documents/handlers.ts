@@ -159,6 +159,9 @@ async function alreadyImported(
   return repeats;
 }
 
+/** Kinds that stand alone: none is made against another document, so preparing one reads nothing another saved changes. */
+const STANDALONE_KINDS = new Set<DocumentKind>(['invoice', 'purchaseBill', 'quote', 'salesOrder', 'purchaseOrder', 'proforma', 'delivery', 'goodsReceipt']);
+
 /** Everything made from any of `ids`, from it alone or merged with others. */
 async function madeFromAny(db: DbOrTx, companyId: string, ids: string[]): Promise<MadeRow[]> {
   if (!ids.length) return [];
@@ -387,9 +390,10 @@ export async function insertDocument(
   f: DocFields,
   lines: LineInput[],
   status: DocStatus,
-  extra: { attachmentIds?: string[]; snapshotRates?: boolean; action?: string; overrideCreditLimit?: boolean; mergedSourceIds?: string[] } = {},
+  extra: { attachmentIds?: string[]; snapshotRates?: boolean; action?: string; overrideCreditLimit?: boolean; mergedSourceIds?: string[]; prepared?: Prepared } = {},
 ) {
-  const prepared = await prepareDocument(ctx.db, ctx.company, f, lines, { snapshotRates: extra.snapshotRates ?? true });
+  // A bulk import has prepared it already, with the same rates, just before; nothing it read has changed since.
+  const prepared = extra.prepared ?? (await prepareDocument(ctx.db, ctx.company, f, lines, { snapshotRates: extra.snapshotRates ?? true }));
   if (!branchVisible(ctx.user, prepared.columns.branchId)) throw invalid('branchId', 'You cannot create documents in this branch');
   const draftStatus = requestedStatus(f.kind, 'draft') as DocStatus;
   const row = await ctx.db.transaction(async (tx) => {
@@ -786,9 +790,12 @@ export const documentsHandlers = defineHandlers({
     const batch = ready.filter(together);
     const alone = ready.filter((r) => !together(r));
 
+    // A document that refers to no other (not a return, a note, a copy or an expense recovered on it) reads nothing a
+    // document saved before it in this batch could change: what step 1 prepared is what preparing it again would give.
+    const standalone = (r: Ready) => STANDALONE_KINDS.has(r.f.kind) && !r.f.sourceDocumentId && !r.f.returnDocumentId && !r.lines.some((l) => l.expenseId);
     const one = async (r: Ready) => {
       try {
-        const row = await insertDocument(ctx, r.f, r.lines, r.status, { attachmentIds: r.body.attachmentIds, overrideCreditLimit: r.body.overrideCreditLimit });
+        const row = await insertDocument(ctx, r.f, r.lines, r.status, { attachmentIds: r.body.attachmentIds, overrideCreditLimit: r.body.overrideCreditLimit, ...(standalone(r) && { prepared: r.prepared }) });
         results.push({ index: r.index, status: 'created', id: row.id, number: row.number });
       } catch (err) {
         results.push({ index: r.index, status: 'invalid', issues: issuesOf(err) });

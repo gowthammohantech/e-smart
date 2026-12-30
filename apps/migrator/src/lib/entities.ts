@@ -202,18 +202,23 @@ export const ITEMS: Entity = {
     const pending = (r: unknown) => String((r as { taxCategoryId?: string }).taxCategoryId ?? '').startsWith(PENDING_RATE);
     const results: Outcome[] = [];
     let todo = values.map((row, index) => ({ row, index }));
+    // The rate, once Smart has it: after the import has added it, or when the business had it all along.
+    const realRate = (row: unknown) => {
+      const rate = Number(String((row as { taxCategoryId: string }).taxCategoryId).slice(PENDING_RATE.length));
+      return env.ctx.taxCategories.find((c) => Number(c.rate) === rate && !String(c.id).startsWith(PENDING_RATE));
+    };
     if (values.some(pending)) {
-      if (dryRun) {
-        for (const t of todo.filter((x) => pending(x.row))) results[t.index] = { index: t.index, status: 'created' };
-        todo = todo.filter((x) => !pending(x.row));
-      } else {
-        todo = todo.map(({ row, index }) => {
-          if (!pending(row)) return { row, index };
-          const rate = Number(String((row as { taxCategoryId: string }).taxCategoryId).slice(PENDING_RATE.length));
-          const real = env.ctx.taxCategories.find((c) => Number(c.rate) === rate);
-          return { row: real ? { ...(row as object), taxCategoryId: real.id } : row, index };
-        });
-      }
+      todo = todo.flatMap(({ row, index }) => {
+        if (!pending(row)) return [{ row, index }];
+        const real = realRate(row);
+        if (real) return [{ row: { ...(row as object), taxCategoryId: real.id }, index }];
+        // A check before the import: the rate is not in Smart yet to be checked against, and the import adds it first.
+        if (dryRun) {
+          results[index] = { index, status: 'created' };
+          return [];
+        }
+        return [{ row, index }];
+      });
     }
     const sent = await inChunks(todo.map((t) => t.row), async (rows, key) => {
       const { data, error } = await api().POST('/companies/{companyId}/items/import', { params: { path: { companyId: env.companyId } }, body: { rows: rows as never, dryRun }, ...keyed(key) });

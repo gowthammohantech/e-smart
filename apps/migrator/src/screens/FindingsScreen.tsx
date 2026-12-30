@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ENTITY_ICON, Icon, type IconName } from '../components/Icon';
 import { errorMessage } from '../lib/api';
-import { extractSource, type Dataset, type Findings, type ReadProgress } from '../lib/connect';
-import type { ConnectorDef } from '../lib/connectors';
+import type { Dataset, Findings, ReadProgress } from '../lib/connect';
 import { canBring, defaultPicks, plansFromFindings, recordsChosen, targetOf, type Picks } from '../lib/findings';
-import type { Business, Connection, SheetPlan } from '../types';
+import type { Business, SheetPlan } from '../types';
 
 /** The icon for a kind of record: its own, else the kind of data it becomes, else a plain page. */
 const ICONS: Record<string, IconName> = { customers: 'users', suppliers: 'users', items: 'box', invoices: 'receipt', purchaseBills: 'cart', salesReturns: 'receipt', quotations: 'receipt', purchaseOrders: 'cart', paymentsMade: 'wallet', receipts: 'wallet', bankAccounts: 'scale', transporters: 'users' };
@@ -18,7 +17,31 @@ const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString(
  * way (an old invoice as an opening balance or as a normal invoice) chooses where it goes. Every record can be
  * looked over here. Continuing hands the review step the same sheet plans a spreadsheet would.
  */
-export function FindingsScreen({ def, business, connection, onBack, onReady }: { def: ConnectorDef; business: Business; connection: Connection; onBack: () => void; onReady: (plans: SheetPlan[]) => void }) {
+export function FindingsScreen({
+  title,
+  who,
+  loadKey,
+  load,
+  readingNote = 'This takes a few seconds. We only read; nothing in your old account is changed.',
+  emptyHint = 'If you expected some, go back and check you connected the right account.',
+  business,
+  onBack,
+  onReady,
+}: {
+  /** The platform, in a sentence: "Elixir Books". */
+  title: string;
+  /** What was read there: the connected account's business, or the files brought. */
+  who: string;
+  /** Changes when what is read changes (another account, other files), so it is read again. */
+  loadKey: string;
+  /** Reads what was found: a connected platform asks the server, a file's converter reads the files. */
+  load: (onProgress: (p: ReadProgress) => void) => Promise<Findings>;
+  readingNote?: string;
+  emptyHint?: string;
+  business: Business;
+  onBack: () => void;
+  onReady: (plans: SheetPlan[]) => void;
+}) {
   const [findings, setFindings] = useState<Findings | null>(null);
   const [picks, setPicks] = useState<Picks>({});
   const [error, setError] = useState('');
@@ -31,7 +54,7 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
     setFindings(null);
     setError('');
     setReading(null);
-    extractSource(business.id, def.source, connection.id, (p) => live && setReading(p))
+    load((p) => live && setReading(p))
       .then((f) => {
         if (!live) return;
         setFindings(f);
@@ -41,16 +64,17 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
     return () => {
       live = false;
     };
-  }, [business.id, def.source, connection.id, attempt]);
+    // `load` is made afresh on every render by whoever shows this screen; what is read is named by `loadKey`.
+  }, [business.id, loadKey, attempt]);
 
   const header = (
     <header className="data-head">
       <div className="stack tight">
-        <h1>{findings ? 'Here’s what we found' : `Reading your ${def.title} data`}</h1>
+        <h1>{findings ? 'Here’s what we found' : `Reading your ${title} data`}</h1>
         <p className="lead">
           {findings
-            ? `This is what ${connection.name.toLowerCase().includes(def.title.toLowerCase()) ? connection.name : `${connection.name} in ${def.title}`} has that ${business.name} can use. Choose what to bring over. Nothing is saved until you have reviewed it.`
-            : 'This takes a few seconds. We only read; nothing in your old account is changed.'}
+            ? `This is what ${who.toLowerCase().includes(title.toLowerCase()) ? who : `${who} in ${title}`} has that ${business.name} can use. Choose what to bring over. Nothing is saved until you have reviewed it.`
+            : readingNote}
         </p>
       </div>
       <div className="bizchip">
@@ -59,8 +83,8 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
         </span>
         <span className="who">
           <small>Reading from</small>
-          <strong title={`${def.title} · ${connection.name}`}>
-            {def.title} · {connection.name}
+          <strong title={`${title} · ${who}`}>
+            {title} · {who}
           </strong>
         </span>
         <button className="btn link small" onClick={onBack}>
@@ -94,7 +118,7 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
       <div className="stack" aria-busy="true">
         {header}
         <p className="muted row" role="status">
-          <span className="spinner" /> {reading ? `Reading ${reading.title.toLowerCase()}: ${reading.done.toLocaleString('en-IN')} of ${reading.total.toLocaleString('en-IN')}…` : `Reading your ${def.title} data…`}
+          <span className="spinner" /> {reading ? `Reading ${reading.title.toLowerCase()}: ${reading.done.toLocaleString('en-IN')} of ${reading.total.toLocaleString('en-IN')}…` : `Reading your ${title} data…`}
         </p>
         <div className="kpis">
           {[0, 1, 2].map((i) => (
@@ -128,7 +152,9 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
       {nothing && (
         <div className="notice info" role="status">
           <Icon name="info" size={18} />
-          <span>We didn’t find any customers, items or invoices in {connection.name}. If you expected some, go back and check you connected the right account.</span>
+          <span>
+            We didn’t find any customers, items or invoices in {who}. {emptyHint}
+          </span>
         </div>
       )}
 
@@ -173,7 +199,7 @@ export function FindingsScreen({ def, business, connection, onBack, onReady }: {
         <button className="btn" onClick={onBack}>
           <Icon name="back" size={16} /> Back
         </button>
-        <button className="btn primary big" disabled={chosen === 0} onClick={() => onReady(plansFromFindings(def.title, findings.datasets, picks, business.ctx))}>
+        <button className="btn primary big" disabled={chosen === 0} onClick={() => onReady(plansFromFindings(title, findings.datasets, picks, business.ctx))}>
           Review {chosen ? count(chosen, 'record') : 'what you chose'} <Icon name="next" size={16} />
         </button>
         <span className="muted small">You see every problem before anything is saved.</span>

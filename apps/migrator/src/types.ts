@@ -24,7 +24,7 @@ export type SheetPlan = {
 };
 
 /** What happened to one sheet's rows. */
-export type PlanResult = { plan: SheetPlan; parsed: Parsed; sent: SendResult };
+export type PlanResult = { plan: SheetPlan; parsed: Parsed; sent: SendResult; /** How long sending this sheet took, in milliseconds. */ ms?: number };
 
 export type Step = 'source' | 'account' | 'company' | 'connect' | 'data' | 'review' | 'done';
 
