@@ -9,8 +9,13 @@ import { FieldBox, WEB_INPUT_RESET, webFocusHalo } from './Field';
 import type { SelectOption } from './pickers/SelectSheet';
 
 const WEB = Platform.OS === 'web';
-/** Enough to find by typing; more only slows the list down. */
-const SHOWN = 60;
+/**
+ * The most rows the list draws: a whole chart of accounts scrolls, A to Z, without typing; past this
+ * (a very long list of contacts) typing narrows it.
+ */
+const SHOWN = 500;
+/** On the web, a press inside the list or on the chevron keeps the cursor in the field, so the list stays open and a pick isn't lost to a blur. */
+const KEEP_FOCUS = WEB ? ({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object) : null;
 
 /**
  * A field you type into to pick from a list, the list dropping down under it as you type: an
@@ -65,14 +70,21 @@ export function Combobox({
   }, [current?.label]);
 
   useEffect(() => () => void (blurTimer.current && clearTimeout(blurTimer.current)), []);
+  // What was typed and the row it highlights, as they are when the blur's timer fires.
+  const pendingRef = useRef<SelectOption | undefined>(undefined);
 
   const matches = useMemo(() => {
     const q = typed ? text.trim().toLowerCase() : '';
-    const hit = q ? options.filter((o) => !o.disabled && (o.label.toLowerCase().includes(q) || (o.description ?? '').toLowerCase().includes(q))) : options.filter((o) => !o.disabled);
-    // Names that start with what's typed come first.
-    if (q) hit.sort((a, b) => Number(!a.label.toLowerCase().startsWith(q)) - Number(!b.label.toLowerCase().startsWith(q)));
+    const hit = options.filter((o) => !o.disabled && (!q || [o.label, o.description, o.keywords].some((s) => (s ?? '').toLowerCase().includes(q))));
+    // A to Z, as a ledger list reads; with something typed, the names that start with it come first.
+    const starts = (o: SelectOption) => (q && !o.label.toLowerCase().startsWith(q) ? 1 : 0);
+    hit.sort((a, b) => starts(a) - starts(b) || a.label.localeCompare(b.label));
     return hit.slice(0, SHOWN);
   }, [options, text, typed]);
+
+  useEffect(() => {
+    pendingRef.current = open && typed ? matches[active] : undefined;
+  });
 
   const reset = () => {
     setOpen(false);
@@ -142,11 +154,18 @@ export function Combobox({
             setActive(Math.max(0, matches.findIndex((o) => o.value === value)));
             setOpen(true);
           }}
-          // A click on the list blurs the field first: wait a moment so the click lands.
+          // Leaving the field after typing takes the highlighted match, as Tab does ("Ren", then a click
+          // on the amount, picks Rent); left without typing, it stays as it was.
           onBlur={() => {
             setFocused(false);
-            blurTimer.current = setTimeout(reset, 150);
+            blurTimer.current = setTimeout(() => {
+              const pick = pendingRef.current;
+              if (pick) choose(pick);
+              else reset();
+            }, 150);
           }}
+          // A click on the field while the cursor is already in it (after a pick, or Escape) opens the list again.
+          {...(WEB ? ({ onClick: () => setOpen(true) } as object) : null)}
           onKeyPress={onKeyPress as never}
           selectTextOnFocus
           autoFocus={autoFocus}
@@ -159,13 +178,28 @@ export function Combobox({
           aria-autocomplete="list"
           style={{ flex: 1, minWidth: 0, color: t.c.text, fontSize: t.fontSize.body, paddingVertical: t.spacing.sm, ...WEB_INPUT_RESET }}
         />
-        <Icon name="chevron-down" size={16} color={t.c.muted} />
+        {/* The chevron opens and closes the list. */}
+        <Pressable
+          onPress={() => {
+            if (open) return reset();
+            input.current?.focus();
+            setOpen(true);
+          }}
+          accessible={false}
+          focusable={false}
+          tabIndex={-1}
+          hitSlop={8}
+          {...KEEP_FOCUS}
+        >
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={t.c.muted} />
+        </Pressable>
       </FieldBox>
       {open ? (
         <View
           id={listId}
           // RN's roles leave out listbox; react-native-web passes it through.
           {...({ role: 'listbox' } as object)}
+          {...KEEP_FOCUS}
           style={[
             {
               position: 'absolute',
@@ -195,8 +229,9 @@ export function Combobox({
                   key={o.value}
                   role="option"
                   aria-selected={o.value === value}
-                  // Before the field's blur, so the pick isn't lost to it.
-                  onPressIn={() => choose(o)}
+                  // On the press, not its start, so a finger scrolling the list on a touch screen picks nothing;
+                  // the field keeps its focus meanwhile (KEEP_FOCUS on the list), so the pick isn't lost to a blur.
+                  onPress={() => choose(o)}
                   {...(WEB ? ({ onMouseEnter: () => setActive(i) } as object) : null)}
                   style={{
                     flexDirection: 'row',

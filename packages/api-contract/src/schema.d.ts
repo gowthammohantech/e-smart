@@ -6333,6 +6333,13 @@ export interface components {
             /** @description On a GST set-off journal, the return period (MMYYYY) it sets off */
             readonly gstPeriod?: string;
             /**
+             * @description On a contra: how the money moved between the two accounts
+             * @enum {string}
+             */
+            transferType?: "deposit" | "withdrawal" | "neft" | "rtgs" | "imps" | "cheque" | "upi";
+            /** @description On a contra: the bank's transaction number (UTR, cheque number), optional */
+            transactionId?: string;
+            /**
              * @description Omitted on create means posted; omitted on save keeps it. A posted voucher cannot go back to draft.
              * @enum {string}
              */

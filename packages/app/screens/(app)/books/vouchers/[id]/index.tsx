@@ -97,6 +97,11 @@ export default function VoucherDetail() {
               {voucher.reference}
             </Text>
           ) : null}
+          {voucher.transferType || voucher.transactionId ? (
+            <Text variant="caption" tone="muted">
+              {[voucher.transferType && `${tr('books:transfer.type')}: ${tr(`books:transfer.types.${voucher.transferType}`)}`, voucher.transactionId && `${tr('books:transfer.transactionId')}: ${voucher.transactionId}`].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
         </Card>
         <Card style={{ gap: t.spacing.md }}>
           {/* As in a ledger: debits and credits each in their own column, totalled underneath. */}

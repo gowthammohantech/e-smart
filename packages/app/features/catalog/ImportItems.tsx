@@ -46,14 +46,14 @@ const ITEM_COLUMNS: [field: ItemImportField, header: string][] = [
   ['description', 'Description'],
 ];
 /**
- * The sample's records: goods in the units most sheets use (Nos, Kgs, Ltrs) at different GST rates,
+ * The sample's records: goods in the units most sheets use (Nos, Kgs, Cans) at different GST rates,
  * and a service under its SAC, with no stock (a service always bills in Nos). Each imports as it stands.
  * Written as spreadsheet rows in ITEM_COLUMNS order: sample cell values, in English like the headers.
  */
 const SAMPLE_ROWS: string[][] = [
   ['Ball Bearing 6203', 'BRG-6203', 'Goods', 'Nos', '250', '180', '18', '84821011', '8901234567890', '40', '10', 'Deep groove ball bearing'],
   ['Basmati Rice', 'RICE-BAS', 'Goods', 'Kgs', '95', '78', '5', '10063020', '8901234567906', '250', '50', 'Long grain, loose'],
-  ['Engine Oil 20W-40', 'OIL-2040', 'Goods', 'Ltrs', '420', '340', '18', '27101980', '', '24', '6', ''],
+  ['Engine Oil 20W-40', 'OIL-2040', 'Goods', 'Cans', '420', '340', '18', '27101980', '', '24', '6', ''],
   ['Machine Servicing', 'SRV-001', 'Service', 'Nos', '800', '', '18', '998719', '', '', '', 'Labour, per visit'],
 ];
 const SAMPLE_ITEMS: Partial<Record<ItemImportField, string>>[] = SAMPLE_ROWS.map((row) =>

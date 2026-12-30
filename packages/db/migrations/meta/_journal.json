@@ -650,7 +650,14 @@
       "idx": 92,
       "version": "7",
       "when": 1796500000000,
-      "tag": "0092_expense_account_index",
+      "tag": "0092_contra_transfer_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796600000000,
+      "tag": "0093_expense_account_index",
       "breakpoints": true
     }
   ]

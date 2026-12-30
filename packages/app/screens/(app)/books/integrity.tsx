@@ -4,6 +4,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Badge } from '@esmart/ui/components/Badge';
 import { Card } from '@esmart/ui/components/Card';
 import { ListRow } from '@esmart/ui/components/ListRow';
+import { Text } from '@esmart/ui/components/Text';
 import { formatMoney } from '@esmart/core/lib/format';
 import { formatDate } from '@esmart/core/lib/date';
 import { money } from '@esmart/core/lib/money';
@@ -74,6 +75,10 @@ export default function IntegrityScreen() {
           value={tr('books:integrity.asOf', { date: formatDate(res.asOf) })}
           tone={failed.length ? 'bad' : 'good'}
         />
+        {/* What this screen is for: it checks, it doesn't stop anything. */}
+        <Text variant="small" tone="muted">
+          {tr('books:integrity.about')}
+        </Text>
         <Card padded={false}>
           {res.checks.map((c, i) => (
             <ListRow

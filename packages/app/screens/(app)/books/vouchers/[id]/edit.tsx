@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { EmptyState } from '@esmart/ui/components/EmptyState';
 import { VoucherForm } from '../../../../../features/books/VoucherForm';
+import { TransferForm, isSimpleTransfer } from '../../../../../features/books/TransferForm';
 import { useVouchers } from '../../../../../store/books';
 import { useVoucherRecord } from '../../../../../remote/queries';
 import { LoadingView } from '../../../../../components/LoadingView';
@@ -20,7 +21,12 @@ export default function EditVoucher() {
   return (
     <>
       <Stack.Screen options={{ title: voucher.status === 'draft' ? tr('books:vouchers.draftTitle') : voucher.number }} />
-      <VoucherForm voucher={voucher} onSaved={() => goBack(`/(app)/books/vouchers/${voucher.id}`)} />
+      {/* A contra from one account to another opens in the transfer form it was made in; any other on the grid. */}
+      {isSimpleTransfer(voucher) ? (
+        <TransferForm voucher={voucher} onSaved={() => goBack(`/(app)/books/vouchers/${voucher.id}`)} />
+      ) : (
+        <VoucherForm voucher={voucher} onSaved={() => goBack(`/(app)/books/vouchers/${voucher.id}`)} />
+      )}
     </>
   );
 }

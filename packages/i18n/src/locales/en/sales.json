@@ -789,7 +789,23 @@
     "mergeIntoDelivery_other": "Merge {{count}} into one delivery challan",
     "oneParty": "Pick orders of one customer: a delivery challan goes to one customer",
     "openOnly": "Only finalised orders not yet delivered can go on a delivery challan",
-    "cantMerge": "These orders can’t go on one delivery challan: one is already delivered, or they differ in currency"
+    "cantMerge": "These orders can’t go on one delivery challan: one is already delivered, or they differ in currency",
+    "list": {
+      "purchaseOrder": {
+        "mergeInto_one": "Create Goods Receipt",
+        "mergeInto_other": "Merge {{count}} into 1 Goods Receipt",
+        "oneParty": "Pick orders of one supplier: a goods receipt comes from one supplier",
+        "openOnly": "Only confirmed purchase orders not yet fully received can go on a goods receipt",
+        "cantMerge": "These orders can’t go on one goods receipt: one is already received, or they differ in currency"
+      },
+      "goodsReceipt": {
+        "mergeInto_one": "Create Purchase Bill",
+        "mergeInto_other": "Merge {{count}} into 1 Purchase Bill",
+        "oneParty": "Pick goods receipts of one supplier: a bill comes from one supplier",
+        "openOnly": "Only received goods receipts not yet billed can go on a bill",
+        "cantMerge": "These goods receipts can’t go on one bill: one is already billed, or they differ in currency"
+      }
+    }
   },
   "returnPicker": {
     "salesHint": "Pick the invoice being returned. Its lines are copied into the return, where you can reduce quantities or remove lines.",

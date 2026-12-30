@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { IconName } from '@esmart/ui/components/Icon';
 import { canOpen, type Module } from '@esmart/core/domain/plan';
 import type { PlanTier } from '@esmart/core/types';
-import { useDisabledModules, usePlan } from '../store/selectors';
+import { useDisabledModules, useModuleSet, usePlan } from '../store/selectors';
 import { MENU, SETTINGS, TOOLS, appHref, section, sectionPath, type SettingsGroupKey } from './menu';
+import { BOOKS_LINKS, REPORTS, STOCK_ACTIONS } from './hubs';
 import type { TabName } from './tabs';
 import { useSectionLabel } from './sectionLabel';
 
@@ -49,14 +50,16 @@ export type AppPage = {
  * page, in menu order.
  */
 export function useAppPages(): AppPage[] {
-  const { t: tr } = useTranslation(['nav']);
+  const { t: tr } = useTranslation(['nav', 'books', 'reports', 'inventory']);
   const sectionLabel = useSectionLabel();
   const plan = usePlan();
   const disabled = useDisabledModules();
+  const full = useModuleSet() === 'full';
 
   return useMemo(() => {
     const list: AppPage[] = [];
-    const add = (page: AppPage) => canOpen(plan, page.route, disabled) && list.push({ ...page, route: appHref(page.route) });
+    // A page a hub lists that the menu has too (Cost Centres) is found once.
+    const add = (page: AppPage) => canOpen(plan, page.route, disabled) && !list.some((p) => p.route === appHref(page.route)) && list.push({ ...page, route: appHref(page.route) });
 
     MENU.filter((s) => s.name !== 'more').forEach((s) => {
       const name = sectionLabel(s.name);
@@ -74,6 +77,17 @@ export function useAppPages(): AppPage[] {
       );
     });
 
+    // The pages inside the hubs, under the hub they sit in: "Trial Balance · Books", "Sales Summary · Reports".
+    const books = tr('books:hub.title');
+    BOOKS_LINKS.forEach((l) => add({ key: l.route, title: tr(`books:hub.${l.key}`), subtitle: books, icon: l.icon, route: l.route }));
+    const reports = sectionLabel('reports');
+    // As the hub shows them: the TDS and TCS reports only in the full version.
+    REPORTS.filter((r) => full || !r.tax).forEach((r) =>
+      add({ key: `/reports/${r.key}`, title: tr(`reports:report.${r.id}.title`), subtitle: reports, icon: r.icon, route: `/reports/${r.key}` }),
+    );
+    const stock = sectionLabel('inventory');
+    STOCK_ACTIONS.forEach((a) => add({ key: a.route, title: tr(a.labelKey), subtitle: stock, icon: a.icon, route: a.route }));
+
     const tools = tr('nav:more.group.tools');
     TOOLS.forEach((p) => add({ key: p.route, title: tr(p.labelKey as 'nav:title.invoices'), subtitle: tools, icon: p.icon, route: p.route }));
 
@@ -85,7 +99,7 @@ export function useAppPages(): AppPage[] {
     });
 
     return list;
-  }, [tr, sectionLabel, plan, disabled]);
+  }, [tr, sectionLabel, plan, disabled, full]);
 }
 
 /** Pages whose name matches, then pages in a matching section ("sales" finds the Sales pages). */

@@ -5,9 +5,9 @@ import { defineHandlers } from '../../context';
 import { ApiError } from '../../http/errors';
 import { track } from '../../analytics/track';
 import { recordChange } from '../../lib/audit';
-import { encrypt } from '../../lib/crypto';
+import type { PortalSession } from '../../providers/returns';
 import { claimMatched, decide, fetchGstr2b, importGstr2b, reconciliation } from './gstr2b';
-import { assertCompanyGstin, companyGstins, portalContext, returnsFailure, sessionWire } from './portal';
+import { assertCompanyGstin, companyGstins, portalContext, returnsFailure, savePortalSession, sessionWire, type PortalCtx } from './portal';
 
 const S = schema.gstPortalSessions;
 const R = schema.gstReturns;
@@ -36,8 +36,9 @@ export const gstPortalHandlers = defineHandlers({
     if (row?.otpRequestedAt && ctx.now.getTime() - row.otpRequestedAt.getTime() < OTP_GAP_MS) {
       throw new ApiError(429, 'OTP_TOO_SOON', 'Wait a minute before asking for another OTP');
     }
+    let open: PortalSession | null;
     try {
-      await ctx.deps.providers.returns.requestOtp(gstin, username.trim());
+      open = await ctx.deps.providers.returns.requestOtp(gstin, username.trim());
     } catch (error) {
       returnsFailure(error);
     }
@@ -45,6 +46,12 @@ export const gstPortalHandlers = defineHandlers({
       .insert(S)
       .values({ companyId: ctx.company.id, gstin, username: username.trim(), otpRequestedAt: ctx.now, updatedAt: ctx.now })
       .onConflictDoUpdate({ target: [S.companyId, S.gstin], set: { username: username.trim(), otpRequestedAt: ctx.now, updatedAt: ctx.now } });
+    // The GSP still holds an open portal session for this username: no OTP was sent, and that session
+    // connects the GSTIN now. The screen reloads and finds it connected.
+    if (open) {
+      await savePortalSession(ctx.db, ctx.company.id, gstin, open, ctx.user.id, ctx.deps.config.CREDENTIALS_KEY, ctx.now);
+      await recordChange(ctx.db, ctx.user, { companyId: ctx.company.id, action: 'connected to the GST portal', entityType: 'company', entityId: ctx.company.id, entityLabel: gstin, version: ctx.company.version });
+    }
     ctx.reply.code(202);
     return undefined;
   },
@@ -60,11 +67,7 @@ export const gstPortalHandlers = defineHandlers({
     } catch (error) {
       returnsFailure(error);
     }
-    const [saved] = await ctx.db
-      .update(S)
-      .set({ authTokenEncrypted: encrypt(session.authToken, ctx.deps.config.CREDENTIALS_KEY), expiresAt: session.expiresAt, refreshableUntil: session.refreshableUntil, otpRequestedAt: null, connectedBy: ctx.user.id, updatedAt: ctx.now })
-      .where(and(eq(S.companyId, ctx.company.id), eq(S.gstin, gstin)))
-      .returning();
+    const saved = await savePortalSession(ctx.db, ctx.company.id, gstin, session, ctx.user.id, ctx.deps.config.CREDENTIALS_KEY, ctx.now);
     await recordChange(ctx.db, ctx.user, { companyId: ctx.company.id, action: 'connected to the GST portal', entityType: 'company', entityId: ctx.company.id, entityLabel: gstin, version: ctx.company.version });
     return sessionWire(saved, gstin, ctx.now);
   },
@@ -87,16 +90,19 @@ export const gstPortalHandlers = defineHandlers({
     // The portal knows of returns filed elsewhere (on the portal itself, or another app).
     let portal = false;
     for (const gstin of gstins) {
+      let pctx: PortalCtx | undefined;
       try {
-        const pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
+        pctx = await portalContext(ctx.db, ctx.deps, ctx.company, gstin);
         for (const t of await ctx.deps.providers.returns.trackReturns(pctx, ctx.query.fy)) {
           const key = `${gstin}|${t.returnType}|${t.period}`;
           const mine = out.get(key);
           if (!mine || (t.status === 'filed' && mine.status !== 'filed')) out.set(key, { ...mine, gstin, returnType: t.returnType, period: t.period, status: t.status, arn: t.arn, filedOn: t.filedOn });
         }
         portal = true;
-      } catch {
-        // Not connected, or the portal didn't answer: what's recorded here stands.
+      } catch (error) {
+        // Not connected, or the portal didn't answer: what's recorded here stands. A session the
+        // portal ended is forgotten.
+        await pctx?.end(error);
       }
     }
     const order = (p: string) => periods.indexOf(p);

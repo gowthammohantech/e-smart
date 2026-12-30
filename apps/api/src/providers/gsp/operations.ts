@@ -19,6 +19,7 @@ const OPERATIONS: [RegExp, string][] = [
   [/extendvalidity/, 'Extend e-way bill validity'],
   [/canewb/, 'Cancel e-way bill'],
   [/returns\/gstr2b/, 'GSTR-2B'],
+  [/returns\/gstrptf/, 'Proceed to file'],
   [/returns\/gstr1/, 'GSTR-1'],
   [/returns\/gstr3b/, 'GSTR-3B'],
   [/\/ledgers/, 'Electronic ledgers'],

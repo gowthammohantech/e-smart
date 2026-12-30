@@ -60,6 +60,8 @@ const TA_LATIN_ALLOWLIST = new RegExp(
     'PIN',
     // A GST challan's identifiers, as printed on PMT-06.
     'CPIN|CIN|BRN',
+    // India's bank transfer systems, by the names banks print in every language.
+    'NEFT|RTGS|IMPS',
   ].join('|')})$`,
 );
 
