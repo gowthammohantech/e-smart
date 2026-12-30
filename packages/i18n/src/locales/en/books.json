@@ -724,7 +724,7 @@
     "to": "To account",
     "pickAccount": "Pick a cash or bank account",
     "amount": "Amount",
-    "referenceHint": "A cheque, UTR or slip number.",
+    "referenceHint": "Your own reference, such as a deposit slip number.",
     "recent": "Recent transfers",
     "allContras": "All Contra Vouchers",
     "none": "No transfers yet.",
@@ -733,6 +733,19 @@
     "pickBoth": "Pick both accounts",
     "same": "Pick two different accounts",
     "noAmount": "Enter the amount moved",
-    "defaultNarration": "Transfer from {{from}} to {{to}}"
+    "defaultNarration": "Transfer from {{from}} to {{to}}",
+    "type": "Transfer Type",
+    "pickType": "Pick the transfer type",
+    "transactionId": "Transaction ID",
+    "transactionIdHint": "The UTR, cheque number or bank transaction number. Optional.",
+    "types": {
+      "deposit": "Deposit",
+      "withdrawal": "Withdrawal",
+      "neft": "NEFT",
+      "rtgs": "RTGS",
+      "imps": "IMPS",
+      "cheque": "Cheque",
+      "upi": "UPI"
+    }
   }
 }

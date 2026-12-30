@@ -17,7 +17,8 @@ import { formatDate, nowISO, today } from '@esmart/core/lib/date';
 import { formatMoney } from '@esmart/core/lib/format';
 import { fromMajor, money, toMajor } from '@esmart/core/lib/money';
 import { uid } from '@esmart/core/lib/id';
-import type { Voucher } from '@esmart/core/types';
+import { defaultTransferType, TRANSFER_TYPES } from '@esmart/core/domain/ledger/voucherRules';
+import type { TransferType, Voucher } from '@esmart/core/types';
 import { CardRowsSkeleton } from '../../components/ScreenSkeleton';
 import { useDirty } from '../../components/useDirty';
 import { useServerSave } from '../../components/useServerSave';
@@ -75,13 +76,18 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
   const [date, setDate] = useState(voucher?.date ?? today());
   const [reference, setReference] = useState(voucher?.reference ?? '');
   const [narration, setNarration] = useState(voucher?.narration ?? '');
-  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  // Picked by hand, or (until then) worked out from the two accounts.
+  const [typePicked, setTypePicked] = useState<TransferType | undefined>(voucher?.transferType);
+  const [transactionId, setTransactionId] = useState(voucher?.transactionId ?? '');
+  const [picking, setPicking] = useState<'from' | 'to' | 'type' | null>(null);
 
   const minor = fromMajor(amount || '0', baseCurrency).minor;
   const nameOf = (id?: string) => accounts.find((a) => a.id === id)?.name;
+  const typeOf = (id?: string) => accounts.find((a) => a.id === id)?.type;
+  const transferType = typePicked ?? defaultTransferType(typeOf(from), typeOf(to));
   const problem = !from || !to ? tr('books:transfer.pickBoth') : from === to ? tr('books:transfer.same') : minor <= 0 ? tr('books:transfer.noAmount') : null;
   // A contra being edited is saved again only once something on it has changed.
-  const changed = useDirty([from, to, amount, date, reference, narration], voucher?.id ?? null);
+  const changed = useDirty([from, to, amount, date, reference, narration, transferType, transactionId], voucher?.id ?? null);
   const unchanged = !!voucher && !changed;
   // What the narration reads when left empty, shown in its place so it can be kept or changed.
   const defaultNarration = from && to && from !== to ? tr('books:transfer.defaultNarration', { from: nameOf(from), to: nameOf(to) }) : undefined;
@@ -97,6 +103,8 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
       status: 'posted',
       date,
       reference: reference.trim() || undefined,
+      transferType,
+      transactionId: transactionId.trim() || undefined,
       narration: narration.trim() || defaultNarration,
       lines: [
         { account: `${PAY}${to}`, debit: money(minor, baseCurrency), credit: money(0, baseCurrency) },
@@ -113,10 +121,12 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
     }
     setAmount('');
     setReference('');
+    setTransactionId('');
     setNarration('');
     void recent.refetch();
   };
 
+  const typeOptions = TRANSFER_TYPES.map((k) => ({ value: k, label: tr(`books:transfer.types.${k}`) }));
   const options = accounts.map((a) => ({ value: a.id, label: a.name, description: tr(a.type === 'cash' ? 'books:group.cashInHand' : 'books:group.bankAccounts'), ...inactiveChoice(tr, a) }));
   const rows = recent.rows.slice(0, 10);
 
@@ -127,10 +137,14 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
           <Text variant="small" tone="muted">
             {tr('books:transfer.hint')}
           </Text>
-          {/* From and to side by side on a desktop, then the amount, date and reference on one row. */}
+          {/* From and to side by side on a desktop, then how it moved, then the amount, date and reference on one row. */}
           <FieldRow>
             <PickerField label={tr('books:transfer.from')} value={nameOf(from)} placeholder={tr('books:transfer.pickAccount')} onPress={() => setPicking('from')} icon="bank-outline" required />
             <PickerField label={tr('books:transfer.to')} value={nameOf(to)} placeholder={tr('books:transfer.pickAccount')} onPress={() => setPicking('to')} icon="bank-outline" required />
+          </FieldRow>
+          <FieldRow>
+            <PickerField label={tr('books:transfer.type')} value={transferType ? tr(`books:transfer.types.${transferType}`) : undefined} placeholder={tr('books:transfer.pickType')} onPress={() => setPicking('type')} icon="swap-horizontal" />
+            <TextField label={tr('books:transfer.transactionId')} value={transactionId} onChangeText={setTransactionId} hint={tr('books:transfer.transactionIdHint')} icon="identifier" maxLength={100} autoCapitalize="characters" />
           </FieldRow>
           <FieldRow>
             <AmountField label={tr('books:transfer.amount')} value={amount} onChangeValue={setAmount} currency={baseCurrency} required />
@@ -161,7 +175,7 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
                       <ListRow
                         key={v.id}
                         title={`${name(vOut?.account)} → ${name(vIn?.account)}`}
-                        subtitle={[v.number, formatDate(v.date), v.reference].filter(Boolean).join(' · ')}
+                        subtitle={[v.number, formatDate(v.date), v.transferType && tr(`books:transfer.types.${v.transferType}`), v.transactionId ?? v.reference].filter(Boolean).join(' · ')}
                         right={
                           <Text variant="small" weight="600">
                             {formatMoney(vIn?.debit ?? money(0, baseCurrency))}
@@ -189,7 +203,15 @@ export function TransferForm({ voucher, onSaved }: { voucher?: Voucher; onSaved?
         </View>
       </FormContainer>
       <SelectSheet
-        visible={!!picking}
+        visible={picking === 'type'}
+        onClose={() => setPicking(null)}
+        title={tr('books:transfer.pickType')}
+        options={typeOptions}
+        value={transferType}
+        onSelect={(k) => setTypePicked(k as TransferType)}
+      />
+      <SelectSheet
+        visible={picking === 'from' || picking === 'to'}
         onClose={() => setPicking(null)}
         title={tr('books:transfer.pickAccount')}
         options={options.filter((o) => o.value !== (picking === 'from' ? to : from))}

@@ -204,6 +204,8 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
       challan: challanGiven ? { bsrCode, serial, depositedOn } : undefined,
       // A GST challan is entered on its own screen; edited here, it keeps its deposit details.
       gstChallan: voucher?.gstChallan,
+      // A contra's transfer type and transaction ID are entered on the transfer form; edited here, it keeps them.
+      ...(kind === 'contra' && { transferType: voucher?.transferType, transactionId: voucher?.transactionId }),
       lines: filled.map((l) => ({
         account: l.account,
         debit: money(l.side === 'dr' ? minor(l.amount) : 0, baseCurrency),

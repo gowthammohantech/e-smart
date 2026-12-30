@@ -1019,9 +1019,9 @@ export const documentsHandlers = defineHandlers({
               row.mergedSourceIds.length ? inArray(D.id, row.mergedSourceIds) : undefined,
               // A return's credit note, and a credit note's return.
               eq(D.returnDocumentId, row.id),
-              // An invoice's debit notes' own credit notes: what settled the account the invoice heads.
-              row.kind === 'invoice'
-                ? inArray(D.sourceDocumentId, ctx.db.select({ id: DN.id }).from(DN).where(and(eq(DN.sourceDocumentId, row.id), eq(DN.kind, 'debitNote'))))
+              // An invoice's (or a bill's) debit notes' own credit notes: what settled the account it heads.
+              row.kind === 'invoice' || row.kind === 'purchaseBill'
+                ? inArray(D.sourceDocumentId, ctx.db.select({ id: DN.id }).from(DN).where(and(eq(DN.sourceDocumentId, row.id), eq(DN.kind, row.kind === 'invoice' ? 'debitNote' : 'supplierDebitNote'))))
                 : undefined,
               row.returnDocumentId ? eq(D.id, row.returnDocumentId) : undefined,
             ),

@@ -90,6 +90,8 @@ import { calculateLine } from '@esmart/core/domain/lineCalc';
 
 /** Sales documents of goods on their way to the customer: they show where those go. */
 const SHIPS_GOODS: DocumentKind[] = ['invoice', 'proforma', 'quote', 'salesOrder', 'delivery'];
+/** The debit notes an invoice or a bill heads: their dues and what settled them read as part of its own account. */
+const DEBIT_NOTE_OF: Partial<Record<DocumentKind, DocumentKind>> = { invoice: 'debitNote', purchaseBill: 'supplierDebitNote' };
 
 export function DocumentDetail({ document: doc }: { document: BusinessDocument }) {
   useRefreshOnFocus();
@@ -265,11 +267,13 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
   // What settled it, part by part, for the bar: the notes raised against it (live ones), direct notes
   // applied to it, and payments as the rest of what is no longer owed. A debit note is owed on its own, so
   // it has no part here.
-  // On an invoice the account it heads counts: the invoice and its debit notes, what settled either of them
-  // (credit notes against the invoice or against its debit notes) and what they still owe together.
+  // On an invoice or a bill the account it heads counts: it and its debit notes (a customer's, or the
+  // supplier's on a bill), what settled either of them (credit notes against it or against its debit notes)
+  // and what they still owe together.
+  const debitKind = DEBIT_NOTE_OF[doc.kind];
   const liveLinked = (record?.linkedDocuments ?? []).filter((d) => !!d.status && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status));
-  const debitBilled = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + ((d.grandTotal as Money | undefined)?.minor ?? 0), 0) : 0;
-  const debitOwed = doc.kind === 'invoice' ? liveLinked.filter((d) => d.kind === 'debitNote').reduce((a, d) => a + Math.max(0, (d.outstanding as Money | undefined)?.minor ?? 0), 0) : 0;
+  const debitBilled = debitKind ? liveLinked.filter((d) => d.kind === debitKind).reduce((a, d) => a + ((d.grandTotal as Money | undefined)?.minor ?? 0), 0) : 0;
+  const debitOwed = debitKind ? liveLinked.filter((d) => d.kind === debitKind).reduce((a, d) => a + Math.max(0, (d.outstanding as Money | undefined)?.minor ?? 0), 0) : 0;
   const settlement = useMemo(() => {
     const live = (status?: string) => !!status && !['draft', 'requested', 'cancelled', 'rejected'].includes(status);
     const madeFrom = record?.linkedDocuments ?? allDocuments.filter((d) => d.sourceDocumentId === doc.id).map((d) => ({ kind: d.kind, status: d.status, grandTotal: d.totals.grandTotal }));
@@ -283,7 +287,7 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
     const settled = Math.max(0, doc.totals.grandTotal.minor + debitBilled - outstanding.minor - debitOwed);
     // Payments count first, at what they settle here: a note raised after the invoice was paid in full
     // settled none of it (it is held for the customer, shown on the note), so it takes only what is left.
-    const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => d.kind === 'debitNote' && live(d.status) && d.id).map((d) => d.id!)]);
+    const heads = new Set([doc.id, ...(record?.linkedDocuments ?? []).filter((d) => !!debitKind && d.kind === debitKind && live(d.status) && d.id).map((d) => d.id!)]);
     const allocated =
       (record?.payments ?? relatedPayments)
         .flatMap((p) => p.allocations ?? [])
@@ -299,11 +303,11 @@ export function DocumentDetail({ document: doc }: { document: BusinessDocument }
       credited: money(credited, doc.currency),
       creditCount: credits.length + applied.length,
     };
-  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed, receivable]);
-  // Debit notes raised on this invoice: what they still owe adds to the outstanding shown here, a part
-  // of its own in the bar, and Record payment takes them along, ticked in full beside the invoice.
+  }, [record, allDocuments, doc.id, doc.totals.grandTotal.minor, doc.currency, outstanding.minor, relatedPayments, debitBilled, debitOwed, debitKind, receivable]);
+  // Debit notes raised on this invoice or bill: what they still owe adds to the outstanding shown here, a
+  // part of its own in the bar, and Record payment (Pay supplier) takes them along, ticked in full beside it.
   const debitDue = (record?.linkedDocuments ?? [])
-    .filter((d) => doc.kind === 'invoice' && d.kind === 'debitNote' && !!d.id && !!d.number && !!d.status && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status) && ((d.outstanding as Money | undefined)?.minor ?? 0) > 0)
+    .filter((d) => !!debitKind && d.kind === debitKind && !!d.id && !!d.number && !!d.status && !['draft', 'requested', 'cancelled', 'rejected'].includes(d.status) && ((d.outstanding as Money | undefined)?.minor ?? 0) > 0)
     .map((d) => ({ id: d.id!, number: d.number!, outstanding: d.outstanding as Money }));
   const debitDueTotal = money(debitDue.reduce((a, d) => a + d.outstanding.minor, 0), doc.currency);
   const totalDue = money(outstanding.minor + debitDueTotal.minor, doc.currency);

@@ -1,3 +1,4 @@
+import type { PaymentAccount, TransferType } from '../../types';
 /**
  * What a voucher may post to, shared by the API (which enforces it) and the app (which offers only
  * what will save).
@@ -49,4 +50,19 @@ export function needsTypedNarration(kind: string, keys: string[]): boolean {
     (kind === 'gstJournal' && /^sys:(output|input|rcmPayable|gstCashLedger|gstInterest|gstLateFee|itcReversed|gstOnAdvances)/.test(k)) ||
     ((kind === 'tdsChallan' || kind === 'gstChallan') && /^sys:(tdsPayable|tcsPayable|gstCashLedger)/.test(k));
   return keys.some((k) => k === RETAINED_EARNINGS || (!own(k) && (CONTROL_KEY.test(k) || (touchesCash && k.startsWith('party:')))));
+}
+
+/** A contra's transfer types, in the order they are offered. */
+export const TRANSFER_TYPES: readonly TransferType[] = ['deposit', 'withdrawal', 'neft', 'rtgs', 'imps', 'cheque', 'upi'];
+
+/**
+ * The transfer type a contra between these two accounts most likely is: cash into a bank is a deposit,
+ * bank to cash a withdrawal, bank to bank (or a wallet) an online transfer. Cash to cash has none.
+ */
+export function defaultTransferType(from?: PaymentAccount['type'], to?: PaymentAccount['type']): TransferType | undefined {
+  if (!from || !to) return undefined;
+  if (from === 'cash' && to === 'cash') return undefined;
+  if (from === 'cash') return 'deposit';
+  if (to === 'cash') return 'withdrawal';
+  return to === 'wallet' || from === 'wallet' ? 'upi' : 'neft';
 }

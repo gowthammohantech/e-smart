@@ -1306,6 +1306,9 @@ export type CostCentre = {
 /** Journal: any adjustment. Contra: money between cash and bank. GST journal: adjustments to the GST ledgers. TDS challan: TDS paid to the government. */
 /** `receipt`: money in that isn't from a customer's invoice: interest, rent, a refund, capital brought in. */
 export type VoucherKind = 'journal' | 'contra' | 'gstJournal' | 'tdsChallan' | 'receipt' | 'gstChallan';
+
+/** How money moved between two of the business's own accounts (a contra). */
+export type TransferType = 'deposit' | 'withdrawal' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'upi';
 /** A draft is kept but not in the books (no number, no postings) until it is posted. */
 export type VoucherStatus = 'draft' | 'posted';
 
@@ -1357,6 +1360,9 @@ export type Voucher = {
   /** A GST set-off (utilization) journal: the GSTIN and return period (MMYYYY) it sets off. */
   gstin?: string;
   gstPeriod?: string;
+  /** On a contra: how the money moved, and the bank's transaction number (UTR, cheque number). */
+  transferType?: TransferType;
+  transactionId?: string;
   lines: VoucherLine[];
   /** On a receipt: the party it came from, for reference (the lines post). */
   partyId?: string;

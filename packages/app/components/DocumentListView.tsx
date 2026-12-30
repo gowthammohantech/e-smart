@@ -65,8 +65,33 @@ const DEFAULT_FILTERS: DocumentListFilters = {
 type Row = { id: string; number: string; date: string; dueDate?: string; status: DocStatus; partyId?: string; branchId?: string; partyName: string; grandTotal: Money; outstanding?: Money; supplierDocNumber?: string; supplierDocDate?: string; creditState?: 'open' | 'partlyUsed' | 'closed' };
 const asRowData = (r: Row) => ({ number: r.number, date: r.date, status: r.status, totals: { grandTotal: r.grandTotal } });
 
-/** Kinds whose rows the table carries forward itself: sales orders into a delivery note, one or several merged. */
-const LIST_CONVERSIONS: Partial<Record<DocumentKind, DocumentKind>> = { salesOrder: 'delivery' };
+/** A kind the table carries forward itself, one or several of one party merged: what into, and how it reads. */
+type ListConversion = {
+  target: DocumentKind;
+  /** The merge sheet's kind (its title and hint). */
+  source: 'salesOrder' | 'purchaseOrder' | 'goodsReceipt';
+  icon: React.ComponentProps<typeof Icon>['name'];
+  /** i18n keys: a row's action, the bulk action (counted), and why the chosen can't go. */
+  create: string;
+  mergeInto: string;
+  oneParty: string;
+  openOnly: string;
+  cantMerge: string;
+  /** Statuses that mean it has been carried forward in full already. */
+  done: readonly DocStatus[];
+};
+
+/**
+ * Kinds whose rows the table carries forward itself, as their own page does: sales orders into a
+ * delivery challan, purchase orders into a goods receipt, goods receipts into a bill.
+ */
+const LIST_CONVERSIONS = {
+  salesOrder: { target: 'delivery', source: 'salesOrder', icon: 'truck-outline', create: 'sales:detail.createDelivery', mergeInto: 'sales:merge.mergeIntoDelivery', oneParty: 'sales:merge.oneParty', openOnly: 'sales:merge.openOnly', cantMerge: 'sales:merge.cantMerge', done: ['fulfilled'] },
+  purchaseOrder: { target: 'goodsReceipt', source: 'purchaseOrder', icon: 'package-down', create: 'sales:detail.createGoodsReceipt', mergeInto: 'sales:merge.list.purchaseOrder.mergeInto', oneParty: 'sales:merge.list.purchaseOrder.oneParty', openOnly: 'sales:merge.list.purchaseOrder.openOnly', cantMerge: 'sales:merge.list.purchaseOrder.cantMerge', done: ['received'] },
+  goodsReceipt: { target: 'purchaseBill', source: 'goodsReceipt', icon: 'file-document-outline', create: 'sales:detail.convertToBill', mergeInto: 'sales:merge.list.goodsReceipt.mergeInto', oneParty: 'sales:merge.list.goodsReceipt.oneParty', openOnly: 'sales:merge.list.goodsReceipt.openOnly', cantMerge: 'sales:merge.list.goodsReceipt.cantMerge', done: ['billed'] },
+} as const satisfies Partial<Record<DocumentKind, ListConversion>>;
+/** Looked up by any kind: the literal keys stay, so each reads as a known translation. */
+const listConversionOf = (kind: DocumentKind) => (LIST_CONVERSIONS as Partial<Record<DocumentKind, (typeof LIST_CONVERSIONS)[keyof typeof LIST_CONVERSIONS]>>)[kind];
 
 /** The server sorts these columns; the rest keep the server's order. */
 const SERVER_SORT: Record<string, 'date' | 'number' | 'total'> = { date: 'date', number: 'number', amount: 'total' };
@@ -261,18 +286,20 @@ export function DocumentListView({
       (r) => api.POST('/companies/{companyId}/documents/{id}/status', { params: { path: { companyId, id: r.id } }, body: { status: 'sent' } }),
       'common:table.markedSent',
     );
-  // Carrying chosen orders forward from the table, as the order's own page does: one becomes a
-  // delivery note, several of one customer's merge into one. Their records come in whole first,
-  // since the device copies their lines; the server checks the rest (branch, place of supply).
-  const convertTarget = LIST_CONVERSIONS[kind];
+  // Carrying chosen documents forward from the table, as their own page does: one becomes the next
+  // document (a delivery challan, a goods receipt, a bill), several of one party's merge into one.
+  // Their records come in whole first, since the device copies their lines; the server checks the
+  // rest (branch, place of supply).
+  const conversion = listConversionOf(kind);
+  const convertTarget = conversion?.target;
   const convertDocument = useAppStore((s) => s.convertDocument);
   const { run: serverSave } = useServerSave();
   const [converting, setConverting] = useState(false);
-  /** A row's Create delivery note, with the customer's other open orders to tick (the server's `mergeableWith`). */
+  /** A row's convert action, with the party's other open documents to tick (the server's `mergeableWith`). */
   const [mergeFor, setMergeFor] = useState<{ row: Row; candidates: { id: string; number: string; date: string; total?: Money }[] } | null>(null);
   // Open: finalised, and not cancelled or already fulfilled.
-  const carriable = (r: Row) => isFinalized(r.status) && !['cancelled', 'rejected', 'fulfilled'].includes(r.status);
-  /** As far as the list can tell, the chosen can go on one delivery note: each open, all one customer's, in one branch and one currency. */
+  const carriable = (r: Row) => isFinalized(r.status) && !(['cancelled', 'rejected', ...(conversion?.done ?? [])] as DocStatus[]).includes(r.status);
+  /** As far as the list can tell, the chosen can go on one document: each open, all one party's, in one branch and one currency. */
   const convertibleTogether = (chosen: Row[]) =>
     chosen.length > 0 &&
     chosen.every(carriable) &&
@@ -280,13 +307,13 @@ export function DocumentListView({
     new Set(chosen.map((r) => r.branchId)).size === 1 &&
     new Set(chosen.map((r) => r.grandTotal.currency)).size === 1;
   const convertRows = async (chosen: Row[]) => {
-    if (!convertTarget || !chosen.length || converting) return;
+    if (!conversion || !convertTarget || !chosen.length || converting) return;
     if (chosen.some((r) => !carriable(r))) {
-      toast.show(tr('sales:merge.openOnly'), 'warning');
+      toast.show(tr(conversion.openOnly), 'warning');
       return;
     }
     if (new Set(chosen.map((r) => r.partyId)).size > 1) {
-      toast.show(tr('sales:merge.oneParty'), 'warning');
+      toast.show(tr(conversion.oneParty), 'warning');
       return;
     }
     // Oldest first, as the server merges them: the first is the source, the rest follow its lines.
@@ -295,13 +322,13 @@ export function DocumentListView({
     try {
       const records = await Promise.all(ordered.map((r) => fetchDocumentRecord(companyId, r.id)));
       const docs = useAppStore.getState().documents;
-      // Already delivered, or in another currency: the device can't make it, so say why rather than nothing.
+      // Already carried forward, or in another currency: the device can't make it, so say why rather than nothing.
       const blocked = records.some((d) => d.currency !== records[0].currency) || ordered.some((r) => {
         const d = docs.find((x) => x.id === r.id);
         return !d || !!conversionBlock(d, convertTarget, docs);
       });
       if (blocked) {
-        toast.show(tr('sales:merge.cantMerge'), 'warning');
+        toast.show(tr(conversion.cantMerge), 'warning');
         return;
       }
       const [first, ...rest] = ordered;
@@ -320,10 +347,11 @@ export function DocumentListView({
       setConverting(false);
     }
   };
-  /** One order's Create delivery note: straight to it, or first a pick of the customer's other open orders. */
+  /** One row's convert action: straight to it, or first a pick of the party's other open documents. */
   const convertRow = async (r: Row) => {
+    if (!conversion) return;
     if (!carriable(r)) {
-      toast.show(tr('sales:merge.openOnly'), 'warning');
+      toast.show(tr(conversion.openOnly), 'warning');
       return;
     }
     setConverting(true);
@@ -552,10 +580,10 @@ export function DocumentListView({
             <>
               <Button title={tr('common:table.exportCsv')} icon="file-export-outline" variant="ghost" size="sm" onPress={() => void exportChosen(keys)} />
               {/* Only when every one chosen can go on it: otherwise the button isn't there. */}
-              {convertTarget && convertibleTogether(chosenRows(keys)) ? (
+              {conversion && convertibleTogether(chosenRows(keys)) ? (
                 <Button
-                  title={tr('sales:merge.mergeIntoDelivery', { count: keys.length })}
-                  icon="truck-outline"
+                  title={tr(conversion.mergeInto, { count: keys.length })}
+                  icon={conversion.icon}
                   variant="ghost"
                   size="sm"
                   loading={converting}
@@ -587,8 +615,8 @@ export function DocumentListView({
                   },
                 ]
               : []),
-            ...(convertTarget && carriable(d)
-              ? [{ key: 'convert', label: tr('sales:detail.createDelivery'), icon: 'truck-outline' as const, onPress: () => void convertRow(d) }]
+            ...(conversion && carriable(d)
+              ? [{ key: 'convert', label: tr(conversion.create), icon: conversion.icon, onPress: () => void convertRow(d) }]
               : []),
             { key: 'preview', label: tr('common:table.preview'), icon: 'file-document-outline', onPress: () => router.push(`/(app)/documents/${d.id}` as never) },
           ]}
@@ -620,16 +648,16 @@ export function DocumentListView({
             void deleteDrafts(ids);
           }}
         />
-        {/* Mounted while open, so each time starts with only this order ticked. */}
-        {mergeFor ? (
+        {/* Mounted while open, so each time starts with only this one ticked. */}
+        {mergeFor && conversion ? (
           <MergeSourcesSheet
             visible
             onClose={() => setMergeFor(null)}
-            kind="salesOrder"
+            kind={conversion.source}
             partyName={mergeFor.row.partyName}
             current={{ id: mergeFor.row.id, number: mergeFor.row.number, date: mergeFor.row.date, total: mergeFor.row.grandTotal }}
             candidates={mergeFor.candidates}
-            createLabel={tr('sales:detail.createDelivery')}
+            createLabel={tr(conversion.create)}
             busy={converting}
             onCreate={(alsoFrom) =>
               void convertRows([

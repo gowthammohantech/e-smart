@@ -2928,6 +2928,9 @@ export const vouchers = pgTable("vouchers", {
 	// A GST set-off (utilization) journal: the registration and return period (MMYYYY) it sets off.
 	gstin: varchar({ length: 15 }),
 	gstPeriod: varchar("gst_period", { length: 6 }),
+	// A contra's transfer type (deposit, withdrawal, neft, rtgs, imps, cheque, upi) and the bank's transaction number.
+	transferType: varchar("transfer_type", { length: 20 }),
+	transactionId: varchar("transaction_id", { length: 100 }),
 	createdBy: varchar("created_by", { length: 40 }).notNull(),
 	version: integer().default(1).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
