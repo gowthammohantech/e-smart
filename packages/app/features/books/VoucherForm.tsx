@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useDirty } from '../../components/useDirty';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@esmart/ui/theme/ThemeProvider';
 import { Button } from '@esmart/ui/components/Button';
 import { FormActions } from '@esmart/ui/components/ActionBar';
@@ -16,6 +16,7 @@ import { DIALOG_WIDTH, SHOW_SCROLLBAR, useIsDesktop } from '@esmart/ui/theme/bre
 import { TDS_SECTIONS } from '@esmart/core/data/tdsSections';
 import { TCS_SECTIONS } from '@esmart/core/data/tcsSections';
 import { accountFor, chartOfAccounts, type Account } from '@esmart/core/domain/ledger/accounts';
+import { GST_CASH_LEDGER_PREFIX, needsTypedNarration } from '@esmart/core/domain/ledger/voucherRules';
 import { fromMajor, money, toMajor } from '@esmart/core/lib/money';
 import { nowISO, today } from '@esmart/core/lib/date';
 import { uid } from '@esmart/core/lib/id';
@@ -52,6 +53,7 @@ const isBlank = (l: GridLine) => !l.account && !l.amount && !l.narration && !l.c
 export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Voucher; onSaved: (id: string) => void; initialKind?: VoucherKind }) {
   const t = useTheme();
   const desktop = useIsDesktop();
+  const router = useRouter();
   const { t: tr } = useTranslation(['books', 'common']);
   const { run: serverSave, saving, blocked } = useServerSave();
   const company = useActiveCompany();
@@ -97,7 +99,12 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
     const tdsPayable: Account[] = TDS_SECTIONS.map((s) => accountFor(`sys:tdsPayable:${s.code}`, book)!);
     const tcsPayable: Account[] = TCS_SECTIONS.map((s) => accountFor(`sys:tcsPayable:${s.code}`, book)!);
     // Accounts only the books post to (stock, the asset register, goods receipts); the server refuses them too.
-    const all = [...chartOfAccounts(book).filter((a) => !BOOKS_ONLY.includes(a.key) && (reservesOpen || a.key !== RESERVES)), ...tdsPayable, ...tcsPayable];
+    // So too the GST cash ledger, which moves only by a GST challan or a GST journal's set-off.
+    const all = [
+      ...chartOfAccounts(book).filter((a) => !BOOKS_ONLY.includes(a.key) && (reservesOpen || a.key !== RESERVES) && (kind === 'gstJournal' || !a.key.startsWith(GST_CASH_LEDGER_PREFIX))),
+      ...tdsPayable,
+      ...tcsPayable,
+    ];
     const cash = (a: Account) => a.group === 'cashInHand' || a.group === 'bankAccounts';
     if (kind === 'contra') return all.filter(cash);
     // The same challan deposits TCS collected, so TCS payable may be cleared too.
@@ -147,6 +154,35 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
       return next;
     });
 
+  /**
+   * What the narration reads when it is left empty, as a ledger clerk would write it: a transfer from
+   * one account to another, a TDS deposit with its challan, or which accounts are debited and credited,
+   * with the reference after it. Shown in the field's place; written only when the voucher is posted,
+   * so a draft keeps following its lines. A voucher the server takes only with the reason typed
+   * (earlier years' profit, a control account) gets none.
+   */
+  const autoNarration = (() => {
+    if (filled.length < 2 || needsTypedNarration(kind, filled.map((l) => l.account))) return undefined;
+    const names = (side: GridLine['side']) => {
+      const keys = [...new Set(filled.filter((l) => l.side === side).map((l) => l.account))];
+      return keys.map((k) => {
+        const a = accounts.find((x) => x.key === k) ?? accountFor(k, book);
+        return a ? nameOf(a) : k;
+      });
+    };
+    const dr = names('dr');
+    const cr = names('cr');
+    const text =
+      kind === 'tdsChallan'
+        ? bsrCode && serial
+          ? tr('books:vouchers.autoNarration.tdsChallan', { bsr: bsrCode, serial })
+          : tr('books:vouchers.autoNarration.tds')
+        : kind === 'contra' && dr.length === 1 && cr.length === 1
+          ? tr('books:transfer.defaultNarration', { from: cr[0], to: dr[0] })
+          : tr('books:vouchers.autoNarration.entry', { debit: dr.join(', '), credit: cr.join(', ') });
+    return reference.trim() ? tr('books:vouchers.autoNarration.withReference', { text, reference: reference.trim() }) : text;
+  })();
+
   // A saved voucher is saved again only once something on it has changed; a draft can still be posted as it is.
   const changed = useDirty([kind, date, narration, reference, bsrCode, serial, depositedOn, lines.map((l) => [l.side, l.account, l.amount, l.narration, l.costCentreId])]);
   const nothingToSave = !!voucher && !changed;
@@ -163,7 +199,7 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
       number: voucher?.number ?? '',
       status,
       date,
-      narration: narration.trim() || undefined,
+      narration: narration.trim() || (status === 'posted' ? autoNarration : undefined),
       reference: reference.trim() || undefined,
       challan: challanGiven ? { bsrCode, serial, depositedOn } : undefined,
       // A GST challan is entered on its own screen; edited here, it keeps its deposit details.
@@ -196,6 +232,11 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
               options={KINDS.map((k) => ({ value: k, label: tr(`books:vouchers.kind.${k}`) }))}
               value={kind}
               onChange={(v) => {
+                // A new contra is made in the transfer form; back returns here.
+                if (v === 'contra') {
+                  router.push('/(app)/books/transfer' as never);
+                  return;
+                }
                 setKind(v as VoucherKind);
                 // Nothing typed yet: start over with the rows the new kind starts with.
                 if (lines.every(isBlank)) setLines(blankLines(v as VoucherKind));
@@ -238,7 +279,7 @@ export function VoucherForm({ voucher, onSaved, initialKind }: { voucher?: Vouch
           ) : null}
 
           <View style={{ gap: t.spacing.lg }}>
-            <TextField label={tr('books:vouchers.narration')} value={narration} onChangeText={setNarration} placeholder={tr('books:vouchers.narrationPlaceholder')} multiline />
+            <TextField label={tr('books:vouchers.narration')} value={narration} onChangeText={setNarration} placeholder={autoNarration ?? tr('books:vouchers.narrationPlaceholder')} multiline />
             {kind === 'tdsChallan' ? (
               <FieldRow columns={3}>
                 <TextField label={tr('books:vouchers.bsrCode')} value={bsrCode} onChangeText={(v) => setBsrCode(v.replace(/\D/g, '').slice(0, 7))} keyboardType="number-pad" hint={tr('books:vouchers.bsrHint')} />

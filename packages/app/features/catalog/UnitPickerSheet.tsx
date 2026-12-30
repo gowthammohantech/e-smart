@@ -29,7 +29,7 @@ export function UnitPickerSheet({ visible, onClose, title, value, onSelect }: { 
       tabs={(['all', ...UNIT_QUANTITY_TYPES] as Tab[]).map((key) => ({ key, label: tr(`inventory:form.unitType.${key}`) }))}
       tab={tab}
       onTabChange={(key) => setTab(key as Tab)}
-      options={units.map((u) => ({ value: u.code, label: u.name, trailing: u.code }))}
+      options={units.map((u) => ({ value: u.code, label: u.name, trailing: u.code, keywords: u.code }))}
       value={value}
       onSelect={onSelect}
       tickStart

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useDirty } from '../../../../components/useDirty';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -15,7 +15,7 @@ import { Icon } from '@esmart/ui/components/Icon';
 import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { Text } from '@esmart/ui/components/Text';
 import { useIsDesktop } from '@esmart/ui/theme/breakpoints';
-import { USER_GROUPS, chartOfAccounts, groupTree, type AccountFigures, type TreeAccount } from '@esmart/core/domain/ledger/accounts';
+import { USER_GROUPS, chartOfAccounts, groupTree, headingOf, natureOf, type AccountFigures, type TreeAccount } from '@esmart/core/domain/ledger/accounts';
 import type { trialBalance } from '@esmart/core/domain/ledger/reports';
 import { formatMoney } from '@esmart/core/lib/format';
 import { fromMajor, money, toMajor } from '@esmart/core/lib/money';
@@ -26,7 +26,7 @@ import { useServerSave } from '../../../../components/useServerSave';
 import { useAppStore } from '../../../../store/appStore';
 import { useLedgerAccounts } from '../../../../store/books';
 import { useBooksView, useServerBook } from '../../../../remote/queries';
-import { ReportShell, reportTable, useReportScope, ReportFailed, failedQuery } from '../../../../features/reports/ReportShell';
+import { ReportShell, reportRangeQuery, reportTable, useReportScope, ReportFailed, failedQuery } from '../../../../features/reports/ReportShell';
 import { useActiveCompany, useBaseCurrency } from '../../../../store/selectors';
 import { useAccountName, useDrCr, useGroupName } from '../../../../features/books/names';
 import { SkeletonGroup, SkeletonRows, SkeletonTable } from '@esmart/ui/components/Skeleton';
@@ -54,13 +54,16 @@ export default function ChartOfAccounts() {
   const nameOf = useAccountName();
   const groupName = useGroupName();
   const drCr = useDrCr();
-  const { scope, setScope } = useReportScope('today');
+  // The year so far, so the debits and credits are the year's, not only today's.
+  const { scope, setScope } = useReportScope('thisFY');
   const tbQuery = useBooksView<ReturnType<typeof trialBalance>>('trial-balance', scope.filters.range);
   const tb = tbQuery.data;
   // Until the chart and its balances are both here, every row would read nil and the total balanced.
   const pending = !loaded || (!tb && tbQuery.isLoading);
 
   const [query, setQuery] = useState('');
+  // The tree is rebuilt from what was typed a moment later, so a long chart doesn't hold the typing up.
+  const search = useDeferredValue(query);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [editing, setEditing] = useState<LedgerAccount | null>(null);
   const [name, setName] = useState('');
@@ -71,7 +74,11 @@ export default function ChartOfAccounts() {
   const [groupOpen, setGroupOpen] = useState(false);
 
   const tree = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = search.trim().toLowerCase();
+    // An account matches by its own name or by its group's, heading's or nature's: "sun" lists every
+    // account under Sundry Debtors, "duties" everything under Duties & Taxes.
+    const matches = (a: TreeAccount['account']) =>
+      [nameOf(a), groupName(a.group), groupName(headingOf(a.group)), tr(`books:accounts.nature.${natureOf(a.group)}`)].some((s) => s.toLowerCase().includes(q));
     const moved = new Map((tb?.rows ?? []).map((r) => [r.account.key, r]));
     const accounts = chartOfAccounts(book).filter((a) => a.key !== 'sys:openingStock');
     const known = new Set(accounts.map((a) => a.key));
@@ -80,20 +87,20 @@ export default function ChartOfAccounts() {
     const rows: TreeAccount[] = [...accounts, ...dynamic]
       // Unused system accounts stay out of the way.
       .filter((a) => a.kind !== 'system' || moved.has(a.key) || serverBalances[a.key] || q)
-      .filter((a) => !q || nameOf(a).toLowerCase().includes(q))
+      .filter((a) => !q || matches(a))
       .map((a) => {
         const r = moved.get(a.key);
         return { account: a, ...(r ? { opening: r.opening, debit: r.debit, credit: r.credit, closing: r.closing } : NO_FIGURES) };
       });
     return groupTree(rows, nameOf);
-  }, [book, tb, serverBalances, query, nameOf]);
+  }, [book, tb, serverBalances, search, nameOf, groupName, tr]);
 
   const nodeIds = useMemo(
     () => tree.natures.flatMap((n) => [`n:${n.nature}`, ...n.headings.flatMap((h) => [`h:${h.group}`, ...h.subGroups.map((g) => `g:${g.group}`)])]),
     [tree],
   );
   // A search opens every branch, so what matches is in view.
-  const isOpen = (id: string) => !!query.trim() || !collapsed.has(id);
+  const isOpen = (id: string) => !!search.trim() || !collapsed.has(id);
   const toggle = (id: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
@@ -136,7 +143,8 @@ export default function ChartOfAccounts() {
   };
 
   const ownOf = (a: TreeAccount) => (a.account.kind === 'custom' ? ledgerAccounts.find((x) => x.id === a.account.refId) : undefined);
-  const openLedger = (key: string) => router.push(`/(app)/books/accounts/${encodeURIComponent(key)}` as never);
+  // The ledger opens on the period picked here.
+  const openLedger = (key: string) => router.push(`/(app)/books/accounts/${encodeURIComponent(key)}?${reportRangeQuery(scope)}` as never);
 
   /** A desktop row: the name (indented by its depth), then the four figures. */
   const tableRow = (o: {

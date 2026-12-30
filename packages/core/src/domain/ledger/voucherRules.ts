@@ -35,3 +35,18 @@ export function receiptSourceRule(key: string, role: string | undefined): 'ok' |
   if (key === RETAINED_EARNINGS || CONTROL_KEY.test(key) || key.startsWith('party:')) return RETAINED_EARNINGS_ROLES.includes(role ?? '') ? 'narration' : 'refused';
   return 'ok';
 }
+
+/**
+ * Whether a voucher on these accounts posts only with a narration typed (the reason written down):
+ * earlier years' profit, or a control account adjusted by a voucher that isn't its own source (a GST
+ * journal for GST, a TDS or GST challan for TDS, TCS and the GST cash ledger), or a contact's ledger
+ * against cash or bank. Kept in step with createVoucher's checks in the API's books handlers. Such a
+ * voucher gets no narration written for it, so the reason is the user's.
+ */
+export function needsTypedNarration(kind: string, keys: string[]): boolean {
+  const touchesCash = keys.some((k) => k.startsWith('pay:'));
+  const own = (k: string) =>
+    (kind === 'gstJournal' && /^sys:(output|input|rcmPayable|gstCashLedger|gstInterest|gstLateFee|itcReversed|gstOnAdvances)/.test(k)) ||
+    ((kind === 'tdsChallan' || kind === 'gstChallan') && /^sys:(tdsPayable|tcsPayable|gstCashLedger)/.test(k));
+  return keys.some((k) => k === RETAINED_EARNINGS || (!own(k) && (CONTROL_KEY.test(k) || (touchesCash && k.startsWith('party:')))));
+}

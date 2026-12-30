@@ -150,6 +150,12 @@
     "date": "Date",
     "narration": "Narration",
     "narrationPlaceholder": "What this entry is for",
+    "autoNarration": {
+      "entry": "Being {{debit}} debited and {{credit}} credited",
+      "tds": "TDS deposited",
+      "tdsChallan": "TDS deposited, BSR {{bsr}}, challan {{serial}}",
+      "withReference": "{{text}} (Ref: {{reference}})"
+    },
     "reference": "Reference",
     "referenceHint": "A challan number and BSR code, or a cheque number.",
     "account": "Account",
@@ -200,9 +206,7 @@
   "statement": {
     "opening": "Opening balance",
     "closing": "Closing balance",
-    "empty": "Nothing in this period",
-    "trend": "Balance trend",
-    "trendCaption": "Balance at each month end"
+    "empty": "Nothing in this period"
   },
   "tb": {
     "basis": "Balances for the period; income and expenses start the financial year at zero",
@@ -219,7 +223,9 @@
     "closingCredits": "Closing credit balances",
     "total": "Total",
     "balanced": "Debits equal credits",
-    "unbalanced": "Out by {{amount}}: report this to support"
+    "unbalanced": "Out by {{amount}}: report this to support",
+    "grouped": "Grouped",
+    "detailed": "Detailed"
   },
   "pl": {
     "basis": "The period's income and expenses, with stock valued from the stock ledger",
@@ -388,6 +394,7 @@
   },
   "integrity": {
     "basis": "Checked as of the last day of the period",
+    "about": "A self-check for you or your auditor. The books are worked out from your invoices, bills, payments, vouchers and stock, and this confirms they still agree. Nothing is blocked by it: if a check is red, open the record listed under it and put it right, or tell support.",
     "allGood": "Everything agrees",
     "problems_one": "{{count}} item needs your attention",
     "problems_other": "{{count}} items need your attention",

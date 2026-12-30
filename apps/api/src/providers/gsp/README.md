@@ -189,23 +189,23 @@ Postman collection), each call with the taxpayer's `username`, `state-cd`, `gsti
 | GSTR-1 summary | `GET /enriched/returns/gstr1?action=RETSUM&gstin=…&ret_period=…` (totals added up from `sec_sum`) |
 | Proceed to file | `POST /enriched/returns/gstrptf?action=RETNEWPTF`, `rtn_typ` and `userrole: GSTR1` headers, body `{ gstin, ret_period }` |
 | EVC OTP | `GET /enriched/authenticate?action=EVCOTP&gstin=…&pan=…&form_type=R1`, `st: EVC` and `pan` headers |
-| File GSTR-1 | `POST /enriched/returns/gstr1?action=RETFILE`, `st: EVC`, `pan` and `evcotp` headers, no body |
-| Return tracker | `GET /enriched/returns?action=RETTRACK&gstin=…&fy=…` |
+| File GSTR-1 | `POST /enriched/returns/gstr1?action=RETFILE`, `st: EVC`, `pan`, `evcotp` and `gspname` headers, no body |
+| Return tracker | `GET /enriched/commonapi/returns?action=RETTRACK&gstin=…&fy=…`, bearer token only (Adaequare's public API document); `RET13510` is a year with nothing filed |
 | Save GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETSAVE`, the GSTR-3B JSON as the body |
-| Set off GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETOFFSET` |
+| Set off GSTR-3B | `PUT /enriched/returns/gstr3b?action=RETOFFSET`, body `{ pdcash, pditc }` keyed by the `liab_ldg_id` of the portal's tax payable lines (RETSUM `tx_pmt.tx_py`) |
 | GSTR-3B summary | `GET /enriched/returns/gstr3b?action=RETSUM&gstin=…&ret_period=…` (the whole return) |
-| File GSTR-3B | `POST /enriched/returns/gstr3b?action=RETFILE`, body `{ data: <RETSUM> }`, EVC headers as GSTR-1 |
+| File GSTR-3B | `POST /enriched/returns/gstr3b?action=RETFILE`, the whole return (RETSUM) as the body, EVC headers as GSTR-1 |
 | Ledger balances | `GET /enriched/ledgers?action=BAL&gstin=…&ret_period=…` (credit in `itc_bal`) |
 
 The document answers a save, proceed and file with a sentence ("GSTR1 filed successfully"), with no
 reference or acknowledgement number; a filing without one is settled from the return tracker. The
-Postman "EVC file" also sends a `gspname` header (`ADAEQUARE_APP_01`), left out until Adaequare says
-what it should be for us.
+`gspname` header (`ADAEQUARE_APP_01`) is from the Postman "EVC file"; whether it is ours alone is still
+to be confirmed with Adaequare.
 
-Still to settle for GSTR-3B: the documents show its RETFILE without a signature and no GSTR-3B EVC
-example, so its EVC headers are assumed to be GSTR-1's; and the document's RETOFFSET body is GSTN's
-`{ pdcash, pditc }` keyed by the portal's `liab_ldg_id` (from GETTAXPAYABLE), while the app sends its
-own set-off. `parseGstr2b` reads the GSTR-2B JSON GSTN publishes.
+The set-off sends what each credit paid as the books worked it out (`pditc`), and the rest of the
+portal's tax, interest and late fee in cash (`pdcash`, one line each for other than reverse charge and
+reverse charge). Still to settle for GSTR-3B: the documents show its RETFILE without a signature and no
+GSTR-3B EVC example, so its EVC headers are assumed to be GSTR-1's. `parseGstr2b` reads the GSTR-2B JSON GSTN publishes.
 
 The Enriched API keeps the portal session itself, so:
 
