@@ -129,15 +129,37 @@ export async function loadExpenseCounts(companyId: string, from: string, to: str
 }
 
 /** A name or GSTIN in a sheet, found among the business's contacts. A GSTIN wins; a name must match only one. */
+/**
+ * The contacts by GSTIN (the first with each, as a search from the top finds it) and by name (every one with it, in
+ * order), made once for each list, so finding the contact for each of many thousand rows does not look through every
+ * contact each time. A list is never changed once read, so its index stays true.
+ */
+const partyIndex = new WeakMap<PartyRef[], { byGstin: Map<string, PartyRef>; byName: Map<string, PartyRef[]> }>();
+function indexOf(parties: PartyRef[]) {
+  let index = partyIndex.get(parties);
+  if (!index) {
+    index = { byGstin: new Map(), byName: new Map() };
+    for (const p of parties) {
+      const g = p.taxId ? normalizeGstin(p.taxId) : '';
+      if (g && !index.byGstin.has(g)) index.byGstin.set(g, p);
+      const key = p.name.trim().toLowerCase();
+      index.byName.set(key, [...(index.byName.get(key) ?? []), p]);
+    }
+    partyIndex.set(parties, index);
+  }
+  return index;
+}
+
 export function findParty(parties: PartyRef[], name: string, gstin?: string): { party?: PartyRef; problem?: string } {
+  const index = indexOf(parties);
   const g = gstin ? normalizeGstin(gstin) : '';
   if (g) {
-    const hit = parties.find((p) => p.taxId && normalizeGstin(p.taxId) === g);
+    const hit = index.byGstin.get(g);
     if (hit) return { party: hit };
   }
   const n = name.trim().toLowerCase();
   if (!n) return { problem: 'No customer or supplier named' };
-  const named = parties.filter((p) => p.name.trim().toLowerCase() === n);
+  const named = index.byName.get(n) ?? [];
   if (named.length === 1) return { party: named[0] };
   if (named.length > 1) return { problem: `More than one contact is called ${name}. Add the GSTIN column to tell them apart` };
   return { problem: `No contact called ${name}` };

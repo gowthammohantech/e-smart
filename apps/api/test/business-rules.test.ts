@@ -111,6 +111,23 @@ describe('numbering', () => {
     expect(next.number).toBe('INV/27-28/0002');
   });
 
+  it('an old-year document takes the first free number, however many that year already holds', async () => {
+    const b = await book();
+    const first = (await b.invoice(1, 'issued', '2026-09-20')).body;
+    expect(first.number).toBe('INV/26-27/0001');
+    // The year 26-27 holds 0001 to 0150, all but 0077 (as a migration of an old year leaves it).
+    const [row] = await t.deps.db.select().from(schema.documents).where(eq(schema.documents.id, first.id));
+    const numbers = Array.from({ length: 149 }, (_, i) => i + 2).filter((n) => n !== 77);
+    await t.deps.db.insert(schema.documents).values(numbers.map((n) => ({ ...row, id: `doc_${randomUUID().replace(/-/g, "").slice(0, 26)}`, number: `INV/26-27/${String(n).padStart(4, '0')}` })));
+    t.setNow('2027-05-02T10:00:00Z');
+    expect((await b.invoice(1, 'issued', '2027-05-01')).body.number).toBe('INV/27-28/0001');
+    // Past the first number and past the first 64 looked at together: the gap, then the one after the run.
+    expect((await b.invoice(1, 'issued', '2027-03-20')).body.number).toBe('INV/26-27/0077');
+    expect((await b.invoice(1, 'issued', '2027-03-21')).body.number).toBe('INV/26-27/0151');
+    // The current year's counter is left where it was.
+    expect((await b.invoice(1, 'issued', '2027-05-02')).body.number).toBe('INV/27-28/0002');
+  });
+
   it('C10: refuses a series whose numbers would be too long for a tax invoice', async () => {
     const b = await book();
     const [s] = await t.deps.db.select().from(schema.numberingSeries).where(and(eq(schema.numberingSeries.companyId, b.company.id!), eq(schema.numberingSeries.kind, 'invoice')));

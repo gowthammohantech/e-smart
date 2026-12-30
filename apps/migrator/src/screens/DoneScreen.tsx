@@ -5,7 +5,7 @@ import { BrandMark } from '../components/Brand';
 import { buildProblemsFile } from '../lib/sheets';
 import { saveFile } from '../lib/save';
 import { WEB_APP_URL, openExternal } from '../lib/links';
-import { BUCKET_LABEL, IN_SMART, RETRYABLE, reconciliationSheets, retryCount, sourceFromText, type Bucket, type ReconRow, type Reconciliation } from '../lib/reconcile';
+import { IN_SMART, RETRYABLE, reconciliationSheets, retryCount, type Bucket, type ReconRow, type Reconciliation } from '../lib/reconcile';
 import type { Business, PlanResult } from '../types';
 import { problemsOf } from './ReviewScreen';
 
@@ -14,16 +14,17 @@ const records = (x: number) => `${n(x)} ${x === 1 ? 'record' : 'records'}`;
 
 /** The reasons a record is not in Smart, in the order they are shown, each with what the person does about it. */
 const NOT_IN_SMART: { bucket: Bucket; tone: 'bad' | 'warn' | 'muted'; chip: string; todo: string }[] = [
-  { bucket: 'unexplained', tone: 'bad', chip: 'not found in Smart', todo: 'The import said these went in, but Smart does not have them. Try again; if any stay, they need a look.' },
-  { bucket: 'retry', tone: 'bad', chip: 'to try again', todo: 'These never got an answer (no connection, or the import was stopped). Their data is fine: try again.' },
-  { bucket: 'dataIssue', tone: 'warn', chip: 'need a fix', todo: 'Each needs something fixed in the source. Download the rows to fix, correct them, and import that file again.' },
+  { bucket: 'unexplained', tone: 'bad', chip: 'not saved', todo: 'These did not get saved. Click Try again; if any are still left, they need a look.' },
+  { bucket: 'retry', tone: 'bad', chip: 'didn’t go through', todo: 'The connection dropped or the import was stopped before these went in. Nothing is wrong with them: click Try again.' },
+  { bucket: 'dataIssue', tone: 'warn', chip: 'need a fix', todo: 'Each has something to correct. Download the rows to fix, correct them, and import that file again.' },
   { bucket: 'planLimit', tone: 'muted', chip: 'not in your plan', todo: 'Your plan does not include these. Upgrade the plan to bring them.' },
-  { bucket: 'notRead', tone: 'muted', chip: 'not readable in the source', todo: 'The source counts these, but they could not be read as records of their own.' },
+  { bucket: 'notRead', tone: 'muted', chip: 'couldn’t be read', todo: 'These are listed in the source but could not be read as records, so they were left out.' },
 ];
 
 /**
- * After the import: reconciliation. What the source holds, counted again; what Smart holds of it, found again record by
- * record; and every record that is not in Smart, with the one reason why. The difference always adds up to those reasons.
+ * After the import: what was imported, what was already there, and what was left out, with the reason for each.
+ * The numbers come from checking Smart again after the import (the reconciliation), but that check is our work, not
+ * the person's: the screen says only what happened to their import and what to do next.
  */
 export function DoneScreen({
   business,
@@ -84,11 +85,17 @@ export function DoneScreen({
 
   // The one sentence that says what happened, in the order the person needs it.
   const verdict =
-    t.difference === 0
-      ? { tone: 'good', title: 'Every record is in Smart', text: `All ${records(t.source)} from the source are in ${business.name}: ${n(t.counts.added)} added now, ${n(t.counts.alreadyThere)} already there. Nothing is missing.` }
-      : again > 0
-        ? { tone: 'bad', title: `${records(again)} should be in Smart but are not yet`, text: `Their data is fine; they did not get through. Try again: only these are sent, and nothing can be saved twice. ${n(t.inSmart)} of ${n(t.source)} are in Smart now.` }
-        : { tone: 'warn', title: 'Reconciled: every record is accounted for', text: `${n(t.inSmart)} of ${n(t.source)} records are in Smart. The other ${n(t.difference)} each have a reason below, and none of them would go in by trying again.` };
+    again > 0
+      ? { tone: 'bad', title: `Import not finished: ${records(again)} didn’t go through`, text: `Nothing is wrong with them. Click Try again; only these are sent, and nothing is added twice.${t.counts.added ? ` ${records(t.counts.added)} were imported.` : ''}` }
+      : {
+          tone: t.difference === 0 ? 'good' : 'warn',
+          title: 'Import complete',
+          text: [
+            t.counts.added ? `${records(t.counts.added)} imported into ${business.name}.` : `Nothing new to add: everything was already in ${business.name}.`,
+            t.counts.added && t.counts.alreadyThere ? `${n(t.counts.alreadyThere)} ${t.counts.alreadyThere === 1 ? 'was' : 'were'} already there, so ${t.counts.alreadyThere === 1 ? 'it was' : 'they were'} skipped.` : '',
+            t.difference ? `${records(t.difference)} ${t.difference === 1 ? 'was' : 'were'} left out; see why below.` : '',
+          ].filter(Boolean).join(' '),
+        };
 
   return (
     <div className="stack">
@@ -109,7 +116,7 @@ export function DoneScreen({
         {t.counts.added > 0 && (
           <div className="cel-num" aria-label={`${records(t.counts.added)} added`}>
             <strong>{added}</strong>
-            <small>{t.counts.added === 1 ? 'record added' : 'records added'}</small>
+            <small>{t.counts.added === 1 ? 'record imported' : 'records imported'}</small>
           </div>
         )}
         {verdict.tone === 'good' && t.counts.added > 0 && <Confetti />}
@@ -119,28 +126,26 @@ export function DoneScreen({
         <div className="notice warn" role="status">
           <Icon name="info" size={18} />
           <span>
-            Smart could not be checked again for {records(t.unverified)} (the server could not be reached while counting). For those, this shows what the import said. Open this business again later and import the same file: what is in is skipped, and the count is checked again.
+            The server could not be reached at the end, so {records(t.unverified)} could not be confirmed. Import the same data again later: anything already in is skipped.
           </span>
         </div>
       )}
 
       <div className="recon-kpis">
-        <div className="recon-kpi">
-          <small>In the source</small>
-          <strong>{n(t.source)}</strong>
-          <span className="muted small">{from ? `counted again in ${from} after the import` : 'records in your file'}</span>
-        </div>
         <div className="recon-kpi good">
-          <small>In Smart</small>
-          <strong>{n(t.inSmart)}</strong>
-          <span className="muted small">
-            {n(t.counts.added)} added now · {n(t.counts.alreadyThere)} already there
-          </span>
+          <small>Imported</small>
+          <strong>{n(t.counts.added)}</strong>
+          <span className="muted small">added now</span>
+        </div>
+        <div className="recon-kpi">
+          <small>Already there</small>
+          <strong>{n(t.counts.alreadyThere)}</strong>
+          <span className="muted small">skipped, nothing added twice</span>
         </div>
         <div className={`recon-kpi ${t.difference === 0 ? 'good' : again > 0 ? 'bad' : 'warn'}`}>
-          <small>Not in Smart</small>
+          <small>Left out</small>
           <strong>{n(t.difference)}</strong>
-          <span className="muted small">{t.difference === 0 ? 'nothing missing' : NOT_IN_SMART.filter((b) => t.counts[b.bucket]).map((b) => `${n(t.counts[b.bucket])} ${b.chip}`).join(' · ')}</span>
+          <span className="muted small">{t.difference === 0 ? 'nothing left out' : NOT_IN_SMART.filter((b) => t.counts[b.bucket]).map((b) => `${n(t.counts[b.bucket])} ${b.chip}`).join(' · ')}</span>
         </div>
       </div>
 
@@ -159,10 +164,26 @@ export function DoneScreen({
         </div>
       )}
 
+      {t.difference > 0 && (
+        <div className="recon-why">
+          <h3 style={{ margin: 0 }}>Why some were left out</h3>
+          <ul>
+            {NOT_IN_SMART.filter((b) => t.counts[b.bucket]).map((b) => (
+              <li key={b.bucket}>
+                <span className={`badge ${b.tone}`}>
+                  {n(t.counts[b.bucket])} {b.chip}
+                </span>{' '}
+                <span className="muted">{b.todo}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="listhead row" style={{ justifyContent: 'space-between' }}>
-        <h3 style={{ margin: 0 }}>Reconciliation, by kind of data</h3>
-        <button className="btn small" onClick={() => void save('Reconciliation.xlsx', reconciliationSheets(recon, business.name))}>
-          <Icon name="download" size={16} /> Download the reconciliation
+        <h3 style={{ margin: 0 }}>Details by type of data</h3>
+        <button className="btn small" onClick={() => void save('Import-summary.xlsx', reconciliationSheets(recon, business.name))}>
+          <Icon name="download" size={16} /> Download summary
         </button>
       </div>
       <div className="recon-wrap">
@@ -170,13 +191,11 @@ export function DoneScreen({
           <thead>
             <tr>
               <th>Data</th>
-              <th className="num">In the source</th>
-              <th className="num">In Smart</th>
-              <th className="num">Added now</th>
+              <th className="num">Imported</th>
               <th className="num">Already there</th>
-              <th className="num">Not in Smart</th>
-              <th>Why not</th>
-              <th>Result</th>
+              <th className="num">Left out</th>
+              <th>Why</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -187,14 +206,10 @@ export function DoneScreen({
           <tfoot>
             <tr>
               <td>All</td>
-              <td className="num">{n(t.source)}</td>
-              <td className="num">{n(t.inSmart)}</td>
               <td className="num">{n(t.counts.added)}</td>
               <td className="num">{n(t.counts.alreadyThere)}</td>
               <td className="num">{n(t.difference)}</td>
-              <td colSpan={2} className="muted small">
-                {n(t.source)} = {n(t.inSmart)} in Smart + {n(t.difference)} not, each with its reason. Checked {new Date(recon.at).toLocaleString('en-IN')}.
-              </td>
+              <td colSpan={2} />
             </tr>
           </tfoot>
         </table>
@@ -231,7 +246,7 @@ export function DoneScreen({
 /** One kind of data: its counts, why the rest is not in Smart, and (opened) every such record with its reason. */
 function ReconLine({ r, open, toggle }: { r: ReconRow; open: boolean; toggle: () => void }) {
   const retry = RETRYABLE.reduce((x, b) => x + r.counts[b], 0);
-  const status = r.difference === 0 ? { tone: 'good', text: 'All in Smart' } : retry > 0 ? { tone: 'bad', text: `${n(retry)} to try again` } : { tone: 'warn', text: 'All accounted for' };
+  const status = r.difference === 0 ? { tone: 'good', text: 'All in' } : retry > 0 ? { tone: 'bad', text: `${n(retry)} to try again` } : { tone: 'warn', text: `${n(r.difference)} left out` };
   const missing = r.items.filter((i) => !IN_SMART.includes(i.bucket));
   return (
     <>
@@ -241,20 +256,19 @@ function ReconLine({ r, open, toggle }: { r: ReconRow; open: boolean; toggle: ()
             <Icon name={ENTITY_ICON[r.entity] ?? 'file'} size={16} />
             <span>
               <strong>{r.title}</strong>
-              <small className="muted" title={sourceFromText(r.sourceFrom)}>
-                “{r.sheetName}” · {sourceFromText(r.sourceFrom).toLowerCase()}
+              <small className="muted">
+                “{r.sheetName}”
+                {r.seconds !== undefined && ` · ${r.seconds < 60 ? `${r.seconds}s` : `${Math.floor(r.seconds / 60)}m ${Math.round(r.seconds % 60)}s`}`}
               </small>
             </span>
           </span>
         </td>
-        <td className="num">{n(r.source)}</td>
-        <td className="num strong">{n(r.inSmart)}</td>
-        <td className="num">{n(r.counts.added)}</td>
+        <td className="num strong">{n(r.counts.added)}</td>
         <td className="num">{n(r.counts.alreadyThere)}</td>
         <td className={`num ${r.difference ? 'strong' : ''}`}>{n(r.difference)}</td>
         <td>
           <span className="recon-chips">
-            {r.difference === 0 && <span className="muted small">nothing missing</span>}
+            {r.difference === 0 && <span className="muted small">–</span>}
             {NOT_IN_SMART.filter((b) => r.counts[b.bucket]).map((b) => (
               <span key={b.bucket} className={`badge ${b.tone}`}>
                 {n(r.counts[b.bucket])} {b.chip}
@@ -268,13 +282,13 @@ function ReconLine({ r, open, toggle }: { r: ReconRow; open: boolean; toggle: ()
       </tr>
       {open && missing.length > 0 && (
         <tr className="recon-detail">
-          <td colSpan={8}>
+          <td colSpan={6}>
             {NOT_IN_SMART.filter((b) => r.counts[b.bucket]).map((b) => {
               const list = missing.filter((i) => i.bucket === b.bucket);
               return (
                 <div key={b.bucket} className="recon-group">
                   <strong>
-                    {BUCKET_LABEL[b.bucket]} ({n(r.counts[b.bucket])})
+                    {b.chip[0].toUpperCase() + b.chip.slice(1)} ({n(r.counts[b.bucket])})
                   </strong>
                   <span className="muted small">{b.todo}</span>
                   <ul>
@@ -283,7 +297,7 @@ function ReconLine({ r, open, toggle }: { r: ReconRow; open: boolean; toggle: ()
                         {i.line ? <span className="muted">Line {i.line}</span> : null} <strong>{i.label}</strong> {i.reason && <span>· {i.reason}</span>}
                       </li>
                     ))}
-                    {list.length > 100 && <li className="muted">and {n(list.length - 100)} more, all in the downloaded reconciliation.</li>}
+                    {list.length > 100 && <li className="muted">and {n(list.length - 100)} more, all in the downloaded summary.</li>}
                   </ul>
                 </div>
               );

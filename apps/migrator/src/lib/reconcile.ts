@@ -69,6 +69,8 @@ export type ReconRow = {
   items: ReconItem[];
   /** Records Smart could not be asked about again (no connection while checking): their place is what the import said. */
   unverified: number;
+  /** How long importing this sheet took, in seconds, when known. */
+  seconds?: number;
 };
 
 export type Reconciliation = {
@@ -178,6 +180,7 @@ export function reconcile(args: { imported: PlanResult[]; recheck?: PlanResult[]
       difference: Math.max(source, read) - inSmart,
       items: items.sort((a, b) => a.line - b.line),
       unverified,
+      ...(r.ms !== undefined && { seconds: Math.round(r.ms / 100) / 10 }),
     });
   }
   const totals = { source: 0, inSmart: 0, difference: 0, counts: zero(), unverified: 0 };
@@ -234,12 +237,12 @@ export function withRetry(imported: PlanResult[], retried: PlanResult[], prior: 
 /** The reconciliation as a workbook's sheets: one line per kind of data, then every record not added, with why. */
 export function reconciliationSheets(recon: Reconciliation, businessName: string): { name: string; header: string[]; rows: string[][] }[] {
   const n = (x: number) => String(x);
-  const summary = recon.rows.map((r) => [r.title, r.sheetName, n(r.source), sourceFromText(r.sourceFrom), n(r.inSmart), n(r.counts.added), n(r.counts.alreadyThere), n(r.difference), n(r.counts.dataIssue), n(r.counts.planLimit), n(r.counts.retry), n(r.counts.unexplained), n(r.counts.notRead), r.difference === r.counts.dataIssue + r.counts.planLimit + r.counts.retry + r.counts.unexplained + r.counts.notRead ? 'Every record accounted for' : 'Check']);
+  const summary = recon.rows.map((r) => [r.title, r.sheetName, r.seconds !== undefined ? String(r.seconds) : '', n(r.source), sourceFromText(r.sourceFrom), n(r.inSmart), n(r.counts.added), n(r.counts.alreadyThere), n(r.difference), n(r.counts.dataIssue), n(r.counts.planLimit), n(r.counts.retry), n(r.counts.unexplained), n(r.counts.notRead), r.difference === r.counts.dataIssue + r.counts.planLimit + r.counts.retry + r.counts.unexplained + r.counts.notRead ? 'Every record accounted for' : 'Check']);
   const t = recon.totals;
-  summary.push(['All', '', n(t.source), '', n(t.inSmart), n(t.counts.added), n(t.counts.alreadyThere), n(t.difference), n(t.counts.dataIssue), n(t.counts.planLimit), n(t.counts.retry), n(t.counts.unexplained), n(t.counts.notRead), `${businessName}, ${new Date(recon.at).toLocaleString('en-IN')}`]);
+  summary.push(['All', '', String(Math.round(recon.rows.reduce((x, r) => x + (r.seconds ?? 0), 0) * 10) / 10), n(t.source), '', n(t.inSmart), n(t.counts.added), n(t.counts.alreadyThere), n(t.difference), n(t.counts.dataIssue), n(t.counts.planLimit), n(t.counts.retry), n(t.counts.unexplained), n(t.counts.notRead), `${businessName}, ${new Date(recon.at).toLocaleString('en-IN')}`]);
   const details = recon.rows.flatMap((r) => r.items.map((i) => [r.title, r.sheetName, i.line ? n(i.line) : '', i.label, BUCKET_LABEL[i.bucket], i.reason]));
   return [
-    { name: 'Reconciliation', header: ['Data', 'From', 'In the source', 'Source counted', 'In Smart', 'Added now', 'Already in Smart', 'Difference', 'Needs a fix', 'Not in plan', 'Not sent', 'Not found in Smart', 'Not read from source', 'Result'], rows: summary },
+    { name: 'Reconciliation', header: ['Data', 'From', 'Seconds to import', 'In the source', 'Source counted', 'In Smart', 'Added now', 'Already in Smart', 'Difference', 'Needs a fix', 'Not in plan', 'Not sent', 'Not found in Smart', 'Not read from source', 'Result'], rows: summary },
     { name: 'Not added', header: ['Data', 'From', 'Line', 'Record', 'Where it is', 'Why'], rows: details },
   ];
 }

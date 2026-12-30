@@ -596,6 +596,8 @@ button.pick { width: 100%; text-align: left; font: inherit; color: inherit; }
 /* ---------- reconciliation (after an import) ---------- */
 .recon-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .recon-kpi { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line, #e3e8f2); }
+.recon-why { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line, #e3e8f2); }
+.recon-why ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .recon-kpi small { font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
 .recon-kpi strong { font-size: 30px; line-height: 1.1; }
 .recon-kpi.good strong { color: var(--good); }
@@ -618,3 +620,8 @@ button.pick { width: 100%; text-align: left; font: inherit; color: inherit; }
 .recon-group { display: grid; gap: 4px; margin: 4px 0 10px; }
 .recon-group ul { margin: 2px 0 0; padding-left: 18px; max-height: 260px; overflow: auto; font-size: 13px; line-height: 1.55; }
 @media (max-width: 720px) { .recon-kpis { grid-template-columns: 1fr; } }
+
+/* The import panel never runs past the window: the list of sheets scrolls, the ring, status and Stop stay in view. */
+.runpanel.modal-card { display: flex; flex-direction: column; max-height: calc(100dvh - 48px); }
+.runpanel.modal-card > * { flex-shrink: 0; }
+.runpanel.modal-card .runsteps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }

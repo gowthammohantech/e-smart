@@ -135,7 +135,7 @@ describe('the downloaded reconciliation', () => {
     const recon = reconcile({ imported: [imported], recheck: [recheckOf(imported, [dup(0), bad(1, 'No contact')])] });
     const [summary, details] = reconciliationSheets(recon, 'Asha Traders');
     expect(summary.header).toContain('Difference');
-    expect(summary.rows[0].slice(0, 8)).toEqual(['Sales invoices', 'Sales Invoices', '2', 'Records in the file', '1', '1', '0', '1']);
+    expect(summary.rows[0].slice(0, 9)).toEqual(['Sales invoices', 'Sales Invoices', '', '2', 'Records in the file', '1', '1', '0', '1']);
     expect(summary.rows[0].at(-1)).toBe('Every record accounted for');
     expect(summary.rows.at(-1)?.[0]).toBe('All');
     expect(details.rows).toEqual([['Sales invoices', 'Sales Invoices', '3', 'B', 'Needs a fix in the source', 'No contact']]);

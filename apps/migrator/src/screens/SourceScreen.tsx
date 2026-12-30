@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { BrandMark } from '../components/Brand';
 import { serverUrl, setServerUrl } from '../lib/api';
-import { SOURCES } from '../lib/sources';
+import { isAvailable, SOURCES } from '../lib/sources';
 
 const HOW: { t: string; d: string; icon: IconName }[] = [
   { t: 'Sign in', d: 'Use your Elixir Books Smart account, or create one here.', icon: 'user' },
@@ -54,7 +54,7 @@ export function SourceScreen({ onPick, onServerChange }: { onPick: (id: string) 
         </div>
         <div className="sources">
           {others.map((s) => {
-            const open = s.status === 'available';
+            const open = isAvailable(s);
             const body = (
               <>
                 {s.id === 'elixir-books' ? (

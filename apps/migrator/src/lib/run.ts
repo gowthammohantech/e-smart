@@ -243,7 +243,9 @@ export async function runPlans(args: {
       doneRows = Math.min(send.length, doneRows + n);
       report();
     };
+    const started = performance.now();
     const fresh = await sendSheet(a.entity, send.map((x) => x.value), dryRun, env);
+    const ms = Math.round(performance.now() - started);
     runControl.tick = undefined;
     const sent = before ? putBack(fresh, send.map((x) => x.index), known, all.length) : fresh;
     for (const r of sent.results) {
@@ -256,7 +258,7 @@ export async function runPlans(args: {
       }
     }
     answers[a.plan.id] = sent;
-    done.set(a, { plan: a.plan, parsed: a.parsed, sent });
+    done.set(a, { plan: a.plan, parsed: a.parsed, sent, ms });
     // What this sheet added changes what the next one finds.
     if (['contacts', 'items', 'accounts'].includes(a.entity.id)) forgetLookups();
   };

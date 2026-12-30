@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { financialYearOf } from '@esmart/core/lib/date';
 import { DEFAULT_PREFIXES, defaultSeries, formatNumber, type SeriesKind } from '@esmart/core/domain/numbering';
 import type { VoucherKind } from '@esmart/core/types';
@@ -24,19 +24,46 @@ function periodStart(policy: 'never' | 'yearly' | 'monthly', date: string, fisca
   return null;
 }
 
-/** Does a record of this kind already carry `number` in the company? */
-async function taken(tx: DbOrTx, companyId: string, kind: SeriesKind, number: string): Promise<boolean> {
+/** Which of `numbers` a record of this kind already carries in the company. One query, however many are asked. */
+async function takenOf(tx: DbOrTx, companyId: string, kind: SeriesKind, numbers: string[]): Promise<Set<string>> {
   const P = schema.payments;
   const E = schema.expenses;
   const V = schema.vouchers;
   const D = schema.documents;
-  let rows: { id: string }[];
-  if (kind === 'payment') rows = await tx.select({ id: P.id }).from(P).where(and(eq(P.companyId, companyId), eq(P.number, number))).limit(1);
-  else if (kind === 'expense') rows = await tx.select({ id: E.id }).from(E).where(and(eq(E.companyId, companyId), eq(E.number, number))).limit(1);
-  else if (kind === 'selfInvoice') rows = await tx.select({ id: D.id }).from(D).where(and(eq(D.companyId, companyId), eq(D.selfInvoiceNumber, number))).limit(1);
-  else if (isVoucherKind(kind)) rows = await tx.select({ id: V.id }).from(V).where(and(eq(V.companyId, companyId), eq(V.kind, kind), eq(V.number, number))).limit(1);
-  else rows = await tx.select({ id: D.id }).from(D).where(and(eq(D.companyId, companyId), eq(D.kind, kind), eq(D.number, number))).limit(1);
-  return rows.length > 0;
+  const one = numbers.length === 1;
+  let rows: { n: string | null }[];
+  if (kind === 'payment') rows = await tx.select({ n: P.number }).from(P).where(and(eq(P.companyId, companyId), one ? eq(P.number, numbers[0]) : inArray(P.number, numbers)));
+  else if (kind === 'expense') rows = await tx.select({ n: E.number }).from(E).where(and(eq(E.companyId, companyId), one ? eq(E.number, numbers[0]) : inArray(E.number, numbers)));
+  else if (kind === 'selfInvoice') rows = await tx.select({ n: D.selfInvoiceNumber }).from(D).where(and(eq(D.companyId, companyId), one ? eq(D.selfInvoiceNumber, numbers[0]) : inArray(D.selfInvoiceNumber, numbers)));
+  else if (isVoucherKind(kind)) rows = await tx.select({ n: V.number }).from(V).where(and(eq(V.companyId, companyId), eq(V.kind, kind), one ? eq(V.number, numbers[0]) : inArray(V.number, numbers)));
+  else rows = await tx.select({ n: D.number }).from(D).where(and(eq(D.companyId, companyId), eq(D.kind, kind), one ? eq(D.number, numbers[0]) : inArray(D.number, numbers)));
+  return new Set(rows.map((r) => r.n).filter((n): n is string => n !== null));
+}
+
+/** How many numbers past the first are tried before a series is called exhausted. */
+const MAX_SKIPPED = 10_001;
+
+/**
+ * The first sequence from `start` whose number no record carries, and that number. The first is asked about alone,
+ * as it is free nearly always; past it, the following numbers are asked about many at once (64, then 128, … up to 512
+ * per query), so a backdated record in a period that already holds hundreds of numbers costs a few queries, not
+ * hundreds. The answer is the same as trying one number after another.
+ */
+async function firstFree(tx: DbOrTx, companyId: string, kind: SeriesKind, start: number, format: (sequence: number) => string): Promise<{ sequence: number; number: string }> {
+  const first = format(start);
+  if (!(await takenOf(tx, companyId, kind, [first])).size) return { sequence: start, number: first };
+  let from = start + 1;
+  let size = 64;
+  while (from - start <= MAX_SKIPPED) {
+    const count = Math.min(size, start + MAX_SKIPPED - from + 1);
+    const candidates = Array.from({ length: count }, (_, i) => format(from + i));
+    const held = await takenOf(tx, companyId, kind, candidates);
+    const free = candidates.findIndex((n) => !held.has(n));
+    if (free >= 0) return { sequence: from + free, number: candidates[free] };
+    from += count;
+    size = Math.min(size * 2, 512);
+  }
+  throw conflict('NUMBERING_EXHAUSTED', 'Could not find an unused number in this series');
 }
 
 /**
@@ -108,12 +135,9 @@ export async function assignNumber(
       { date: opts.date, branchCode, sequence, fiscalYearStartMonth: fyStart },
     );
 
-  let number = format(next);
-  for (let guard = 0; await taken(tx, opts.companyId, opts.kind, number); guard++) {
-    if (guard > 10_000) throw conflict('NUMBERING_EXHAUSTED', 'Could not find an unused number in this series');
-    next += 1;
-    number = format(next);
-  }
+  const found = await firstFree(tx, opts.companyId, opts.kind, next, format);
+  next = found.sequence;
+  const number = found.number;
 
   if (TAX_INVOICE_KINDS.includes(opts.kind) && number.length > MAX_TAX_INVOICE_NUMBER) {
     throw unprocessable([{ field: 'number', message: `${number} is longer than the ${MAX_TAX_INVOICE_NUMBER} characters a tax invoice number can have; shorten the series prefix`, severity: 'blocking' }], 'NUMBER_TOO_LONG');
