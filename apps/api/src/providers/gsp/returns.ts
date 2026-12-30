@@ -255,8 +255,21 @@ function offsetBody(lines: TaxPayable[], setOff: SetOff | null) {
   };
 }
 
-/** A portal error code in a message: AUTH4033, RET191106, RET2B1016 or GTR2B-002 (2B not generated yet), RT-EVC-01. */
-const CODES = /\b(AUTH\d+|RET2B\d+|GTR2B-\d+|RET\d+|RT-[A-Z0-9-]+)\b/g;
+/**
+ * The EVC OTP's answer when it was sent: "An EVC sent to registered mobile number/email. Please provide
+ * EVC", as `success: false` with this code, the way RETOTPREQUEST answers for the portal OTP.
+ */
+const EVC_SENT = 'EVCREQUEST';
+
+/**
+ * The GSTIN has switched API access off on the GST portal, or not allowed this GSP: "… has disabled API
+ * access, or your GSP/ASP name has not been allowed access". Not an ended session: a new OTP won't help,
+ * the taxpayer changes 'Manage API Access' on the portal. So the portal's sentence is shown.
+ */
+const API_ACCESS_OFF = 'AUTH002';
+
+/** A portal error code in a message: AUTH4033, RET191106, RET2B1016 or GTR2B-002 (2B not generated yet), RT-EVC-01, EVCREQUEST. */
+const CODES = /\b(AUTH\d+|RET2B\d+|GTR2B-\d+|RET\d+|RT-[A-Z0-9-]+|EVCREQUEST)\b/g;
 
 /**
  * GSTR-2B not generated for the period (or no record in it): RET2B… from GSTN, GTR2B-002 as Adaequare's
@@ -320,7 +333,7 @@ export class AdaequareReturns implements ReturnsProvider {
         // GSTN dropped the call and Adaequare says so ("I/O error on PUT request … Connection reset"): no answer, not a refusal.
         if (/I\/O error|Connection reset|timed out/i.test(portalSays)) throw new ReturnsError('UNANSWERED', 'No answer from the GST portal');
         const codes = [...new Set([...(error.message.match(CODES) ?? []), ...(envelopeCode && envelopeCode.match(CODES)?.[0] === envelopeCode ? [envelopeCode] : [])])];
-        if (codes.some((c) => c.startsWith('AUTH'))) throw new ReturnsError('SESSION_EXPIRED', 'The GST portal session has expired', codes);
+        if (codes.some((c) => c.startsWith('AUTH') && c !== API_ACCESS_OFF)) throw new ReturnsError('SESSION_EXPIRED', 'The GST portal session has expired', codes);
         // The portal's own sentence says what to do ("… GSTR-3B for October-2026 is not Filed"), so it is shown, with its code.
         const said = portalSays && envelopeCode ? `${portalSays} (${envelopeCode})` : portalSays || error.message;
         throw new ReturnsError('PORTAL_REFUSED', said, codes);
@@ -464,11 +477,17 @@ export class AdaequareReturns implements ReturnsProvider {
   }
   /** GET /enriched/authenticate?action=EVCOTP&gstin=…&pan=…&form_type=R1|R3B, with `st: EVC` and `pan` headers. */
   async requestEvc(ctx: Ctx, returnType: ReturnType, pan: string) {
-    await this.call('get', PATHS.evc, ctx.gstin, {
-      ...this.enriched(ctx),
-      headers: { st: 'EVC', pan },
-      query: { action: 'EVCOTP', gstin: ctx.gstin, pan, form_type: returnType === 'gstr1' ? 'R1' : 'R3B' },
-    });
+    try {
+      await this.call('get', PATHS.evc, ctx.gstin, {
+        ...this.enriched(ctx),
+        headers: { st: 'EVC', pan },
+        query: { action: 'EVCOTP', gstin: ctx.gstin, pan, form_type: returnType === 'gstr1' ? 'R1' : 'R3B' },
+      });
+    } catch (error) {
+      // EVCREQUEST: the EVC was sent, though the answer reads as a failure.
+      if (error instanceof ReturnsError && error.portalCodes.includes(EVC_SENT)) return;
+      throw error;
+    }
   }
   /**
    * Filing by EVC: POST /enriched/returns/gstr1|gstr3b?action=RETFILE with `st: EVC`, `pan`, `evcotp` and
