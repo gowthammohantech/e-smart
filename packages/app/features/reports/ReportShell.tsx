@@ -575,6 +575,16 @@ export function useReportScope(initial: DateRangePreset = 'today') {
   return { scope, setScope };
 }
 
+/** A report's period as a link's query (`range=thisFY`, or `range=custom&from=…&to=…`), so the report it opens keeps it. */
+export function reportRangeQuery(s: ReportScope): string {
+  const q = new URLSearchParams({ range: s.preset });
+  if (s.preset === 'custom') {
+    q.set('from', s.filters.range.from);
+    q.set('to', s.filters.range.to);
+  }
+  return q.toString();
+}
+
 /** A report's export: what the PDF, Excel and CSV files are built from. */
 export function reportTable(headers: string[], rows: (string | number)[][]): ReportTable {
   return { headers, rows };

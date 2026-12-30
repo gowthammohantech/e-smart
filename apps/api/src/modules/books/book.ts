@@ -130,6 +130,8 @@ export async function loadVouchers(s: Pick<Scope, 'db' | 'company' | 'to'>, kind
     gstChallan: (v.gstChallan as Voucher['gstChallan']) ?? undefined,
     gstin: v.gstin ?? undefined,
     gstPeriod: v.gstPeriod ?? undefined,
+    transferType: (v.transferType as Voucher['transferType']) ?? undefined,
+    transactionId: v.transactionId ?? undefined,
     // A line's narration and cost centre come with it: profit by centre splits a voucher by line (RULES 6.7).
     lines: (v.lines as { account: string; debitMinor: number; creditMinor: number; narration?: string; costCentreId?: string }[]).map((l) => ({
       account: l.account,

@@ -57,7 +57,7 @@ export function SearchDropdown({
   const matches = useMemo(() => {
     const q = typed ? text.trim().toLowerCase() : '';
     if (!q) return options;
-    const hit = options.filter((o) => o.label.toLowerCase().includes(q) || (o.description ?? '').toLowerCase().includes(q));
+    const hit = options.filter((o) => [o.label, o.description, o.keywords].some((t) => (t ?? '').toLowerCase().includes(q)));
     // Names that start with what's typed come first.
     return hit.sort((a, b) => Number(!a.label.toLowerCase().startsWith(q)) - Number(!b.label.toLowerCase().startsWith(q)));
   }, [options, text, typed]);

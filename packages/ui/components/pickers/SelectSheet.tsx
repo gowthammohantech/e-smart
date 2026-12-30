@@ -23,6 +23,8 @@ export type SelectOption = {
   /** Drawn where the icon goes, in its place: e.g. a business's logo. */
   leading?: React.ReactNode;
   trailing?: string;
+  /** Other words the search matches, not shown: e.g. a unit's code ("SQF" finds Square Feet). */
+  keywords?: string;
   disabled?: boolean;
   /** A coloured line under the description, e.g. an item's stock. */
   note?: { text: string; tone?: TextTone };
@@ -316,7 +318,7 @@ export function SelectSheet({
     // "k" lists Kavya and Kumar before Ankit and Mukesh.
     const starts = (o: SelectOption) => (o.label.toLowerCase().startsWith(q) ? 0 : 1);
     return options
-      .filter((o) => o.label.toLowerCase().includes(q) || (o.description ?? '').toLowerCase().includes(q))
+      .filter((o) => [o.label, o.description, o.keywords].some((t) => (t ?? '').toLowerCase().includes(q)))
       .sort((a, b) => starts(a) - starts(b) || a.label.localeCompare(b.label));
   }, [options, query, onQueryChange]);
 

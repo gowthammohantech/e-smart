@@ -1,3 +1,4 @@
+import type { PaymentAccount, TransferType } from '../../types';
 /**
  * What a voucher may post to, shared by the API (which enforces it) and the app (which offers only
  * what will save).
@@ -34,4 +35,34 @@ export function receiptSourceRule(key: string, role: string | undefined): 'ok' |
   // Money into cash or bank from a contact's ledger skips their invoices: an owner's call, as a control account is.
   if (key === RETAINED_EARNINGS || CONTROL_KEY.test(key) || key.startsWith('party:')) return RETAINED_EARNINGS_ROLES.includes(role ?? '') ? 'narration' : 'refused';
   return 'ok';
+}
+
+/**
+ * Whether a voucher on these accounts posts only with a narration typed (the reason written down):
+ * earlier years' profit, or a control account adjusted by a voucher that isn't its own source (a GST
+ * journal for GST, a TDS or GST challan for TDS, TCS and the GST cash ledger), or a contact's ledger
+ * against cash or bank. Kept in step with createVoucher's checks in the API's books handlers. Such a
+ * voucher gets no narration written for it, so the reason is the user's.
+ */
+export function needsTypedNarration(kind: string, keys: string[]): boolean {
+  const touchesCash = keys.some((k) => k.startsWith('pay:'));
+  const own = (k: string) =>
+    (kind === 'gstJournal' && /^sys:(output|input|rcmPayable|gstCashLedger|gstInterest|gstLateFee|itcReversed|gstOnAdvances)/.test(k)) ||
+    ((kind === 'tdsChallan' || kind === 'gstChallan') && /^sys:(tdsPayable|tcsPayable|gstCashLedger)/.test(k));
+  return keys.some((k) => k === RETAINED_EARNINGS || (!own(k) && (CONTROL_KEY.test(k) || (touchesCash && k.startsWith('party:')))));
+}
+
+/** A contra's transfer types, in the order they are offered. */
+export const TRANSFER_TYPES: readonly TransferType[] = ['deposit', 'withdrawal', 'neft', 'rtgs', 'imps', 'cheque', 'upi'];
+
+/**
+ * The transfer type a contra between these two accounts most likely is: cash into a bank is a deposit,
+ * bank to cash a withdrawal, bank to bank (or a wallet) an online transfer. Cash to cash has none.
+ */
+export function defaultTransferType(from?: PaymentAccount['type'], to?: PaymentAccount['type']): TransferType | undefined {
+  if (!from || !to) return undefined;
+  if (from === 'cash' && to === 'cash') return undefined;
+  if (from === 'cash') return 'deposit';
+  if (to === 'cash') return 'withdrawal';
+  return to === 'wallet' || from === 'wallet' ? 'upi' : 'neft';
 }

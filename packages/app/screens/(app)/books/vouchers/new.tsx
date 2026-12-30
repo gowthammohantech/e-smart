@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../../../store/appStore';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,6 +11,11 @@ export default function NewVoucher() {
   // The lines name this business's accounts; a switch (the page stays on web) starts afresh.
   const companyId = useAppStore((st) => st.activeCompanyId);
   const kind = voucherKindParam(useLocalSearchParams<{ kind?: string }>().kind);
+  // A new contra is made in the transfer form: from one account, to another, the amount.
+  useEffect(() => {
+    if (kind === 'contra') router.replace('/(app)/books/transfer' as never);
+  }, [kind, router]);
+  if (kind === 'contra') return null;
   return (
     <>
       <Stack.Screen options={{ title: kind ? `${tr('books:vouchers.new')} · ${tr(`books:vouchers.kind.${kind}`)}` : tr('books:vouchers.new') }} />

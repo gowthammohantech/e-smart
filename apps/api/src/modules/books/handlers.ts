@@ -87,6 +87,8 @@ export function voucherToWire(row: VoucherRow, base: string, attachmentIds?: str
     gstChallan: (row.gstChallan as Schema<'Voucher'>['gstChallan']) ?? undefined,
     gstin: row.gstin ?? undefined,
     gstPeriod: row.gstPeriod ?? undefined,
+    transferType: (row.transferType as Schema<'Voucher'>['transferType']) ?? undefined,
+    transactionId: row.transactionId ?? undefined,
     partyId: row.partyId ?? undefined,
     attachmentIds,
     lines: lines.map((l) => compact({ account: l.account, debit: money(l.debitMinor, base), credit: money(l.creditMinor, base), narration: l.narration, costCentreId: l.costCentreId })),
@@ -129,7 +131,7 @@ export function voucherFilters(ctx: Pick<Ctx<'listVouchers'>, 'company' | 'user'
   if (q.q?.trim()) {
     const like = `%${q.q.trim()}%`;
     const P = schema.parties;
-    filters.push(or(ilike(V.number, like), ilike(V.narration, like), ilike(V.reference, like), exists(ctx.db.select({ one: sql`1` }).from(P).where(and(eq(P.id, V.partyId), ilike(P.name, like))))));
+    filters.push(or(ilike(V.number, like), ilike(V.narration, like), ilike(V.reference, like), ilike(V.transactionId, like), exists(ctx.db.select({ one: sql`1` }).from(P).where(and(eq(P.id, V.partyId), ilike(P.name, like))))));
   }
   return filters;
 }
@@ -286,6 +288,10 @@ export async function voucherColumns(ctx: AnyCtx, db: DbOrTx, body: Schema<'Vouc
   }
   if (body.challan && body.kind !== 'tdsChallan') block('challan', 'Only a TDS challan has challan details');
   if (body.gstChallan && body.kind !== 'gstChallan') block('gstChallan', 'Only a GST challan has GST challan details');
+  const transferType = body.kind === 'contra' ? (body.transferType ?? null) : null;
+  const transactionId = body.kind === 'contra' ? body.transactionId?.trim() || null : null;
+  if (body.transferType && body.kind !== 'contra') block('transferType', 'Only a contra has a transfer type');
+  if (body.transactionId?.trim() && body.kind !== 'contra') block('transactionId', 'Only a contra has a transaction ID');
   if (body.gstChallan && body.gstChallan.depositedOn > businessDate(ctx.now)) block('gstChallan.depositedOn', 'The deposit date cannot be in the future');
   const partyId = body.partyId?.trim() || null;
   if (partyId) {
@@ -311,7 +317,7 @@ export async function voucherColumns(ctx: AnyCtx, db: DbOrTx, body: Schema<'Vouc
   }
   if (branchId && ctx.user.branchIds.length && !ctx.user.branchIds.includes(branchId)) block('branchId', 'You cannot record vouchers in this branch');
   if (issues.length) throw unprocessable(issues, !draft && debit !== credit ? 'VOUCHER_UNBALANCED' : 'VALIDATION_FAILED');
-  const columns = { kind: body.kind, branchId: branchId!, date: body.date, narration: body.narration?.trim() || null, reference: body.reference?.trim() || null, challan: body.challan ?? null, gstChallan: body.gstChallan ?? null, partyId, lines };
+  const columns = { kind: body.kind, branchId: branchId!, date: body.date, narration: body.narration?.trim() || null, reference: body.reference?.trim() || null, challan: body.challan ?? null, gstChallan: body.gstChallan ?? null, transferType, transactionId, partyId, lines };
   if (draft) return columns;
   assertPeriodOpen(ctx.company, body.date);
   await assertPeriodOpenNow(db, ctx.company, body.date);
