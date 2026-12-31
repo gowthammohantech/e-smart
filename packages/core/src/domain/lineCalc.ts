@@ -52,7 +52,7 @@ export const CHARGES_TAXED_FROM = '2026-12-01';
 type ChargedDoc = { date?: string; lines: DocumentLine[]; charges: Money; currency: string };
 
 /** What a line is worth before tax, for spreading the charges: after its discount, tax in an inclusive price taken out. */
-function chargeWeight(line: DocumentLine, currency: string): number {
+export function chargeWeight(line: DocumentLine, currency: string): number {
   if (line.gst?.reimbursement) return 0;
   const gross = multiply(money(line.unitPrice.minor, currency), line.quantity);
   const net = subtract(gross, discountOf(gross, line.discountMode, line.discountValue));

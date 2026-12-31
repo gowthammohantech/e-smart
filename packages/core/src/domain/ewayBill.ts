@@ -5,6 +5,7 @@ import {
   ComplianceIssue,
   ComplianceSettings,
   DocumentKind,
+  DocumentLine,
   EwayBill,
   EwayBillStatus,
   EwayDocType,
@@ -14,6 +15,7 @@ import {
   EwayPlace,
   EwaySubSupplyType,
   Item,
+  TaxLine,
   TransportMode,
   VehicleType,
 } from '../types';
@@ -23,6 +25,8 @@ import { EWB_OTHER_COUNTRY_CODE } from './stateCodes';
 import { pincodeContradictsState } from './pincodeStates';
 import { PINCODE_RE } from '../lib/validators';
 import { daysBetween } from '../lib/date';
+import type { Money } from '../lib/money';
+import { chargeWeight, linesWithCharges } from './lineCalc';
 
 /**
  * E-way bills (FRD 16).
@@ -144,17 +148,103 @@ const HOUR = 3600 * 1000;
 
 export type EwayRequirement = { required: boolean; reason: string };
 
+type ItemTypes = Pick<Item, 'id' | 'type'>[];
+
 /**
- * Whether any line is a good. A catalogue line goes by its item's type; a line
+ * Whether a line is a good. A catalogue line goes by its item's type; a line
  * typed in by hand (or whose item is gone) counts as goods unless its code is a
  * SAC (99…), the service chapter. Services never trigger an e-way bill.
  */
-export function hasGoods(doc: BusinessDocument, items: Pick<Item, 'id' | 'type'>[]): boolean {
+function goodsTest(items: ItemTypes): (line: DocumentLine) => boolean {
   const type = new Map(items.map((i) => [i.id, i.type]));
-  return doc.lines.some((line) => {
+  return (line) => {
     const itemType = line.itemId ? type.get(line.itemId) : undefined;
     return itemType ? itemType === 'goods' : !line.hsnCode?.trim().startsWith('99');
+  };
+}
+
+/**
+ * Goods that move under an e-way bill: not exempt or nil-rated, and not non-GST
+ * goods (rule 138(14)), nor a pure-agent reimbursement (not a supply).
+ */
+function billableGoodsTest(items: ItemTypes): (line: DocumentLine) => boolean {
+  const isGoods = goodsTest(items);
+  return (line) => isGoods(line) && !line.gst?.reimbursement && (line.gst?.supplyType ?? 'taxable') === 'taxable';
+}
+
+export function hasGoods(doc: BusinessDocument, items: ItemTypes): boolean {
+  return doc.lines.some(goodsTest(items));
+}
+
+/**
+ * The value of the consignment's goods, tax included, in the document's currency: what rule 138's
+ * threshold is measured against (Explanation 2). A document of goods alone is worth its grand total,
+ * as before. On a mixed one, each service line, and each exempt, nil-rated or non-GST goods line,
+ * is taken out with its tax; its tax is its share of the tax at its rate, by value before tax.
+ * Charges, round-off and TCS stay in.
+ */
+export function ewayGoodsValue(doc: BusinessDocument, items: ItemTypes): Money {
+  const billable = billableGoodsTest(items);
+  const grand = doc.totals.grandTotal;
+  const lines = linesWithCharges(doc).filter((l) => !l.gst?.reimbursement);
+  if (lines.every(billable)) return grand;
+
+  const weight = (l: DocumentLine) => chargeWeight(l, doc.currency) + (l.chargeShare?.minor ?? 0);
+  // The tax line each document line was taxed under, as the e-invoice matches them (buildIrpPayload).
+  const taxLineOf = (l: DocumentLine) => {
+    const reverse = !!doc.reverseCharge || !!l.gst?.reverseCharge;
+    const cess = l.gst?.cessRate ?? 0;
+    return doc.totals.taxLines.find(
+      (t) =>
+        t.categoryId === l.taxCategoryId &&
+        t.rate === l.taxRate &&
+        !!t.reverseCharge === reverse &&
+        (t.components.find((c) => c.type === 'CESS')?.rate ?? 0) === cess,
+    );
+  };
+
+  let excluded = 0;
+  const groups = new Map<TaxLine, { all: number; out: number }>();
+  for (const l of lines) {
+    const out = !billable(l);
+    const t = taxLineOf(l);
+    if (!t) {
+      // Taxed under nothing on the document: its value before tax is all there is to take out.
+      if (out) excluded += weight(l);
+      continue;
+    }
+    const g = groups.get(t) ?? { all: 0, out: 0 };
+    g.all += weight(l);
+    if (out) g.out += weight(l);
+    groups.set(t, g);
+  }
+  groups.forEach((g, t) => {
+    if (!g.out || g.all <= 0) return;
+    // Reverse-charge tax is the buyer's to pay and is not in the grand total.
+    const inTotal = t.taxableAmount.minor + (t.reverseCharge ? 0 : t.totalTax.minor);
+    excluded += (inTotal * g.out) / g.all;
   });
+  return { minor: Math.max(0, Math.round(grand.minor - excluded)), currency: grand.currency };
+}
+
+/**
+ * The HSN the portal asks for as the bill's main one: the highest-value goods line's. A service's SAC
+ * never goes, even when a service is the largest line on the invoice. Exempt goods are used only
+ * when the document has no other goods.
+ */
+export function ewayMainHsnCode(doc: BusinessDocument, items: ItemTypes): string | undefined {
+  const isGoods = goodsTest(items);
+  const billable = billableGoodsTest(items);
+  const pick = (keep: (l: DocumentLine) => boolean) => {
+    let best: { hsn?: string; value: number } = { value: -1 };
+    for (const l of linesWithCharges(doc)) {
+      if (l.gst?.reimbursement || !keep(l) || !l.hsnCode?.trim()) continue;
+      const value = chargeWeight(l, doc.currency) + (l.chargeShare?.minor ?? 0);
+      if (value > best.value) best = { hsn: l.hsnCode.trim(), value };
+    }
+    return best.hsn;
+  };
+  return pick(billable) ?? pick(isGoods);
 }
 
 /**
@@ -192,10 +282,14 @@ export function isEwayBillRequired(args: {
   }
   if (doc.status === 'cancelled') return no('The document is cancelled');
   if (!hasGoods(doc, items)) return no('The document has no goods on it');
+  if (!doc.lines.some(billableGoodsTest(items))) {
+    return no('The goods on it are exempt, nil-rated or outside GST, which move without an e-way bill');
+  }
 
-  // The statute says the value must *exceed* the threshold, not merely meet it. The
-  // threshold is in rupees, so a document in another currency is converted first.
-  if (Math.round(doc.totals.grandTotal.minor * (doc.exchangeRate || 1)) <= settings.ewayBillThreshold.minor) {
+  // The statute says the value must *exceed* the threshold, not merely meet it, and it is the value of
+  // the goods: services and exempt goods on the same invoice don't count. The threshold is in rupees,
+  // so a document in another currency is converted first.
+  if (Math.round(ewayGoodsValue(doc, items).minor * (doc.exchangeRate || 1)) <= settings.ewayBillThreshold.minor) {
     return no('The consignment value is at or below the threshold');
   }
 

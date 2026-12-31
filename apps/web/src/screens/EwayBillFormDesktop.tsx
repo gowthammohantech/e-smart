@@ -15,7 +15,6 @@ import { DateField } from '@esmart/ui/components/pickers/DateField';
 import { CityField } from '@esmart/ui/components/pickers/CityField';
 import type { BusinessDocument, EwayPlace } from '@esmart/core/types';
 import { EWAY_SUB_SUPPLY_TYPES, normalizeVehicleNumber } from '@esmart/core/domain/ewayBill';
-import { mainHsnCodeOf } from '@esmart/core/domain/eInvoice';
 import { stateName } from '@esmart/core/data/masters';
 import { EWB_EXPORT_PINCODE, EWB_OTHER_COUNTRY_CODE } from '@esmart/core/domain/stateCodes';
 import { formatDate } from '@esmart/core/lib/date';
@@ -455,7 +454,7 @@ function EwayBillFormDesktop({ doc }: { doc: BusinessDocument }) {
             { label: tr('compliance:ewb.dated'), value: formatDate(doc.date) },
             { label: tr('compliance:ewb.value'), value: formatMoney(doc.totals.grandTotal) },
             { label: tr('compliance:ewb.lines'), value: String(doc.lines.length) },
-            { label: tr('compliance:ewb.mainHsn'), value: mainHsnCodeOf(doc) ?? '—' },
+            { label: tr('compliance:ewb.mainHsn'), value: form.mainHsnCode ?? '—' },
           ]}
         />
         <PickerField

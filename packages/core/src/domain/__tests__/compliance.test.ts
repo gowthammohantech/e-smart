@@ -31,6 +31,8 @@ import {
   canExtendEwayBill,
   canUpdatePartB,
   ewayBillStatusAt,
+  ewayGoodsValue,
+  ewayMainHsnCode,
   extensionWindow,
   hoursUntilExpiry,
   isEwayBillRequired,
@@ -1249,6 +1251,81 @@ describe('e-way bill Part-A (FRD 16)', () => {
 
   it('demands a known state code at both ends', () => {
     expect(partA({ from: place({ stateCode: '99' }) })).toContain('from.stateCode');
+  });
+});
+
+describe('e-way bill on an invoice of goods and services', () => {
+  const goods = (major: string, over: Partial<DocumentLine> = {}) =>
+    line({ id: `g${major}`, unitPrice: fromMajor(major, 'INR'), quantity: 1, ...over });
+  const service = (major: string, over: Partial<DocumentLine> = {}) =>
+    line({ id: `s${major}`, itemId: 'itm_service', name: 'Installation', hsnCode: '995461', unitPrice: fromMajor(major, 'INR'), quantity: 1, ...over });
+  const exempt = (major: string) =>
+    line({ id: `e${major}`, itemId: undefined, name: 'Fresh vegetables', hsnCode: '07099990', taxCategoryId: 'tax_0', taxRate: 0, gst: { supplyType: 'exempt' }, unitPrice: fromMajor(major, 'INR'), quantity: 1 });
+  const doc = (lines: DocumentLine[], over: { charges?: string; date?: string } = {}) => {
+    const charges = fromMajor(over.charges ?? '0', 'INR');
+    const date = over.date ?? '2026-09-15';
+    const totals = calculateDocument({
+      lines, currency: 'INR', baseCurrency: 'INR', exchangeRate: 1, documentDiscountMode: 'percent', documentDiscountValue: 0, charges,
+      applyRoundOff: false, taxCategories: [], taxContext: { regime: 'GST', registered: true, homeStateCode: '27', placeOfSupplyStateCode: '29' }, date,
+    });
+    return invoice({ date, lines, charges, totals });
+  };
+  const required = (d: BusinessDocument) => isEwayBillRequired({ document: d, items: ITEMS, settings: settings() });
+
+  it('measures the threshold on the goods alone: goods of 11,800 with services of 70,800 need no bill', () => {
+    const d = doc([goods('10000'), service('60000')]);
+    expect(d.totals.grandTotal.minor).toBe(fromMajor('82600', 'INR').minor);
+    expect(ewayGoodsValue(d, ITEMS)).toEqual(fromMajor('11800', 'INR'));
+    expect(required(d)).toMatchObject({ required: false, reason: expect.stringMatching(/threshold/) });
+  });
+
+  it('still needs a bill when the goods alone are over the threshold', () => {
+    const d = doc([goods('45000'), service('5000')]);
+    expect(ewayGoodsValue(d, ITEMS)).toEqual(fromMajor('53100', 'INR'));
+    expect(required(d).required).toBe(true);
+  });
+
+  it("takes each line's tax at its own rate", () => {
+    const d = doc([goods('40000', { taxCategoryId: 'tax_5', taxRate: 5 }), service('20000')]);
+    expect(ewayGoodsValue(d, ITEMS)).toEqual(fromMajor('42000', 'INR'));
+  });
+
+  it('splits a rate shared by goods and services by their value', () => {
+    // Both at 18%: the service's 30,000 and its 5,400 tax come out, nothing else.
+    const d = doc([goods('30000'), service('30000')]);
+    expect(ewayGoodsValue(d, ITEMS)).toEqual(fromMajor('35400', 'INR'));
+  });
+
+  it('keeps charges on a goods-only invoice: its value is the grand total', () => {
+    const d = doc([goods('40000'), goods('2000', { id: 'g2' })], { charges: '500', date: '2026-12-05' });
+    expect(ewayGoodsValue(d, ITEMS)).toEqual(d.totals.grandTotal);
+  });
+
+  it('leaves exempt goods out of the value, and needs no bill for exempt goods alone', () => {
+    const mixed = doc([exempt('60000'), goods('10000')]);
+    expect(ewayGoodsValue(mixed, ITEMS)).toEqual(fromMajor('11800', 'INR'));
+    expect(required(mixed).required).toBe(false);
+    expect(required(doc([exempt('90000')]))).toMatchObject({ required: false, reason: expect.stringMatching(/exempt/) });
+  });
+
+  it("picks the goods' HSN as the main one, even when a service is the largest line", () => {
+    const d = doc([service('60000'), goods('45000')]);
+    expect(mainHsnCodeOf(d)).toBe('995461');
+    expect(ewayMainHsnCode(d, ITEMS)).toBe('39211900');
+    expect(required(d).required).toBe(true);
+    const partA = validatePartA({
+      from: { legalName: 'A', gstin: 'URP', address1: 'x', place: 'Pune', pincode: '411001', stateCode: '27' },
+      to: { legalName: 'B', gstin: 'URP', address1: 'y', place: 'Bengaluru', pincode: '560001', stateCode: '29' },
+      subSupplyType: 'supply', documentNumber: 'INV-1', documentDate: '2026-09-15',
+      consignmentValueMinor: d.totals.grandTotal.minor, mainHsnCode: ewayMainHsnCode(d, ITEMS),
+    });
+    expect(partA.map((i) => i.code)).not.toContain('EWB123');
+  });
+
+  it('prefers taxable goods for the main HSN, and has none for services alone', () => {
+    expect(ewayMainHsnCode(doc([exempt('60000'), goods('10000')]), ITEMS)).toBe('39211900');
+    expect(ewayMainHsnCode(doc([exempt('60000')]), ITEMS)).toBe('07099990');
+    expect(ewayMainHsnCode(doc([service('60000')]), ITEMS)).toBeUndefined();
   });
 });
 

@@ -28,6 +28,7 @@ import { useActiveCompany, useComplianceSettings, useTransporters } from '../../
 import {
   EWAY_OUTWARD_DOC_TYPES,
   ewayDocTypeFor,
+  ewayMainHsnCode,
   subSupplyDescriptionFor,
   subSupplyTypeFor,
   subSupplyTypesFor,
@@ -36,7 +37,6 @@ import {
   normalizeVehicleNumber,
   validVehicleNumber,
 } from '@esmart/core/domain/ewayBill';
-import { mainHsnCodeOf } from '@esmart/core/domain/eInvoice';
 import { INDIAN_STATES, stateName } from '@esmart/core/data/masters';
 import { EWB_EXPORT_PINCODE, EWB_OTHER_COUNTRY_CODE, OTHER_COUNTRY_CODE } from '@esmart/core/domain/stateCodes';
 import { citiesForState } from '@esmart/core/data/cities';
@@ -64,6 +64,9 @@ export function useEwayBillForm(doc: BusinessDocument) {
 
   const parties = useAppStore((s) => s.parties);
   const branches = useAppStore((s) => s.branches);
+  const items = useAppStore((s) => s.items);
+  // The goods' HSN, as the server sends it: never a service's SAC.
+  const mainHsnCode = useMemo(() => ewayMainHsnCode(doc, items), [doc, items]);
 
   const buyer = parties.find((p) => p.id === doc.partyId);
   const branch = branches.find((b) => b.id === doc.branchId);
@@ -217,6 +220,7 @@ export function useEwayBillForm(doc: BusinessDocument) {
 
   return {
     doc,
+    mainHsnCode,
     subSupplyType,
     setSubSupplyType,
     subSupplyDescription,
@@ -336,7 +340,7 @@ export function EwayBillForm({ document: doc }: { document: BusinessDocument }) 
             <Row label={tr('compliance:ewb.dated')} value={formatDate(doc.date)} />
             <Row label={tr('compliance:ewb.value')} value={formatMoney(doc.totals.grandTotal)} />
             <Row label={tr('compliance:ewb.lines')} value={String(doc.lines.length)} />
-            <Row label={tr('compliance:ewb.mainHsn')} value={mainHsnCodeOf(doc) ?? '—'} />
+            <Row label={tr('compliance:ewb.mainHsn')} value={form.mainHsnCode ?? '—'} />
           </Card>
 
           <View style={{ height: t.spacing.md }} />

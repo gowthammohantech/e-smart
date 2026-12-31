@@ -1,5 +1,5 @@
 import { and, eq, gte, ilike, inArray, lt, lte, or, type SQL } from 'drizzle-orm';
-import { mainHsnCodeOf, blockingIssues } from '@esmart/core/domain/eInvoice';
+import { blockingIssues } from '@esmart/core/domain/eInvoice';
 import {
   EWAY_PART_B_REASONS,
   EWAY_SUB_SUPPLY_TYPES,
@@ -11,6 +11,7 @@ import {
   canUpdatePartB,
   ewayBillStatusAt,
   ewayDocTypeFor,
+  ewayMainHsnCode,
   isEwayBillRequired,
   validPincode,
   validatePartA,
@@ -289,7 +290,10 @@ export async function generateEway(ctx: GenerateCtx, input: GenerateInput, opts:
     const doc = await findDocument(tx, ctx.company, ctx.user, input.documentId, { lock: true });
     const settings = await loadSettings(tx, ctx.company);
     const core = await coreDocument(tx, ctx.company, doc, ctx.now);
-    const requirement = isEwayBillRequired({ document: core, items: await companyItems(tx, ctx.company.id), settings: settingsCore(settings) });
+    const items = await companyItems(tx, ctx.company.id);
+    const requirement = isEwayBillRequired({ document: core, items, settings: settingsCore(settings) });
+    // The goods' HSN: a service's SAC never goes as the bill's main code, even when it is the largest line.
+    const mainHsnCode = ewayMainHsnCode(core, items);
     if (!requirement.required) throw unprocessable([{ code: 'EWB001', field: 'documentId', message: requirement.reason, severity: 'blocking' }], 'EWAY_BILL_NOT_REQUIRED');
     if (doc.currentEwayBillId) {
       const [live] = await tx.select().from(W).where(eq(W.id, doc.currentEwayBillId));
@@ -310,7 +314,7 @@ export async function generateEway(ctx: GenerateCtx, input: GenerateInput, opts:
       documentNumber: core.number,
       documentDate: core.date,
       consignmentValueMinor: core.totals.grandTotal.minor,
-      mainHsnCode: mainHsnCodeOf(core),
+      mainHsnCode,
       cgstMinor: componentTotal('CGST'),
       sgstMinor: componentTotal('SGST'),
       igstMinor: componentTotal('IGST'),
@@ -354,7 +358,7 @@ export async function generateEway(ctx: GenerateCtx, input: GenerateInput, opts:
       cgst: { minor: componentTotal('CGST'), currency },
       sgst: { minor: componentTotal('SGST'), currency },
       igst: { minor: componentTotal('IGST'), currency },
-      mainHsnCode: mainHsnCodeOf(core),
+      mainHsnCode,
       itemCount: core.lines.length,
       transporterId: transporter?.transporterId,
       transporterName: input.transporterName ?? transporter?.name,
