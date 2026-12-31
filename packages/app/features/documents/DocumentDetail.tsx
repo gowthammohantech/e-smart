@@ -28,7 +28,7 @@ import { useCessRows } from './cessRows';
 
 import { BusinessDocument, DocStatus, DocumentKind, DocumentLine, EInvoiceStatus } from '@esmart/core/types';
 import { tdsSection } from '@esmart/core/data/tdsSections';
-import { CREDIT_KINDS, NOTE_SOURCE, RECEIVABLE_KINDS, STATUS_TONE, canCancelDocument, canMerge, conversionBlock, isAwaitingApproval, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, EDITABLE_AFTER_ISSUE, NOTE_SOURCE, RECEIVABLE_KINDS, STATUS_TONE, canCancelDocument, canMerge, conversionBlock, isAwaitingApproval, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { documentKindLabel, paymentMethodLabel, statusLabel } from '@esmart/core/labels';
 import { outstandingOf } from '@esmart/core/domain/receivables';
 import { OUTBOUND_KINDS, shortfallsAgainst } from '@esmart/core/domain/stockLedger';
@@ -1114,21 +1114,38 @@ ${url}`;
       </Card>
     </>
   );
-  // An issued invoice may be edited in full, its date kept, while nothing stands on it (RULES 6.23):
-  // the server says so. When it can't, the reason is the hint.
+  // An issued invoice, or a finalised quote, proforma or order, may be edited in full while nothing stands
+  // on it (RULES 6.23): the server says so. When it can't, the reason is the hint.
   const editable = !preGst && (!isFinalized(doc.status) || (record?.editable ?? doc.editable) === true);
-  type HintedBlock = 'periodLocked' | 'hasPayments' | 'hasCredit' | 'hasNotes' | 'eInvoiced' | 'ewayBill' | 'returnFiled' | 'laterStock';
+  type HintedBlock =
+    | 'periodLocked'
+    | 'hasPayments'
+    | 'hasCredit'
+    | 'hasNotes'
+    | 'noteApplied'
+    | 'refunded'
+    | 'converted'
+    | 'eInvoiced'
+    | 'ewayBill'
+    | 'returnFiled'
+    | 'gstr3bFiled'
+    | 'itcClaimed'
+    | 'itcReversed'
+    | 'gstr2bLinked'
+    | 'tdsDeposited'
+    | 'hasAsset'
+    | 'laterStock';
   const editBlock = (record?.editBlock ?? doc.editBlock) as string | undefined;
   const hinted = (b: string | undefined): b is HintedBlock => !!b && !['notFinal', 'notInvoice'].includes(b);
   const editHint: string | undefined = preGst
     ? tr('sales:detail.editBlock.issuedBeforeGst')
     : editable || doc.status === 'cancelled'
       ? undefined
-      : doc.kind === 'invoice'
+      : EDITABLE_AFTER_ISSUE.includes(doc.kind)
         ? hinted(editBlock)
           ? tr(`sales:detail.editBlock.${editBlock}`)
           : undefined
-        : // Only an invoice is edited once issued (RULES 6.23): say so rather than hide Edit.
+        : // The other kinds aren't edited once finalised (RULES 6.23): say so rather than hide Edit.
           tr('sales:detail.editIssuedKind', { kind: kindName });
   const openEditor = () => router.push(`${detailRouteFor(doc.kind, doc.id)}/edit` as never);
 

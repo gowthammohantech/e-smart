@@ -25,7 +25,7 @@ import { SelectSheet } from '@esmart/ui/components/pickers/SelectSheet';
 import { Avatar } from '@esmart/ui/components/Avatar';
 
 import { CHARGES_KINDS, ChargesKind, ShipTo, DocStatus, DocumentKind, DocumentLine, NoteReason, Party, RETURN_REASONS, ReturnReason, ShippingBill, TaxCategory } from '@esmart/core/types';
-import { NOTE_KINDS, PURCHASE_KINDS, SUPPLIER_DATED_KINDS, isAwaitingApproval, isFinalized } from '@esmart/core/domain/documentStates';
+import { NOTE_KINDS, PURCHASE_KINDS, SUPPLIER_DATED_KINDS, UNPOSTED_KINDS, isAwaitingApproval, isFinalized } from '@esmart/core/domain/documentStates';
 import { TDS_SECTIONS, tdsSection } from '@esmart/core/data/tdsSections';
 import { TCS_SECTIONS, partyTcsSection, tcsAskedOn, tcsRateFor, tcsSection } from '@esmart/core/data/tcsSections';
 import { documentKindLabel } from '@esmart/core/labels';
@@ -36,7 +36,7 @@ import { buildTaxContext, defaultCrossBorderTax, lutActive, taxAvailableOn, taxC
 import { OTHER_COUNTRY_CODE } from '@esmart/core/domain/stateCodes';
 import { CURRENCIES } from '@esmart/core/lib/currencies';
 import { formatMoney, formatPercent, formatQty, toAmountInput } from '@esmart/core/lib/format';
-import { addDaysISO, daysBetween, formatDate, parseDate, today } from '@esmart/core/lib/date';
+import { addDaysISO, daysBetween, financialYearOf, formatDate, parseDate, today } from '@esmart/core/lib/date';
 import { GSTR1_KINDS } from '@esmart/core/domain/gstr1';
 import { uid } from '@esmart/core/lib/id';
 import { factorOf, fromMajor, money, subtract, toMajor, zero, type Money } from '@esmart/core/lib/money';
@@ -691,8 +691,10 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
   const lineTaxes = draft.lines.map((l) => allTaxCategories.find((c) => c.id === l.taxCategoryId));
   const lineStockFrom = draft.lines.map((l) => allItems.find((i) => i.id === l.itemId)).map((i) => (i?.trackInventory ? i.openingStockDate : undefined));
   const days = (d: (string | null | undefined)[]) => d.filter((x): x is string => !!x).sort();
-  const dateMin = days([booksOpenFrom, gstr1OpenFrom, madeFrom?.date, ...lineStockFrom, ...lineTaxes.map((c) => c?.effectiveFrom)]).pop();
-  const dateMax = days([noFutureDate ? today() : undefined, ...lineTaxes.map((c) => c?.effectiveTo)])[0];
+  // A finalised quote, proforma or order edited again stays in the financial year its number was drawn in.
+  const numberYear = editingIssued && existing && UNPOSTED_KINDS.includes(kind) ? financialYearOf(existing.date, company?.fiscalYearStartMonth) : undefined;
+  const dateMin = days([booksOpenFrom, gstr1OpenFrom, madeFrom?.date, numberYear?.start, ...lineStockFrom, ...lineTaxes.map((c) => c?.effectiveFrom)]).pop();
+  const dateMax = days([noFutureDate ? today() : undefined, numberYear?.end, ...lineTaxes.map((c) => c?.effectiveTo)])[0];
   // A date already outside them (a draft from before the books closed, say): said on the field, and issuing waits.
   const dateClosed =
     booksOpenFrom && draft.date < booksOpenFrom
@@ -1450,14 +1452,15 @@ function DocumentEditorForm({ kind, documentId, initialDraft, prefill, onSaved }
         )}
       </Pressable>
     );
-    // An issued invoice keeps its date when edited (the server holds it too): shown, not changed.
-    const dateField = editingIssued ? (
+    // An issued invoice keeps its date when edited (the server holds it too): shown, not changed. A quote,
+    // proforma or order, which posts nothing, may move within its financial year (the picker's range).
+    const dateField = editingIssued && !UNPOSTED_KINDS.includes(kind) ? (
       <TextField
         label={tr('common:documentEditor.dateLabel', { kind: kindTitle })}
         value={formatDate(draft.date)}
         editable={false}
         icon="lock-outline"
-        hint={tr('sales:editor.dateKept')}
+        hint={kind === 'invoice' ? tr('sales:editor.dateKept') : tr('sales:editor.dateKeptKind', { kind: kindName })}
       />
     ) : (
       <DateField

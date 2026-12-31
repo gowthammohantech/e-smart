@@ -234,7 +234,7 @@ The main action is **Save Invoice** (or the kind's own finalise word) on a draft
 
 - **Edit** works on any draft.
 - **Delete draft** asks *Delete this draft?* (*Drafts are not numbered, so nothing is left behind.*) and then shows *Draft deleted*.
-- An issued quotation, order, delivery note, return or note can't be edited. Tapping **Edit** says *An issued quotation can't be changed. Duplicate it to start again, or cancel it.* Issued invoices are different: see 5.16.
+- An issued quotation, order, delivery note, return or note can be edited in full while nothing depends on it, as an invoice can: see 5.16. When something does, **Edit** is greyed out and says why. Only opening invoices can't be edited at all.
 - 🖥 In a list, tick several rows to **Export CSV**, **Mark Sent** (quotations and proformas) or **Delete Drafts** in one go. Rows that aren't drafts are left alone.
 
 ### 5.10 Invoice in a foreign currency
@@ -377,7 +377,7 @@ More rules:
 - When a later invoice has been issued, **Edit** isn't offered at all. Raise a credit or debit note, or cancel and reissue.
 - The date can't move before the invoice issued before it, out of its numbering period, or into the future.
 - If the edit takes the customer past their credit limit you see the same **Credit limit exceeded** warning.
-- Only invoices can be edited after issue.
+- A sent quote or proforma, or a confirmed sales order, can also be edited in full until something is made from it. Its date can move within the same financial year. If a delivery challan or invoice was made from it, you see *Can’t edit: a document was made from it*: cancel that one first. A delivered challan can be edited the same way until an invoice is made from it, while it has no e-way bill and (with FIFO costing) its items haven’t moved since; it keeps its date. A sales return, credit note or debit note can be edited too while its credit isn’t adjusted or refunded, no note or credit note stands against it, it has no IRN, its GSTR-1 month is open and (for a return) its items haven’t moved since. It keeps its date, and the edit has to stay within what the invoice charged, as when it was issued.
 
 ### 5.17 TCS and the TDS a customer deducts
 

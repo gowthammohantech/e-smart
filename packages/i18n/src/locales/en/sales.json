@@ -258,6 +258,7 @@
       "openingBill": "Finalise"
     },
     "dateKept": "An issued invoice keeps its date. To date it otherwise, cancel it and issue a new one.",
+    "dateKeptKind": "A finalised {{kind, lowercase}} keeps its date. To date it otherwise, cancel it and make a new one.",
     "chargesFor": "Charges for",
     "chargesSearch": "Search, or type a new name",
     "chargesAdd": "Add “{{name}}” as a charge name",
@@ -334,7 +335,7 @@
     "recordSupplierCreditNote": "Record their credit note",
     "recordSupplierDebitNote": "Record their debit note",
     "createGoodsReceipt": "Create goods receipt",
-    "convertToBill": "Convert to bill",
+    "convertToBill": "Convert to Purchase Bill",
     "daysLate_one": "{{count}} day late",
     "daysLate_other": "{{count}} days late",
     "openParty": "Open {{name}}",
@@ -386,7 +387,16 @@
       "eInvoiced": "Can't edit: this invoice is already registered on the GST e-invoice portal",
       "ewayBill": "Can't edit: it has an e-way bill",
       "returnFiled": "Can't edit: the GSTR-1 sales return for this month is already filed",
-      "laterStock": "Can't edit: stock for these items has changed since this was issued"
+      "laterStock": "Can't edit: stock for these items has changed since this was issued",
+      "converted": "Can't edit: a document was made from it. Cancel that one first to edit this.",
+      "gstr3bFiled": "Can't edit: the GSTR-3B for its month is already filed",
+      "itcClaimed": "Can't edit: its input tax is already claimed",
+      "itcReversed": "Can't edit: its input tax was reversed for being unpaid 180 days",
+      "gstr2bLinked": "Can't edit: it is matched to a GSTR-2B entry. Undo that match on the GSTR-2B screen first.",
+      "tdsDeposited": "Can't edit: the TDS deducted on it may already be deposited",
+      "hasAsset": "Can't edit: an asset bought on it is in the fixed asset register",
+      "noteApplied": "Can't edit: its credit is adjusted against an invoice or bill. Undo that adjustment first.",
+      "refunded": "Can't edit: its credit has been refunded. Delete the refund first."
     },
     "creditApplications": {
       "title": "Credit notes adjusted",

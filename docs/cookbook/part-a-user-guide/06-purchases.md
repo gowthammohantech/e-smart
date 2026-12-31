@@ -78,7 +78,14 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Rules & gotchas**
 - HSN/SAC is required on every line when you are GST-registered: *HSN/SAC is required on every line of a GST invoice. Missing on: …*
 - *The total must be more than 0.*
-- An issued bill can't be edited. Only its notes, terms, reference and attachments can change. To correct it, cancel it (if nothing is paid against it) or raise a supplier credit or debit note.
+- An issued bill can be edited in full with **Edit** while nothing depends on it. It keeps its date; the supplier bill date and number can change (a number already used for that supplier in the year is refused). **Edit** is greyed out, with the reason, when:
+  - a payment, a supplier credit note adjustment, a return or a note stands on it;
+  - its input tax is claimed, reversed for being unpaid 180 days, matched to a GSTR-2B line (undo the match there first), or in a filed GSTR-3B;
+  - a TDS challan for its section was deposited on or after its date;
+  - an asset bought on it is in the fixed asset register;
+  - it has an e-way bill, or its period is closed;
+  - it brought goods in itself and those items have moved since.
+- Otherwise correct it by cancelling it (if nothing is paid against it) or with a supplier credit or debit note.
 - Paid, Partly paid and Overdue follow from the payments you record (see [07 — Payments](07-payments.md)).
 - If a business has an approval rule for purchase bills, a bill over the amount waits for an owner or admin before it is issued (see [25 — Approvals](25-approvals.md)).
 - From 1 December 2026, charges on a bill (freight, packing and so on) are taxed like a line (RULES 1.10).
@@ -101,7 +108,7 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
    - Or from **Stock › Low Stock › Raise a purchase order**, which suggests quantities to bring each item up to twice its reorder level.
 2. Fill it in, then tap **Confirm Order**. It is numbered (`PO/…`) and becomes **Confirmed**.
 3. Share the PDF with the supplier (**Share PDF** or send it by email).
-4. When the goods arrive, use **Actions › Create goods receipt**. If the bill comes with the goods, use **Convert to bill** instead.
+4. When the goods arrive, use **Actions › Create goods receipt**. If the bill comes with the goods, use **Convert to Purchase Bill** instead.
 
 **What happens:** A purchase order doesn't change stock or what you owe.
 
@@ -110,6 +117,7 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 - Nothing can be made from a draft or a cancelled order.
 - The order does not become **Received** by itself. Use **Change status › Received** once everything has arrived.
 - A confirmed order can still be cancelled.
+- A confirmed order can be edited in full with **Edit** until a goods receipt or bill is made from it. Its date can move within the same financial year. Once one is made, you see *Can’t edit: a document was made from it*: cancel that one first.
 
 ### 6.3 Record a goods receipt
 
@@ -121,7 +129,7 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
    - From the purchase order: **Actions › Create goods receipt**. You see *Created a draft goods receipt* with the order's lines.
    - **Buy › Goods Receipts › New goods receipt**.
 2. Change the quantities to what actually arrived, then tap **Mark Received**. It is numbered (`GRN/…`) and becomes **Received**.
-3. When the supplier's bill arrives, open the receipt and tap **Convert to bill**. Check the draft bill, enter **Supplier document number**, and tap **Record Bill**.
+3. When the supplier's bill arrives, open the receipt and tap **Convert to Purchase Bill**. Check the draft bill, enter **Supplier document number**, and tap **Record Bill**.
 4. Mark the receipt **Billed** with **Change status** if you want the list to show it as done. It doesn't change by itself.
 
 **What happens**
@@ -131,7 +139,8 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 
 **Rules & gotchas**
 - A received goods receipt can't be cancelled. Its only next status is **Billed**.
-- A bill entered on its own, not converted from the receipt or its order, would bring the goods in a second time. Always use **Convert to bill**.
+- A received goods receipt can be edited in full with **Edit** until a bill is made from it, while it has no e-way bill and its items haven’t moved since (a sale or another movement after it). It keeps its date. Its stock movements are replaced with the edited ones.
+- A bill entered on its own, not converted from the receipt or its order, would bring the goods in a second time. Always use **Convert to Purchase Bill**.
 
 ### 6.4 Raise a purchase return
 
@@ -154,6 +163,7 @@ A draft has no number yet; the list shows it as a draft. The number is given whe
 **Rules & gotchas**
 - You need enough stock at the branch to send back, unless **Allow negative stock** is on: *Not enough stock on …*.
 - Several returns can be raised against one bill, up to what it carried.
+- An approved return, or a supplier credit or debit note, can be edited while nothing depends on it: its credit isn't adjusted or refunded, nothing else stands against it, its input tax isn't claimed, matched to GSTR-2B or in a filed GSTR-3B, no TDS challan may have paid its TDS, and (for a return) its items haven't moved since. It keeps its date and can't go beyond the bill. **Edit** explains what is blocking it.
 - For a price change or discount with no goods going back, use **Record their credit note** or **Record their debit note** on the bill instead ([20](20-tds-rcm-itc.md#credit-and-debit-notes-without-goods)).
 
 ### 6.5 Create a bill from a scanned supplier bill
