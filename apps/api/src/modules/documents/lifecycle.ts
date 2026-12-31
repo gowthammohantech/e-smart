@@ -961,7 +961,7 @@ export const EDIT_BLOCK_MESSAGES: Record<EditBlock, string> = {
   gstr2bLinked: 'It is matched to a GSTR-2B entry',
   tdsDeposited: 'The TDS deducted on it may already be deposited (a TDS challan for its section was deposited on or after its date)',
   hasAsset: 'An asset bought on it is in the fixed asset register',
-  laterStock: 'Its items have later stock movements, which were costed from it',
+  laterStock: 'Its items have later stock movements, costed from it (FIFO, or the average cost a receipt, bill or return sets)',
 };
 
 /**
