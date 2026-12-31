@@ -9203,15 +9203,23 @@ components:
               type: boolean
               readOnly: true
               description: >-
-                On an invoice: whether it can be edited in full. A draft always can; an issued one
-                (all but its date) while nothing is allocated, applied or raised against it, it has no
-                IRN or e-way bill, and its GSTR-1 month and books period are open (RULES 6.23).
-                Unset on other kinds.
+                On every kind but an opening invoice or bill (notInvoice): whether it can be
+                edited in full. A draft always can. An issued invoice (all but its date) while nothing is
+                allocated, applied or raised against it, it has no IRN or e-way bill, and its GSTR-1 month and
+                books period are open. A delivery challan or goods receipt (all but its date) while nothing made
+                from it is live, it has no e-way bill, and no later stock movement was costed from it.
+                A purchase bill on the same terms, and while its input tax is not claimed, reversed, matched to
+                GSTR-2B or in a filed GSTR-3B, no TDS challan may have paid its TDS, and no asset came from it.
+                A return or note on the same terms, and while its credit is not adjusted, refunded or (a stock-only
+                return) credited by a credit note; its GSTR-1 month or GSTR-3B is not filed; and the edit stays
+                within what its source charged.
+                A finalised quote, proforma or order while nothing made from it is live and its books
+                period is open; its date may move within its financial year (RULES 6.23). Unset on other kinds.
             editBlock:
               type: string
               readOnly: true
-              enum: [notInvoice, notFinal, issuedBeforeGst, periodLocked, hasPayments, hasCredit, hasNotes, eInvoiced, ewayBill, returnFiled, laterStock]
-              description: Why an issued invoice can't be edited in full (editable false)
+              enum: [notInvoice, notFinal, issuedBeforeGst, periodLocked, hasPayments, hasCredit, hasNotes, noteApplied, refunded, converted, eInvoiced, ewayBill, returnFiled, gstr3bFiled, itcClaimed, itcReversed, gstr2bLinked, tdsDeposited, hasAsset, laterStock]
+              description: "Why a finalised document can't be edited in full (editable false). converted: a document made from it is live"
     CreditApplication:
       type: object
       description: A direct credit note applied to an invoice (or a supplier's to a bill), through adjustAdvances

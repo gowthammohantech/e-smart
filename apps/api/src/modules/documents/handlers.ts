@@ -1,7 +1,7 @@
 import { and, arrayContains, arrayOverlaps, asc, desc, eq, exists, getTableColumns, gte, ilike, inArray, lte, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { approvalRequestedAt, awaitingApproval, decide, needsApproval, notifyDecision, sendForApproval, type Approval } from './approvals';
-import { MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, SUPPLIER_DATED_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
+import { EDITABLE_AFTER_ISSUE, MERGE_CONVERSIONS, NOTE_SOURCE, PAYABLE_KINDS, SALES_KINDS, SUPPLIER_DATED_KINDS, UNPOSTED_KINDS, canCancel, canMerge, canTransition, conversionBlock, isFinalized, isPayableDocument, nextStatuses } from '@esmart/core/domain/documentStates';
 import { hasModule } from '@esmart/core/domain/plan';
 import type { DocStatus, DocumentKind } from '@esmart/core/types';
 import { schema } from '@esmart/db';
@@ -47,6 +47,8 @@ import {
   chargedBeforeGst,
   FINAL_STATUS,
   canEditLatest,
+  checkSupplierNumberUnique,
+  recheckAgainstSource,
   checkCreditHold,
   checkCreditLimit,
   effectiveStatus,
@@ -66,7 +68,7 @@ import { SHARE_LINK_DAYS, createShareLinkFor, paymentLinkFor, pdfFilename, rende
 import { companyLogoFile } from '../companies/logo';
 import { renderDocumentEmailHtml } from '../../lib/emailLayout';
 import { formatMoney } from '@esmart/core/lib/format';
-import { addDaysISO, formatDate } from '@esmart/core/lib/date';
+import { addDaysISO, financialYearOf, formatDate } from '@esmart/core/lib/date';
 import { nextRecurrence } from '../expenses/engine';
 import { documentsToWire, noteCreditToWire, summariesToWire, type DocumentWire, type SummaryRow } from './wire';
 import { noteCredits } from '../../lib/balances';
@@ -202,20 +204,25 @@ async function noteCreditDetail(db: DbOrTx, noteId: string, currency: string): P
 
 async function toWire(ctx: AnyCtx, row: DocRow): Promise<DocumentWire> {
   const [doc] = await documentsToWire(ctx.db, [row], ctx.now, ctx.company.baseCurrency.trim());
-  // An invoice says whether it can still be edited in full (a draft always can; RULES 6.23 after issue).
-  if (row.kind !== 'invoice') return doc;
+  // An invoice, quote, proforma, order, delivery challan or goods receipt says whether it can still be
+  // edited in full (a draft always can; RULES 6.23 once finalised). Other kinds are only cancelled, or
+  // put right with a return or note.
+  if (!EDITABLE_AFTER_ISSUE.includes(row.kind)) return doc;
   if (row.status === 'draft') return { ...doc, editable: true };
   const block = await canEditLatest(ctx.db, ctx.company, row);
   return { ...doc, editable: !block, ...(block && { editBlock: block }) };
 }
 
 /**
- * A full edit of an issued invoice nothing depends on (RULES 6.23, pending CA): recomputed as a draft
- * save is, same number and date, its stock taken back and posted again, its expected TDS and TCS
- * worked out afresh. Its date stays as issued: cancel it and issue another to change that. The
- * ledger reposts from it.
+ * A full edit of a finalised document nothing depends on (RULES 6.23, pending CA): an issued invoice,
+ * a delivery challan or goods receipt, or a quote, proforma or order. Recomputed as a draft save is,
+ * with the same number; its stock is taken back and posted again (an invoice's expected TDS and TCS
+ * worked out afresh), and the ledger reposts from it. A document that posts keeps its date (cancel it
+ * and make another to change that); a
+ * quote, proforma or order, which posts nothing, may move within the financial year its number was
+ * drawn in.
  */
-async function editLatestInvoice(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body: Schema<'NewDocumentInput'>, changed: string[]): Promise<DocRow> {
+async function editFinalised(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body: Schema<'NewDocumentInput'>, changed: string[]): Promise<DocRow> {
   const block = await canEditLatest(tx, ctx.company, current);
   if (block) {
     throw conflict('DOCUMENT_FINALIZED', `A finalised document only takes notes, terms, reference and attachments (changed: ${changed.join(', ')}). ${EDIT_BLOCK_MESSAGES[block]}, so it can't be edited`);
@@ -226,7 +233,17 @@ async function editLatestInvoice(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body:
   if (f.voucherTypeId !== current.voucherTypeId) throw invalid('voucherTypeId', `${current.number} keeps its voucher type: its number was drawn from it`);
   const dateIssue = (message: string, code: string) => unprocessable([{ field: 'date', message, severity: 'blocking' }], code);
   if (f.date !== current.date) {
-    throw dateIssue(`${current.number} keeps its date (${current.date}): cancel it and issue a new invoice to date it otherwise`, 'DATE_LOCKED');
+    if (!UNPOSTED_KINDS.includes(current.kind)) {
+      throw dateIssue(`${current.number} keeps its date (${current.date}): cancel it and make a new ${kindName(current.kind)} to date it otherwise`, 'DATE_LOCKED');
+    }
+    // Its number carries the financial year it was drawn in.
+    const year = financialYearOf(current.date, ctx.company.fiscalYearStartMonth);
+    if (f.date < year.start || f.date > year.end) {
+      throw dateIssue(`${current.number} stays in ${year.label}, the year its number was drawn in: pick a date from ${year.start} to ${year.end}`, 'DATE_LOCKED');
+    }
+    if (ctx.company.lockedThroughDate && f.date <= ctx.company.lockedThroughDate) {
+      throw dateIssue(`The books are closed through ${ctx.company.lockedThroughDate}: pick a later date`, 'PERIOD_LOCKED');
+    }
   }
   const prepared = await prepareDocument(tx, ctx.company, f, linesFromWire(body.lines), { snapshotRates: true, documentId: current.id });
   // The party as registered now: the edit issues the invoice again.
@@ -244,6 +261,10 @@ async function editLatestInvoice(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body:
     throw conflict('DOCUMENT_NEEDS_APPROVER', `${current.number} would be over the approval rule; ask an owner or admin to make this change`);
   }
   await writeLines(tx, current.id, prepared);
+  // A supplier's bill number is entered once per supplier and year, as when it was issued.
+  if (updated.supplierDocNumber !== current.supplierDocNumber || updated.partyId !== current.partyId) await checkSupplierNumberUnique(tx, updated);
+  // A return or note stays within what its source charged, as when it was issued.
+  await recheckAgainstSource(tx, updated);
   // An edit that raises what the customer owes is held to their credit limit, as issuing it was.
   if (updated.partyId !== current.partyId) await checkCreditHold(tx, updated, ctx.now);
   if (updated.grandTotalMinor > current.grandTotalMinor || updated.partyId !== current.partyId) {
@@ -251,7 +272,10 @@ async function editLatestInvoice(ctx: AnyCtx, tx: DbOrTx, current: DocRow, body:
   }
   await postStock(tx, ctx.company, updated, ctx.user.id);
   // Nothing is allocated to it (or it couldn't be edited); the due date may have moved its status.
-  await syncPaymentState(tx, ctx.user, ctx.company.id, [updated.id], ctx.now);
+  // A quote, proforma or order has nothing to pay, so its status stays as it is.
+  if (isPayableDocument(updated.kind)) await syncPaymentState(tx, ctx.user, ctx.company.id, [updated.id], ctx.now);
+  // A return or credit note settles part of its source: what the source still owes follows the edit.
+  if (isCredit(updated) && updated.sourceDocumentId) await syncPaymentState(tx, ctx.user, ctx.company.id, [updated.sourceDocumentId], ctx.now);
   const [settled] = await tx.select().from(D).where(eq(D.id, updated.id));
   return settled;
 }
@@ -512,9 +536,12 @@ function frozenChanges(row: DocRow, body: Schema<'NewDocumentInput'>, stored: Li
   cmp('crossBorderTax', body.crossBorderTax, row.crossBorderTax ?? undefined);
   cmp('originalNumber', body.originalNumber, row.originalNumber ?? undefined);
   cmp('originalDate', body.originalDate, row.originalDate ?? undefined);
-  // What an invoice's full edit can change too (RULES 6.23): compared so the edit isn't dropped as a notes-only save.
-  const invoice = row.kind === 'invoice';
-  if (invoice) {
+  // What a full edit after finalising can change too (RULES 6.23): compared so the edit isn't dropped as a notes-only save.
+  const fullEdit = EDITABLE_AFTER_ISSUE.includes(row.kind);
+  if (fullEdit) {
+    // A note’s or return’s reason is printed on it and reported with it.
+    cmp('noteReason', body.noteReason === undefined ? undefined : (body.noteReason ?? null), row.noteReason ?? null);
+    cmp('returnReason', body.returnReason === undefined ? undefined : (body.returnReason ?? null), row.returnReason ?? null);
     const section = (v: string | null | undefined) => (v === undefined ? undefined : v && v !== 'none' ? v : null);
     cmp('tcsSection', section(body.tcsSection), row.tcsSection ?? null);
     cmp('tdsSection', section(body.tdsSection), row.tdsSection ?? null);
@@ -533,9 +560,9 @@ function frozenChanges(row: DocRow, body: Schema<'NewDocumentInput'>, stored: Li
     if (body.customFields !== undefined) cmp('customFields', stableJson(body.customFields ?? {}), stableJson(row.customFields ?? {}));
   }
   const sig = (l: LineInput) => [l.itemId ?? '', l.name, l.quantity, l.unit, l.unitPriceMinor, l.discountMode, l.discountValue, l.taxCategoryId, l.taxInclusive].join('|');
-  // On an invoice the line's wording and GST treatment count too; HSN and GST only when the line sends them.
+  // On a kind edited in full after finalising, the line's wording and GST treatment count too; HSN and GST only when the line sends them.
   const more = (l: LineInput, have?: LineInput) =>
-    invoice ? [l.description ?? '', l.hsnCode ?? have?.hsnCode ?? '', stableJson(gstShape(l.gst ?? have?.gst))].join('|') : '';
+    fullEdit ? [l.description ?? '', l.hsnCode ?? have?.hsnCode ?? '', stableJson(gstShape(l.gst ?? have?.gst))].join('|') : '';
   const sentLines = linesFromWire(body.lines);
   const sent = sentLines.map((l, i) => `${sig(l)}|${more(l, stored[i])}`);
   const have = stored.map((l) => `${sig(l)}|${more(l)}`);
@@ -1067,14 +1094,14 @@ export const documentsHandlers = defineHandlers({
     let action = 'updated';
     let snapshot = auditSnapshot;
     const row = await ctx.db.transaction(async (tx) => {
-      // Locked: a full edit of an issued invoice re-checks it is still the latest, and nothing lands on it meanwhile.
+      // Locked: a full edit after finalising re-checks nothing depends on it, and nothing lands on it meanwhile.
       const current = await findDocument(ctx, tx, found.id, { lock: true });
       checkIfMatch(ctx.req, current.version);
       const storedLines = await tx.select().from(schema.documentLines).where(eq(schema.documentLines.documentId, current.id));
       let updated: DocRow | undefined;
       const changed = isFinalized(current.status) || current.status === 'cancelled' ? frozenChanges(current, body, linesFromRows(storedLines)) : [];
-      if (changed.length && current.kind === 'invoice' && current.status !== 'cancelled') {
-        updated = await editLatestInvoice(ctx, tx, current, body, changed);
+      if (changed.length && EDITABLE_AFTER_ISSUE.includes(current.kind) && current.status !== 'cancelled') {
+        updated = await editFinalised(ctx, tx, current, body, changed);
         action = 'edited after issue';
         snapshot = editSnapshot;
       } else if (isFinalized(current.status) || current.status === 'cancelled') {

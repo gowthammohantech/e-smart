@@ -29,9 +29,9 @@ The editor, tax engine and sharing are shared with sales, so the editor basics i
 | PUR-010 | Create a PO | Owner | | **Buy › Purchase Orders › +** → supplier **Precision Components** → BRG-6203 qty 100 @ ₹120 → **Confirm Order** | Number `PO/<FY>/NNNN`; status **Confirmed**; stock not changed | happy |
 | PUR-011 | PO lifecycle | | | Draft → **Confirmed** → **Change status › Received**; confirmed → cancelled | Allowed; Received is final; nothing marks the PO Received by itself | happy |
 | PUR-012 | PO → goods receipt | | Confirmed PO | **Create goods receipt** | "Created a draft goods receipt" with the PO's lines | happy |
-| PUR-013 | PO → bill | | Confirmed PO, nothing made from it | **Convert to bill** | Draft purchase bill with the PO's lines | happy |
+| PUR-013 | PO → bill | | Confirmed PO, nothing made from it | **Convert to Purchase Bill** | Draft purchase bill with the PO's lines | happy |
 | PUR-014 | PO from low stock | Owner | An item at or below its reorder level | **Stock › Low Stock › Raise a purchase order** | New PO prefilled with the low items, up to twice the reorder level | happy |
-| PUR-015 | PO carried forward once | | PUR-012 receipt made (not cancelled) | Open the PO's actions | Neither **Create goods receipt** nor **Convert to bill** offered | edge |
+| PUR-015 | PO carried forward once | | PUR-012 receipt made (not cancelled) | Open the PO's actions | Neither **Create goods receipt** nor **Convert to Purchase Bill** offered | edge |
 | PUR-016 | Nothing from a draft PO | | Draft PO | Open actions | No conversions offered | edge |
 
 ### Goods receipts
@@ -39,7 +39,7 @@ The editor, tax engine and sharing are shared with sales, so the editor basics i
 | ID | Scenario | Role / plan | Preconditions | Steps | Expected result | Type |
 |---|---|---|---|---|---|---|
 | PUR-020 | Receive goods | | PUR-012 draft | **Mark Received** | `GRN/<FY>/NNNN`; status **Received**; stock +100 at the branch (Purchase receipt movement) | happy |
-| PUR-021 | GRN → bill | | Received GRN | **Convert to bill** → **Record Bill** | Bill issued; stock **not** added again; GRN stays **Received** until marked **Billed** with **Change status** | edge |
+| PUR-021 | GRN → bill | | Received GRN | **Convert to Purchase Bill** → **Record Bill** | Bill issued; stock **not** added again; GRN stays **Received** until marked **Billed** with **Change status** | edge |
 | PUR-022 | Cancel a draft GRN | | Draft | **Cancel** | **Cancelled** | happy |
 | PUR-023 | Received GRN can only be billed | | Received | **Change status** | Only Billed offered; no cancel | edge |
 | PUR-024 | Goods received, not billed | Owner / Pro | Perpetual stock on | Receive GRN of ₹12,000; check trial balance; then bill it at ₹12,500 | After GRN: Stock in hand +₹12,000, *Goods received, not billed* ₹12,000 Cr; after bill: GRNI cleared, supplier owed the bill total, ₹500 difference in Purchases (RULES 6.2) | edge |

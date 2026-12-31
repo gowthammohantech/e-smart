@@ -1,7 +1,7 @@
 import { and, arrayOverlaps, eq, gt, gte, inArray, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { businessDate, creditNoteDeadline, financialYearOf } from '@esmart/core/lib/date';
 import { INVOICE_LIMITS, hasModule, nextInvoicePlan } from '@esmart/core/domain/plan';
-import { CREDIT_KINDS, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, debitNoteNewSupply, isFinalized, isPayableDocument, noteSourceKinds } from '@esmart/core/domain/documentStates';
+import { CREDIT_KINDS, EDITABLE_AFTER_ISSUE, NOTE_KINDS, NOTE_SOURCE, PAYABLE_KINDS, UNPOSTED_KINDS, debitNoteNewSupply, isFinalized, isPayableDocument, noteSourceKinds } from '@esmart/core/domain/documentStates';
 import { CREDIT_HOLD_KINDS, onCreditHold, statusForOutstanding } from '@esmart/core/domain/receivables';
 import { MOVEMENT_SIGN, signedQuantity, stockMapOn } from '@esmart/core/domain/stockLedger';
 import { calculateLine, lineTreatment } from '@esmart/core/domain/lineCalc';
@@ -893,10 +893,36 @@ export async function syncPaymentState(tx: DbOrTx, actor: AuthUser, companyId: s
   }
 }
 
-// ------------------------------------------------------------ editing the latest invoice
+// ------------------------------------------------------------ editing a finalised document
 
-/** Why a finalised invoice can't be edited in full (RULES 6.23); the app shows it as a hint. */
-export type EditBlock = 'notInvoice' | 'notFinal' | 'issuedBeforeGst' | 'periodLocked' | 'hasPayments' | 'hasCredit' | 'hasNotes' | 'eInvoiced' | 'ewayBill' | 'returnFiled' | 'laterStock';
+/**
+ * Why a finalised document can't be edited in full (RULES 6.23); the app shows it as a hint.
+ * `notInvoice`: its kind is not edited after it is finalised (EDITABLE_AFTER_ISSUE).
+ */
+/** Kinds documents are made from (converted, or merged): one of them live holds the source as it is. */
+const CARRIED_FORWARD: DocumentKind[] = [...UNPOSTED_KINDS, 'delivery', 'goodsReceipt'];
+
+export type EditBlock =
+  | 'notInvoice'
+  | 'notFinal'
+  | 'issuedBeforeGst'
+  | 'periodLocked'
+  | 'hasPayments'
+  | 'hasCredit'
+  | 'hasNotes'
+  | 'noteApplied'
+  | 'refunded'
+  | 'converted'
+  | 'eInvoiced'
+  | 'ewayBill'
+  | 'returnFiled'
+  | 'gstr3bFiled'
+  | 'itcClaimed'
+  | 'itcReversed'
+  | 'gstr2bLinked'
+  | 'tdsDeposited'
+  | 'hasAsset'
+  | 'laterStock';
 
 /**
  * An invoice issued before the business registered for GST (core issuedBeforeGst): a line carries a rate but no tax
@@ -916,17 +942,26 @@ export async function chargedBeforeGst(tx: DbOrTx, row: DocRow): Promise<boolean
 }
 
 export const EDIT_BLOCK_MESSAGES: Record<EditBlock, string> = {
-  notInvoice: 'Only an invoice can be edited after it is issued',
-  notFinal: 'Only an issued invoice can be edited this way',
+  notInvoice: 'An opening invoice or bill is not edited: cancel it and import it again',
+  notFinal: 'Only a finalised document can be edited this way',
   issuedBeforeGst: 'It was issued before the business registered for GST: cancel it and raise a new invoice',
   periodLocked: 'The books are closed for its date',
   hasPayments: 'A payment is allocated to it',
   hasCredit: 'A credit note is adjusted against it',
   hasNotes: 'A return, credit note or debit note stands against it',
+  noteApplied: 'Its credit is adjusted against an invoice or bill',
+  refunded: 'Its credit has been refunded',
+  converted: 'A document was made from it (cancel that one first)',
   eInvoiced: 'It has an IRN (e-invoice)',
   ewayBill: 'It has an e-way bill',
   returnFiled: 'Its GSTR-1 period is filed',
-  laterStock: 'Its items have later stock movements, and stock is costed FIFO',
+  gstr3bFiled: 'The GSTR-3B for its month is filed',
+  itcClaimed: 'Its input tax is claimed (GSTR-2B claim)',
+  itcReversed: 'Its input tax was reversed for being unpaid 180 days',
+  gstr2bLinked: 'It is matched to a GSTR-2B entry',
+  tdsDeposited: 'The TDS deducted on it may already be deposited (a TDS challan for its section was deposited on or after its date)',
+  hasAsset: 'An asset bought on it is in the fixed asset register',
+  laterStock: 'Its items have later stock movements, which were costed from it',
 };
 
 /**
@@ -934,7 +969,7 @@ export const EDIT_BLOCK_MESSAGES: Record<EditBlock, string> = {
  * the same financial year (April to March, the GST year) would book the payable and its input
  * credit twice. Spaces and case don't make a number different.
  */
-async function checkSupplierNumberUnique(tx: DbOrTx, row: DocRow) {
+export async function checkSupplierNumberUnique(tx: DbOrTx, row: DocRow) {
   if (!['purchaseBill', 'supplierDebitNote', 'supplierCreditNote'].includes(row.kind) || !row.supplierDocNumber?.trim()) return;
   const fy = financialYearOf(row.date, 4);
   const norm = (c: SQL | string) => sql`upper(regexp_replace(${c}, '\\s', '', 'g'))`;
@@ -1034,8 +1069,8 @@ async function checkExportPortCode(tx: DbOrTx, row: DocRow): Promise<void> {
  * a later movement of any of its items holds it too: re-costing this sale would re-cost those.
  */
 export async function canEditLatest(tx: DbOrTx, company: Pick<CompanyRow, 'id' | 'lockedThroughDate' | 'stockCosting'>, row: DocRow): Promise<EditBlock | null> {
-  if (row.kind !== 'invoice') return 'notInvoice';
-  if (!isFinalized(row.status) || row.status === 'cancelled' || !row.finalizedAt) return 'notFinal';
+  if (!EDITABLE_AFTER_ISSUE.includes(row.kind)) return 'notInvoice';
+  if (!isFinalized(row.status) || row.status === 'cancelled' || (row.kind === 'invoice' && !row.finalizedAt)) return 'notFinal';
   if (await chargedBeforeGst(tx, row)) return 'issuedBeforeGst';
   if (company.lockedThroughDate && row.date <= company.lockedThroughDate) return 'periodLocked';
   const A = schema.paymentAllocations;
@@ -1044,6 +1079,28 @@ export async function canEditLatest(tx: DbOrTx, company: Pick<CompanyRow, 'id' |
   const CA = schema.creditApplications;
   const [applied] = await tx.select({ id: CA.id }).from(CA).where(eq(CA.documentId, row.id)).limit(1);
   if (applied) return 'hasCredit';
+  // A return or note whose credit went somewhere: adjusted against an invoice or bill (or used as a receipt),
+  // refunded, or (a stock-only return) credited by a credit note made from it.
+  if (againstSource(row)) {
+    const [used] = await tx.select({ id: CA.id }).from(CA).where(eq(CA.noteId, row.id)).limit(1);
+    if (used) return 'noteApplied';
+    const PAY = schema.payments;
+    const [refund] = await tx.select({ id: PAY.id }).from(PAY).where(eq(PAY.refundOfNoteId, row.id)).limit(1);
+    if (refund) return 'refunded';
+    const [credited] = await tx.select({ id: D.id }).from(D).where(and(eq(D.returnDocumentId, row.id), notInArray(D.status, ['cancelled', 'rejected']))).limit(1);
+    if (credited) return 'converted';
+  }
+  // What was made from it (as its source, or merged in with others) depends on it until that is
+  // cancelled: its lines were copied there. A quote, proforma or order posts nothing, so that is all.
+  if (CARRIED_FORWARD.includes(row.kind)) {
+    const [made] = await tx
+      .select({ id: D.id })
+      .from(D)
+      .where(and(eq(D.companyId, row.companyId), ne(D.id, row.id), or(eq(D.sourceDocumentId, row.id), arrayOverlaps(D.mergedSourceIds, [row.id])), notInArray(D.status, ['cancelled', 'rejected'])))
+      .limit(1);
+    if (made) return 'converted';
+    if (UNPOSTED_KINDS.includes(row.kind)) return null;
+  }
   const [note] = await tx.select({ id: D.id }).from(D).where(and(eq(D.sourceDocumentId, row.id), inArray(D.kind, AGAINST_SOURCE), LIVE_RETURN)).limit(1);
   if (note) return 'hasNotes';
   const [einv] = await tx.select({ irn: schema.eInvoices.irn }).from(schema.eInvoices).where(eq(schema.eInvoices.documentId, row.id));
@@ -1051,8 +1108,18 @@ export async function canEditLatest(tx: DbOrTx, company: Pick<CompanyRow, 'id' |
   const E = schema.ewayBills;
   const [eway] = await tx.select({ id: E.id }).from(E).where(and(eq(E.documentId, row.id), ne(E.status, 'cancelled'))).limit(1);
   if (eway) return 'ewayBill';
-  if (await gstr1Closed(tx, row.companyId, row.date)) return 'returnFiled';
-  if (company.stockCosting === 'fifo') {
+  // A sale, or a note or return against one, in a filed GSTR-1. A stock-only return reports nothing: its credit note does.
+  if (GSTR1_KINDS.includes(row.kind) && !row.stockOnly && (await gstr1Closed(tx, row.companyId, row.date))) return 'returnFiled';
+  if (ITC_KINDS.includes(row.kind)) {
+    const block = await purchaseTaxBlock(tx, row);
+    if (block) return block;
+  }
+  // What later movements were costed from: goods out at FIFO take their cost from what came in before them,
+  // so a sale or delivery re-costs later ones only under FIFO; goods in (a goods receipt, a bill that
+  // brought its goods in itself, a sales return) and goods sent back to a supplier at their bill's price (a
+  // purchase return) change the average as well, so under either costing. A bill made from a goods receipt
+  // has no movements of its own: the receipt brought the goods in.
+  if (company.stockCosting === 'fifo' || AVERAGE_MOVING.includes(row.kind)) {
     // Its own movements, and when the ledger got them: the database's clock, as the others carry.
     const own = await tx.select({ itemId: M.itemId, createdAt: M.createdAt }).from(M).where(and(eq(M.referenceType, 'document'), eq(M.referenceId, row.id)));
     const ids = [...new Set(own.map((m) => m.itemId))];
@@ -1074,6 +1141,65 @@ export async function canEditLatest(tx: DbOrTx, company: Pick<CompanyRow, 'id' |
     }
   }
   return null;
+}
+
+/** Kinds whose movements change the average cost of what follows, not only the FIFO layers. */
+const AVERAGE_MOVING: DocumentKind[] = ['goodsReceipt', 'purchaseBill', 'salesReturn', 'purchaseReturn'];
+
+/**
+ * What holds a purchase bill, supplier note or purchase return as it is, beyond what holds any document:
+ * the input tax already claimed on it (through a GSTR-2B claim, or in a filed GSTR-3B for its month),
+ * reversed for being unpaid, or matched to a 2B line; TDS on it that a challan may already have paid (each
+ * challan pays a section's oldest deductions first, so one deposited on or after its date may include
+ * it); and, on a bill, an asset bought on it, whose cost came from its lines.
+ */
+async function purchaseTaxBlock(tx: DbOrTx, row: DocRow): Promise<EditBlock | null> {
+  if (row.itcClaimPeriod) return 'itcClaimed';
+  if (row.itcReversedOn) return 'itcReversed';
+  if (await gstr3bFiled(tx, row.companyId, `${row.date.slice(5, 7)}${row.date.slice(0, 4)}`)) return 'gstr3bFiled';
+  const B = schema.gstr2bEntries;
+  const [matched] = await tx.select({ id: B.id }).from(B).where(and(eq(B.companyId, row.companyId), eq(B.linkedDocumentId, row.id))).limit(1);
+  if (matched) return 'gstr2bLinked';
+  if (row.tdsSection && row.tdsAmountMinor > 0) {
+    const V = schema.vouchers;
+    const [challan] = await tx
+      .select({ id: V.id })
+      .from(V)
+      .where(
+        and(
+          eq(V.companyId, row.companyId),
+          eq(V.kind, 'tdsChallan'),
+          eq(V.status, 'posted'),
+          sql`${V.lines} @> ${JSON.stringify([{ account: `sys:tdsPayable:${row.tdsSection}` }])}::jsonb`,
+          sql`coalesce((${V.challan}->>'depositedOn')::date, ${V.date}) >= ${row.date}`,
+        ),
+      )
+      .limit(1);
+    if (challan) return 'tdsDeposited';
+  }
+  if (row.kind !== 'purchaseBill') return null;
+  const FA = schema.fixedAssets;
+  const [asset] = await tx.select({ id: FA.id }).from(FA).where(and(eq(FA.companyId, row.companyId), eq(FA.sourceDocumentId, row.id))).limit(1);
+  if (asset) return 'hasAsset';
+  return null;
+}
+
+/**
+ * A return or note edited after issue is held to what issuing it checked: within what its source charged
+ * (and returned, per item), the credit note's deadline, one live credit note per stock-only return, and
+ * its reason given. Run once its new lines are written.
+ */
+export async function recheckAgainstSource(tx: DbOrTx, row: DocRow): Promise<void> {
+  if (!againstSource(row)) return;
+  if (isReturn(row) && row.sourceDocumentId) await checkReturnWithinSource(tx, row);
+  await checkAgainstSource(tx, row);
+  if (row.stockOnly && !row.returnReason) {
+    throw unprocessable([{ field: 'returnReason', message: 'Say why the goods came back', severity: 'blocking' }], 'RETURN_REASON_REQUIRED');
+  }
+  if (NOTE_KINDS.includes(row.kind) && !row.noteReason) {
+    throw unprocessable([{ field: 'noteReason', message: `Say why the ${kindName(row.kind)} is raised`, severity: 'blocking' }], 'NOTE_REASON_REQUIRED');
+  }
+  if (row.returnDocumentId) await checkCreditFromReturn(tx, row);
 }
 
 /**

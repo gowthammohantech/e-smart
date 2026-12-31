@@ -270,6 +270,31 @@ export const MERGE_CONVERSIONS: Partial<Record<DocumentKind, DocumentKind[]>> = 
   goodsReceipt: ['purchaseBill'],
 };
 
+/**
+ * Kinds a finalised document of which may still be edited in full while nothing depends on it
+ * (RULES 6.23): the server says whether one can, and why not. The rest are corrected by cancelling
+ * them, or with a return or note.
+ */
+export const EDITABLE_AFTER_ISSUE: DocumentKind[] = [
+  'invoice',
+  'quote',
+  'proforma',
+  'salesOrder',
+  'purchaseOrder',
+  'delivery',
+  'goodsReceipt',
+  'purchaseBill',
+  'salesReturn',
+  'creditNote',
+  'debitNote',
+  'purchaseReturn',
+  'supplierCreditNote',
+  'supplierDebitNote',
+];
+
+/** Of those, the ones that post nothing (no stock, ledger or GST): an edit may move their date within its financial year. */
+export const UNPOSTED_KINDS: DocumentKind[] = ['quote', 'proforma', 'salesOrder', 'purchaseOrder'];
+
 export function canMerge(source: DocumentKind, target: DocumentKind): boolean {
   return !!MERGE_CONVERSIONS[source]?.includes(target);
 }
